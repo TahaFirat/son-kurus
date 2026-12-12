@@ -5,29 +5,31 @@
   "messageId": "msg_6498cdaa437a",
   "mode": "goal",
   "prompt": "\"sokakta-hayatta-kalma\" bu klasörü yükedim docs/ altına detaylıca incele ve uygula",
-  "status": "running",
-  "iteration": 0,
+  "status": "completed",
+  "iteration": 1,
   "maxIterations": 8,
   "maxDurationMs": 2700000,
   "maxCostUsd": 3,
-  "costUsd": 0,
+  "costUsd": 0.434001,
   "consecutiveFails": 0,
   "maxConsecutiveFails": 3,
   "untilCondition": null,
-  "lastGreenSha": null,
-  "lastEvidenceSummary": null,
+  "lastGreenSha": "267edee243b25242f1ffe50e4bedcfd944fad6b8",
+  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓",
   "steeringNotes": [],
   "items": [
     {
       "id": "G-01",
       "title": "\"sokakta-hayatta-kalma\" bu klasörü yükedim docs/ altına detaylıca incele ve uygula",
       "description": "\"sokakta-hayatta-kalma\" bu klasörü yükedim docs/ altına detaylıca incele ve uygula",
-      "passes": false,
-      "attempts": 0
+      "passes": true,
+      "attempts": 1,
+      "lastAgent": "codex",
+      "lastError": null
     }
   ],
   "startedAt": "2026-12-12T21:43:55.813Z",
-  "updatedAt": "2026-12-12T21:43:55.813Z",
-  "finishedAt": null,
+  "updatedAt": "2026-12-12T21:49:11.831Z",
+  "finishedAt": "2026-12-12T21:49:11.837Z",
   "errorMessage": null
 }

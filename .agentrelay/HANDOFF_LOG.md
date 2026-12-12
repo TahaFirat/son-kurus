@@ -371,3 +371,55 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 - Gerçekçi motor, lastik, fren ve konumsal sesler.
 - Eklemli kedi animasyonları ve çevreye duyarlı davranışlar.
 - Dinamik
+
+## [run_48ac159cef49] Task T-05: Uygulama Yol Haritası & Test Planı (04-ROADMAP.md)
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `9e6fb55c1e4a45deb1ea581ee461e41aa52b209b`
+- **Tokens Used:** 77,642 (Input: 73,979 | Output: 3,663)
+- **Files Changed:**
+  - `docs/04-ROADMAP.md`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_4f5256a3c96a] Task T-03: Teknik Mimari & API Kontratı (02-ARCHITECTURE.md)
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `e4968935129949c22bab1c67aa7bfa4841ed0519`
+- **Tokens Used:** 79,305 (Input: 75,122 | Output: 4,171)
+- **Files Changed:**
+  - `docs/02-ARCHITECTURE.md`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_459ad6198b66] Task T-02: Araştırma & Vizyon Belgesi (01-RESEARCH.md)
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `20300f7b12eb01487a84ef10985967fdc9c62fff`
+- **Tokens Used:** 138,228 (Input: 134,447 | Output: 3,775)
+- **Files Changed:**
+  - `docs/01-RESEARCH.md`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_c5adf8596b8e] Task T-04: Tasarım & UX Spesifikasyonu (03-DESIGN-SPEC.md)
+- **Agent:** codex (Frontend / UI / Tasarım)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `d4e1647529b17fd315eee65e4dfe51c8077a87b9`
+- **Tokens Used:** 80,547 (Input: 75,972 | Output: 4,563)
+- **Files Changed:**
+  - `docs/03-DESIGN-SPEC.md`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.

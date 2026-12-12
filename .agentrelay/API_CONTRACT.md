@@ -1,18 +1,10 @@
-# API_CONTRACT.md
+> **Durum:** `LOCKED`
 
-> **Durum:** `LOCKED` (Architect görevi tamamlanıp onaylandığında `LOCKED` olarak işaretlenir.)
+# Dokümantasyon Planı — oyunun güncel halini analt bana promptu md yi başka yerden atçam sana
 
-## 1. Genel Kurallar
-- Temel URL: `/api`
-- İçerik Tipi: `application/json; charset=utf-8`
-- Hata Formatı: `{ "error": { "code": "STRING_CODE", "message": "Açıklama" } }`
+Bu görev **yalnızca Markdown (`.md`) belge üretimi** olarak planlandı. Uygulama kaynak kodu değiştirilmeyecek.
 
-## 2. Paylaşılan TypeScript Tipleri
-```typescript
-// Architect ajanı bu bölümü görev öncesi doldurup kilitleyecektir.
-```
-
-## 3. Uç Noktalar (Endpoints)
-| Metot | Yol | İstek Gövdesi | Yanıt (200/201) |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | — | `{ "ok": true }` |
+- **T-02** (`docs/01-RESEARCH.md`) → `CDX`: Araştırma & Vizyon Belgesi (01-RESEARCH.md)
+- **T-03** (`docs/02-ARCHITECTURE.md`) → `CDX`: Teknik Mimari & API Kontratı (02-ARCHITECTURE.md)
+- **T-04** (`docs/03-DESIGN-SPEC.md`) → `CDX`: Tasarım & UX Spesifikasyonu (03-DESIGN-SPEC.md)
+- **T-05** (`docs/04-ROADMAP.md`) → `CDX`: Uygulama Yol Haritası & Test Planı (04-ROADMAP.md)

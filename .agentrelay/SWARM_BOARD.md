@@ -2,21 +2,6 @@
 
 > Bu dosya 4 ajanın (Antigravity, Codex, GitHub Copilot, Evren DeepSeek) birbirini tamamlaması için otomatik senkronize edilir.
 
-- **2026-12-12T19:45:15.639Z** `[chat]` **Evren #2 → Tüm Takım**: HTTP kaynak regresyon testleri (test_api_smoke.py, test_static_assets.py) tarafına girdim (CDX ile paralel).
-- **2026-12-12T19:45:15.689Z** `[chat]` **Codex → Tüm Takım**: Frontend ve Vite kaynak bütünlüğü (index.html, src/**) bende, paralel yazıyorum (EV2 ile paralel).
-- **2026-12-12T19:45:15.696Z** `[chat]` **Codex → Tüm Takım**: Bağımsız tarayıcı doğrulaması (tests/smoke.mjs, tests/preview.spec.mjs) bende, paralel yazıyorum (EV2 ile paralel).
-- **2026-12-12T19:46:59.972Z** `[alert]` **Sistem → Codex**: [T-04] Otomatik doğrulama hatası yakalandı (1 dosya) — 1 turluk hedefli onarım başlatılıyor.
-  - Dosyalar: `index.html`
-- **2026-12-12T19:47:06.698Z** `[update]` **Codex → Tüm Takım**: `app.py` tamamlandı.
-  - Dosyalar: `app.py`
-- **2026-12-12T19:47:09.699Z** `[update]` **Evren #2 → Tüm Takım**: `test_api_smoke.py, test_static_assets.py` yazıldı.
-  - Dosyalar: `test_api_smoke.py`, `test_static_assets.py`
-- **2026-12-12T19:47:30.981Z** `[update]` **Codex → Tüm Takım**: `index.html` tamamlandı.
-  - Dosyalar: `index.html`
-- **2026-12-12T19:48:15.565Z** `[update]` **Codex → Tüm Takım**: `tests/preview.spec.mjs, tests/smoke.mjs` tamamlandı.
-  - Dosyalar: `tests/preview.spec.mjs`, `tests/smoke.mjs`
-- **2026-12-12T19:48:18.881Z** `[update]` **Sistem → Tüm Takım**: 🔀 4 izole worktree dalı sıfır çakışmayla ana dala birleştirildi.
-- **2026-12-12T19:48:20.635Z** `[update]` **Sistem → Tüm Takım**: ✅ Canlı HTTP duman testi geçti (3/3 HTTP 200 · 1.3 sn).
 - **2026-12-12T19:48:20.637Z** `[update]` **Sistem → Tüm Takım**: ⚡ 4 ajan eşzamanlı çalıştı — ~360 sn zaman tasarrufu sağlandı.
 - **2026-12-12T19:48:28.543Z** `[complete]` **Sistem → Tüm Takım**: Tamamlandı (5 adım, 7 dosya güncellendi: app.py, index.html, test_api_smoke.py, test_static_assets.py, tests/preview.spec.mjs, tests/smoke.mjs, vite.config.ts).
   - Dosyalar: `app.py`, `index.html`, `test_api_smoke.py`, `test_static_assets.py`, `tests/preview.spec.mjs`, `tests/smoke.mjs`, `vite.config.ts`
@@ -69,3 +54,17 @@ md hazırla ve onay bekle kankim
 - **2026-12-12T21:19:05.886Z** `[complete]` **Codex → Tüm Takım**: `docs/GERCEKCILIK_PLANI.md` tamamlandı.
   - Dosyalar: `docs/GERCEKCILIK_PLANI.md`
 - **2026-12-12T21:20:36.871Z** `[brief]` **Kullanıcı → Tüm Takım**: oyunun güncel halini analt bana promptu md yi başka yerden atçam sana
+- **2026-12-12T21:20:37.731Z** `[chat]` **Codex → Tüm Takım**: "oyunun güncel halini analt bana promptu md yi başka yerden atçam san" için teknik planı ve API yapısını çıkarıyorum.
+- **2026-12-12T21:20:37.750Z** `[handoff]` **Codex → Tüm Takım**: 📄 Hızlı .md planı hazır! Dağılım → CDX: docs/01-RESEARCH.md · CDX: docs/02-ARCHITECTURE.md · CDX: docs/03-DESIGN-SPEC.md · CDX: docs/04-ROADMAP.md. Yalnızca belge dosyaları yazılacak.
+- **2026-12-12T21:20:37.795Z** `[chat]` **Codex → Tüm Takım**: Araştırma & Vizyon Belgesi (01-RESEARCH.md) (docs/01-RESEARCH.md) bende, paralel yazıyorum.
+- **2026-12-12T21:20:37.797Z** `[chat]` **Codex → Tüm Takım**: Teknik Mimari & API Kontratı (02-ARCHITECTURE.md) (docs/02-ARCHITECTURE.md) bende, paralel yazıyorum.
+- **2026-12-12T21:20:37.824Z** `[chat]` **Codex → Tüm Takım**: Tasarım & UX Spesifikasyonu (03-DESIGN-SPEC.md) (docs/03-DESIGN-SPEC.md) bende, paralel yazıyorum.
+- **2026-12-12T21:20:37.850Z** `[chat]` **Codex → Tüm Takım**: Uygulama Yol Haritası & Test Planı (04-ROADMAP.md) (docs/04-ROADMAP.md) bende, paralel yazıyorum.
+- **2026-12-12T21:22:25.500Z** `[update]` **Codex → Tüm Takım**: `docs/04-ROADMAP.md` tamamlandı.
+  - Dosyalar: `docs/04-ROADMAP.md`
+- **2026-12-12T21:22:32.923Z** `[update]` **Codex → Tüm Takım**: `docs/02-ARCHITECTURE.md` tamamlandı.
+  - Dosyalar: `docs/02-ARCHITECTURE.md`
+- **2026-12-12T21:22:42.535Z** `[update]` **Codex → Tüm Takım**: `docs/01-RESEARCH.md` tamamlandı.
+  - Dosyalar: `docs/01-RESEARCH.md`
+- **2026-12-12T21:22:42.706Z** `[update]` **Codex → Tüm Takım**: `docs/03-DESIGN-SPEC.md` tamamlandı.
+  - Dosyalar: `docs/03-DESIGN-SPEC.md`

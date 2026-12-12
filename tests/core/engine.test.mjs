@@ -1,0 +1,184 @@
+﻿import {test, beforeEach} from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+
+registerHooks({
+  resolve(specifier,context,next){
+    if(['../data/GameContent','./SaveManager'].includes(specifier))specifier+='.ts'
+    return next(specifier,context)
+  }
+})
+const {GameEngine,place,FIXED_DT}=await import('../../src/core/GameEngine.ts')
+const storage=new Map()
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  getItem:key=>storage.get(key)??null,
+  setItem:(key,value)=>storage.set(key,value),
+  removeItem:key=>storage.delete(key)
+}})
+beforeEach(()=>storage.clear())
+function game(){
+  const g=new GameEngine()
+  g.start(2)
+  g.p.seed=12
+  g.save()
+  return g
+}
+function visit(g,building,panel='door'){
+  const zone=Array.from({length:14},(_,i)=>i).find(i=>place(i,g.p.seed)===building)
+  assert.notEqual(zone,undefined)
+  g.p.x=zone*12
+  g.panel=panel
+  g.go('BUILDING_MODAL')
+}
+test('Eski kayıtta eşya, öykü ve bakiye korunur',()=>{
+  const g=game()
+  const old=structuredClone(g.p)
+  for(const k of ['delivery','version','relationships','relationshipBase','spent','journal','durability','target','discovered'])delete old[k]
+  old.bag=old.bag.slice(0,16)
+  storage.set('sonkurus.1.run',JSON.stringify(old))
+  const meta=structuredClone(g.meta)
+  meta.stories=meta.stories.slice(0,24)
+  meta.stories[3]=true
+  storage.set('sonkurus.1.meta',JSON.stringify(meta))
+  const h=new GameEngine()
+  assert.ok(h.canContinue)
+  h.resume()
+  assert.equal(h.meta.stories[3],true)
+  assert.equal(h.p.cash,old.cash)
+  assert.deepEqual(h.p.bag.slice(0,16),old.bag)
+  assert.equal(h.p.delivery,-1)
+  assert.equal(h.p.durability[9],100)
+  assert.equal(h.p.spent,0)
+})
+test('Bozuk kayıtlar oyun durumunu değiştirmez',()=>{
+  const g=game()
+  for(const patch of [{seed:-1},{card:9999},{bag:[]},{delivery:8},{cash:-1},{time:9999},{version:5},{stats:[0,0,101,0,0]}]){
+    storage.set('sonkurus.1.run',JSON.stringify({...g.p,...patch}))
+    const h=new GameEngine()
+    assert.equal(h.canContinue,false)
+    h.resume()
+    assert.equal(h.state,'MENU')
+  }
+})
+test('Sabit adım, takılma sınırı ve mahalle keşfi',()=>{
+  const a=game(),b=game()
+  a.axis=b.axis=1
+  for(let i=0;i<300;i++)a.tick(1/30)
+  for(let i=0;i<1200;i++)b.tick(1/120)
+  assert.deepEqual(a.p,b.p)
+  assert.ok(a.p.discovered[1])
+  a.tick(10)
+  for(let i=0;i<3;i++)b.tick(FIXED_DT)
+  assert.deepEqual(a.p,b.p)
+  a.markTarget(13)
+  assert.match(a.route,/→/)
+})
+test('Fırın güveni kalıcı indirim sağlar ve günlük hesap sıfırlanır',()=>{
+  const g=game()
+  for(let i=0;i<3;i++){
+    visit(g,2)
+    const work=g.choices()[3][1]
+    work();work()
+  }
+  assert.equal(g.p.earned,105)
+  assert.equal(g.p.relationships[2],3)
+  visit(g,2)
+  g.choices()[0][1]()
+  assert.equal(g.p.spent,6)
+  assert.equal(g.p.cash,129)
+  g.rest(true,'Barınak')
+  assert.match(g.p.summary,/Gider ₺6/)
+  const h=new GameEngine()
+  h.resume()
+  assert.equal(h.state,'DAY_SUMMARY')
+  h.morning();h.morning()
+  assert.equal(h.p.day,2)
+  assert.equal(h.p.spent+h.p.earned,0)
+  assert.equal(h.p.relationships[2],3)
+})
+test('Paket ödülü bir kez verilir, iki tarafın güveni artar',()=>{
+  const g=game()
+  visit(g,3,'delivery')
+  g.choices()[0][1]()
+  const target=g.destination
+  visit(g,target,'delivery')
+  const rewards=g.choices()
+  rewards[0][1]();rewards[1][1]()
+  assert.equal(g.p.delivery,-2)
+  assert.equal(g.p.earned,65)
+  assert.equal(g.p.docs,25)
+  assert.equal(g.p.relationships[3],1)
+  assert.equal(g.p.relationships[target],1)
+})
+test('Gece seçimi yiyeceksiz çalışmaz ve iki kez kullanılamaz',()=>{
+  const g=game()
+  g.p.bag.fill(0)
+  g.advance(960)
+  assert.equal(g.state,'NIGHT_EVENT')
+  assert.equal(g.p.event,4)
+  g.choices()[0][1]()
+  assert.equal(g.p.dog,false)
+  g.p.bag[0]=2
+  const feed=g.choices()[0][1]
+  feed();feed()
+  assert.equal(g.p.bag[0],1)
+  assert.equal(g.p.dog,true)
+  assert.equal(g.state,'DAY_SUMMARY')
+})
+test('Yük hareketi yavaşlatır, tükenen soba kapanır',()=>{
+  const a=game(),b=game()
+  a.p.bag[3]=50
+  a.axis=b.axis=1
+  a.tick(.05);b.tick(.05)
+  assert.ok(a.p.x<b.p.x)
+  a.p.bag[12]=1
+  a.p.durability[12]=1
+  a.use(12)
+  a.advance(15)
+  assert.equal(a.p.heat,false)
+  assert.equal(a.p.bag[12],0)
+})
+test('Yetersiz bakiye ve eski eylem bir alışverişi tekrarlayamaz',()=>{
+  const g=game()
+  g.p.cash=8
+  visit(g,2)
+  const options=g.choices()
+  options[2][1]()
+  assert.equal(g.p.cash,8)
+  options[0][1]();options[0][1]()
+  assert.equal(g.p.cash,0)
+  assert.equal(g.p.bag[0],3)
+  assert.equal(g.money(-1),false)
+})
+test('Umut bittiğinde kayıt silinir, yeni oyunda zaman ilerler',()=>{
+  const g=game()
+  g.p.stats[2]=0.01
+  g.advance(5)
+  assert.equal(g.state,'GAME_OVER')
+  assert.equal(new GameEngine().canContinue,false)
+  g.start(1)
+  g.tick(FIXED_DT)
+  assert.ok(g.p.time>360)
+})
+test('Oda koşulları sağlandığında zafer bir kez kaydedilir',()=>{
+  const g=game()
+  Object.assign(g.p,{job:true,cash:1500,docs:100})
+  visit(g,6)
+  const rent=g.choices()[0][1]
+  rent();rent()
+  assert.equal(g.state,'VICTORY')
+  assert.equal(g.p.cash,0)
+  const h=new GameEngine()
+  assert.equal(h.meta.wins,1)
+  assert.equal(h.canContinue,false)
+})
+test('Gitar son kullanımdan sonra tamir edilebilir hâle gelir',()=>{
+  const g=game()
+  g.p.bag[11]=1
+  g.p.durability[11]=10
+  g.launch(0)
+  for(let i=0;i<720;i++)g.tick(FIXED_DT)
+  assert.equal(g.state,'PLAYING')
+  assert.equal(g.p.bag[11],0)
+  assert.equal(g.p.bag[14],1)
+})

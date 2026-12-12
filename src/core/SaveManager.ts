@@ -1,22 +1,48 @@
 ﻿const prefix='sonkurus.1.'
 export let storageOK=true
-export function read<T>(key:string,base:T):T{
- try{
- const raw=JSON.parse(localStorage.getItem(prefix+key)||'null')
- if(key==='run' && raw && typeof raw==='object'){
-   if(raw.delivery===undefined)raw.delivery=-1
-   if(!Number.isInteger(raw.delivery)||raw.delivery < -2||raw.delivery>6)return base
+
+// Yalnızca şablonda tanımlı alanları yükle. Yeni içerikler dizilerin sonuna eklenir.
+function restore(value:unknown,base:unknown,key:string):unknown {
+ if(Array.isArray(base)){
+   if(!Array.isArray(value)||value.length>base.length)throw new Error()
+   const minimum=key==='bag'?16:key==='stories'?24:base.length
+   if(value.length<Math.min(base.length,minimum))throw new Error()
+   return base.map((v,i)=>i<value.length?restore(value[i],v,key):v)
  }
- function valid(a:any,b:any):boolean{
- if(Array.isArray(b))return Array.isArray(a)&&a.length===b.length&&b.every((v,i)=>valid(a[i],v))
- if(typeof b==='object')return !!a&&Object.keys(b).every(k=>valid(a[k],b[k]))
- return typeof a===typeof b&&(typeof b!=='number'||Number.isFinite(a))
+ if(base && typeof base==='object'){
+   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error()
+   const source=value as Record<string,unknown>
+   return Object.fromEntries(Object.entries(base).map(([k,v])=>[k,restore(source[k],v,k)]))
  }
- if(valid(raw,base))return raw
- }catch{storageOK=false}
- return base
+ if(typeof value!==typeof base || (typeof value==='number'&&!Number.isFinite(value)) ||
+    (typeof value==='string'&&(value.length>4096||/[<>]/.test(value))))throw new Error()
+ return value
 }
+
+export function read<T>(key:string,base:T):T{
+ let text:string|null
+ try{ text=localStorage.getItem(prefix+key) }catch{storageOK=false;return base}
+ if(!text||text.length>262144)return base
+ try{
+   const raw=JSON.parse(text)
+   if(key==='run' && raw && typeof raw==='object'){
+     if(raw.delivery===undefined)raw.delivery=-1
+     if(!Number.isInteger(raw.delivery)||raw.delivery < -2||raw.delivery>6)return base
+     if(raw.version===undefined){
+       const defaults=base as Record<string,unknown>
+       for(const field of ['version','spent','relationships','relationshipBase','journal','durability','discovered','target']){
+         raw[field]=defaults[field]
+       }
+     }
+     if(raw.version!==(base as Record<string,unknown>).version)return base
+   }
+   return restore(raw,base,key) as T
+ }catch{return base}
+}
+
 export function write(key:string,data?:unknown){
- try{if(data===undefined)localStorage.removeItem(prefix+key)
- else localStorage.setItem(prefix+key,JSON.stringify(data))}catch{storageOK=false}
+ try{
+   if(data===undefined)localStorage.removeItem(prefix+key)
+   else localStorage.setItem(prefix+key,JSON.stringify(data))
+ }catch{storageOK=false}
 }

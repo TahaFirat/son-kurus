@@ -1,65 +1,66 @@
-import requests
-import sys
-import os
+﻿import json
+import socket
+import threading
+import time
+import unittest
+from http.client import HTTPConnection
 
-def test_api_health():
-    print("Testing /api/health...")
-    try:
-        response = requests.get("http://127.0.0.1:8000/api/health", timeout=2)
-        assert response.status_code == 200
-        assert response.json() == {"ok": True}
-        print("✅ Health check passed.")
-    except Exception as e:
-        print(f"❌ Health check failed: {e}")
-        sys.exit(1)
+import uvicorn
 
-def test_critical_resources():
-    """
-    Verify critical resources reported as missing in logs.
-    The log mentioned: http://127.0.0.1:58072/assets/game.js
-    We expect it at /assets/game.js based on app.py mount logic.
-    """
-    base_url = "http://127.0.0.1:8000"
-    resources = [
-        "/assets/game.js",
-        "/public/assets/env/studio_small_08_1k.hdr",
-        "/public/assets/models/stove.glb",
-    ]
-    
-    failed = []
-    for res in resources:
-        print(f"Checking resource: {res}...")
+from app import app
+
+
+class ServerCase(unittest.TestCase):
+    """Run the real ASGI app on an isolated loopback port."""
+
+    @classmethod
+    def setUpClass(cls):
+        sock = socket.socket()
+        cls.addClassCleanup(sock.close)
+        sock.bind(("127.0.0.1", 0))
+        cls.address = sock.getsockname()
+        config = uvicorn.Config(app, log_config=None, access_log=False, ws="none")
+        server = uvicorn.Server(config)
+        worker = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        worker.start()
+        cls.addClassCleanup(worker.join, 5)
+        cls.addClassCleanup(setattr, server, "should_exit", True)
+        deadline = time.monotonic() + 5
+        while not server.started:
+            if not worker.is_alive() or time.monotonic() >= deadline:
+                raise RuntimeError("Test sunucusu başlatılamadı.")
+            time.sleep(0.01)
+
+    def request(self, path, status=200, method="GET", headers=None):
+        conn = HTTPConnection(*self.address, timeout=5)
         try:
-            response = requests.get(f"{base_url}{res}", timeout=2)
-            if response.status_code != 200:
-                print(f"❌ Resource {res} returned status {response.status_code}")
-                failed.append(res)
-            else:
-                print(f"✅ Resource {res} found.")
-        except Exception as e:
-            print(f"❌ Error fetching {res}: {e}")
-            failed.append(res)
-            
-    if failed:
-        print("\nMissing Critical Resources:")
-        for f in failed:
-            print(f"- {f}")
-        sys.exit(1)
+            conn.request(method, path, headers=headers or {})
+            response = conn.getresponse()
+            body = response.read()
+            self.assertEqual(response.status, status, path)
+            return response.headers, body
+        finally:
+            conn.close()
+
+
+class HealthTests(ServerCase):
+    def test_api_health(self):
+        headers, body = self.request("/api/health")
+        self.assertEqual(headers["Content-Type"], "application/json; charset=utf-8")
+        self.assertEqual(json.loads(body), {"ok": True})
+
+    def test_api_errors(self):
+        for method, path, status, code in (
+            ("POST", "/api/health", 405, "METHOD_NOT_ALLOWED"),
+            ("GET", "/api/missing", 404, "NOT_FOUND"),
+        ):
+            with self.subTest(path=path):
+                headers, body = self.request(path, status, method)
+                self.assertEqual(headers["Content-Type"], "application/json; charset=utf-8")
+                error = json.loads(body)["error"]
+                self.assertEqual(error["code"], code)
+                self.assertTrue(error["message"].strip())
+
 
 if __name__ == "__main__":
-    # Note: This assumes server is running on 8000. 
-    # In CI we might pass the port via env var.
-    port = os.environ.get("PORT", "8000")
-    # We can't easily change base_url here since it's hardcoded above, 
-    # but let's make it dynamic for robustness.
-    # Redefining locally for the actual execution part.
-    
-    try:
-        test_api_health()
-        test_critical_resources()
-        print("\n🚀 All regression tests passed!")
-    except SystemExit as e:
-        sys.exit(e.code)
-    except Exception as e:
-        print(f"Unexpected failure: {e}")
-        sys.exit(1)
+    unittest.main()

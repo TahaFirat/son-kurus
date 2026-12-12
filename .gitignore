@@ -1,2 +1,6 @@
 .agentrelay/.tmp/
 .agentrelay/worktrees/
+__pycache__/
+*.pyc
+*.pyo
+.agentrelay/snapshots/

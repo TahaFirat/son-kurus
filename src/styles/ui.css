@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --amber: #f0a94b;
   --amber-soft: #ffd79a;
   --ink: #0b1620;
@@ -230,4 +230,62 @@ button:focus-visible {outline:2px solid var(--paper);outline-offset:2px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::after,*::before {animation:none!important;transition:none!important}
+}
+
+/* İskelede akşam */
+.sr-only {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.wordmark {width:100%;height:auto;stroke:none;filter:drop-shadow(0 4px #93474a) drop-shadow(3px 5px #14142b)}
+.shortcut {margin-top:18px;font:700 12px var(--pixel-font);color:var(--paper);text-shadow:1px 2px #111329}
+.menu nav {gap:3px;background:#101327c9;padding:6px;border-block:2px solid #ffcd8359}
+.menu nav button:not(.gold) {background:transparent;border-color:transparent;box-shadow:none}
+.menu nav button:enabled:hover:not(.gold) {background:#494368;color:var(--paper)}
+.menu nav button:disabled small {display:inline;margin-left:12px}
+.playing .corner .row {gap:4px;justify-content:end}
+.clock {font-family:var(--pixel-font);font-variant-numeric:tabular-nums}
+.dial {float:left;position:relative;border:2px solid var(--amber);width:28px;height:28px;border-radius:50%}
+.dial::before,.dial::after {content:"";position:absolute;bottom:50%;left:11px;width:2px;height:10px;background:var(--paper);transform-origin:bottom;animation:tick 12s steps(60) infinite}
+.dial::after {height:7px;background:var(--amber);animation-duration:144s}
+@keyframes tick {to{transform:rotate(360deg)}}
+.reply span {animation:word .14s var(--delay) backwards}
+@keyframes word {from{opacity:0}}
+.atlas .panel {width:min(100%,680px);background-color:#162b38;background-image:linear-gradient(#7ba6ae12 1px,transparent 1px),linear-gradient(90deg,#7ba6ae12 1px,transparent 1px);background-size:20px 20px}
+.district {margin-left:6px;border-left:3px solid #74c1b9;padding:6px 0 10px 16px;color:var(--mint)}
+.district b::before {content:"";display:inline-block;width:9px;height:9px;margin:0 12px 0 -24px;border:2px solid #19313d;background:var(--amber)}
+.district .row {margin-top:6px;gap:4px}
+.district button {font:700 12px/1.3 var(--pixel-font);padding:6px;overflow-wrap:anywhere}
+.gold small {color:var(--ink)}
+.diary {padding:24px 14px 24px 32px;background:linear-gradient(90deg,transparent 21px,#b95e5680 21px 22px,transparent 22px),repeating-linear-gradient(#f6e5bd 0 25px,#c5bc9d 25px 26px);color:#372838;font:italic 18px/26px "Segoe Print","Comic Sans MS",Georgia,serif;box-shadow:3px 4px #91705b}
+.diary p {margin:0;line-height:26px}
+.diary strong {color:#863b33}
+.slots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.slots article {background:#282940;border:1px solid #625673;padding:10px;text-align:center;font-size:14px}
+.slots svg {display:block;margin:0 auto 8px;color:var(--amber);width:30px;height:30px}
+.slots .row:not(:empty) {margin-top:10px}
+.skills article small:not(:first-of-type) {position:relative;margin-left:9px;padding:7px 0 7px 18px;border-left:2px solid var(--line)}
+.skills article small:not(:first-of-type)::before {content:"";position:absolute;top:11px;left:-6px;width:10px;height:10px;background:var(--line);transform:rotate(45deg)}
+.skills article small.done::before {background:var(--amber)}
+.skills article small.done {border-color:var(--amber)}
+.nightArt {display:flex;gap:14px;align-items:center;padding:24px;background:linear-gradient(115deg,#353757,#723f58);color:var(--amber)}
+.nightArt svg {width:46px;height:46px}
+#app:is(.night_event,.victory,.game_over) {background:linear-gradient(0deg,#070a19 5%,#11172d55 5% 95%,#070a19 95%)}
+:is(.night_event,.victory,.game_over) .panel {animation:cinema .75s ease-out}
+@keyframes cinema {from{opacity:0;transform:translateY(22px)}}
+@media(min-width:760px){
+ .skills .panel {width:min(840px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;justify-self:center}
+ .skills header {grid-column:1/-1}
+ .brand {width:min(38vw,430px)}
+}
+@media(max-width:610px){
+ .playing .corner {left:calc(10px + var(--safe-l))}
+ .playing .corner .row {justify-content:space-between;gap:2px}
+ .money {padding:4px;font-size:12px}
+ .money svg {display:none}
+ .stats {top:calc(119px + var(--safe-t))}
+ #route:not(:empty) {top:calc(221px + var(--safe-t))}
+}
+@media(min-width:580px) and (max-width:610px){
+ #route:not(:empty) {top:calc(245px + var(--safe-t))}
+}
+@media(max-width:579px) and (min-height:650px){
+ .menu .brand {align-self:start;margin-top:6vh}
 }

@@ -42,5 +42,5 @@ export function dialogue(g:GameEngine){
      'Oda için 100 evrak ve 1.500 lira gerekiyor. Birikimini tamamlayınca emlakçıya uğra.'
  }else if(g.destination===i)line='Bana bir paket getirmişsin. Hadi, teslim fişini imzalayalım.'
  else if(p.delivery===-2)line='Bugünkü yardımın için sağ ol. '+greeting
- return `<div class="speech">${portrait(i)}<div><strong>${name}</strong><small>${role}</small></div></div><p class="reply" aria-live="polite">${line}</p>`
+ return `<div class="speech">${portrait(i)}<div><strong>${name}</strong><small>${role}</small></div></div><p class="reply" aria-live="polite">${line.split(' ').map((word,i)=>`<span style="--delay:${i*45}ms">${word}</span>`).join(' ')}</p>`
 }

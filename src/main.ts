@@ -1,4 +1,4 @@
-import { write } from './core/SaveManager'
+﻿import { write } from './core/SaveManager'
 import { PixelStreet } from './graphics/PixelStreet'
 import { GameEngine } from './core/GameEngine'
 import { ProceduralAudio } from './audio/ProceduralAudio'
@@ -35,7 +35,7 @@ async function enable3D() {
     engine.revision++
     engine.tell("3D açılamadı. Piksel görünümü etkin.")
     for (const canvas of app.querySelectorAll('canvas')) {
-      if (canvas !== app.firstElementChild) canvas.remove()
+      if (canvas !== scene.renderer?.domElement && (!(scene instanceof PixelStreet) || canvas !== scene.canvas)) canvas.remove()
     }
   } finally { loading = false }
 }
@@ -47,7 +47,8 @@ scene.quality = engine.meta.quality
 
 const unlock = () => {
   audio.unlock()
-  audio.music = engine.meta.music
+  rain=-1
+  audio.setMusic(engine.meta.music)
   window.removeEventListener('pointerdown', unlock)
   window.removeEventListener('keydown', unlock)
 }
@@ -92,6 +93,9 @@ let frames = 0
 let fpsClock = 0
 const FIXED = 1 / 60
 
+let rain = -1
+let distance = 0
+let previous = engine.state
 function frame(now: number) {
   animation = requestAnimationFrame(frame)
   const raw = (now - last) / 1000
@@ -100,8 +104,23 @@ function frame(now: number) {
   const dt = Math.min(Math.max(raw, 0), 0.05)
 
   ui.input()
-  audio.music = engine.meta.music
-  audio.muted = engine.meta.mute
+  if(audio.muted!==engine.meta.mute || audio.music!==engine.meta.music){
+    audio.setMuted(engine.meta.mute)
+    audio.setMusic(engine.meta.music)
+    rain=-1
+  }
+  const level=engine.state==='MENU'?.5:[0,1,.45,.15][engine.weather]
+  if(level!==rain){
+    audio.setRain(level)
+    rain=level
+  }
+  if(engine.state!==previous){
+    if(engine.state==='NIGHT_EVENT')audio.play('ferry')
+    if(engine.state==='BUILDING_MODAL')audio.play('door')
+    previous=engine.state
+  }
+  distance+=Math.abs(engine.speed)*dt
+  if(distance>=1.4){audio.play('step');distance%=1.4}
   if (scene.quality !== engine.meta.quality) {
     scene.quality = engine.meta.quality
     scene.resize()
@@ -127,14 +146,16 @@ function frame(now: number) {
   ui.update()
 
   frames++
-  fpsClock += dt
+  fpsClock += raw
   if (fpsClock >= 0.5) {
     debug.fps = Math.round(frames / fpsClock)
     frames = 0
     fpsClock = 0
   }
 
-  const info = 'renderer' in scene ? scene.renderer.info.render : null
+  const info = scene.renderer?.info.render
+  debug.webglActive = !!info
+  debug.engine = info ? 'three_webgl' : 'canvas2d'
   const p = engine.p
   debug.state = engine.state
   debug.drawCalls = info?.calls ?? 0

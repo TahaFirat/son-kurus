@@ -121,3 +121,71 @@ for(const seed of [1,2]){
   }
 }
 district.dispose()
+
+const memory = new Map()
+globalThis.localStorage = {
+  getItem:key=>memory.get(key)??null,
+  setItem:(key,value)=>memory.set(key,value),
+  removeItem:key=>memory.delete(key)
+}
+for(let start=0;start<7;start++){
+  const job = new GameEngine()
+  job.start(0)
+  job.p.seed=7
+  job.p.x=start*12
+  const client=job.building
+  const screen=new UIManager(job)
+  job.nearby()[0][1]()
+  screen.sync()
+  assert.match(screen.app.innerHTML,/class="portrait"/)
+  const time=job.p.time
+  screen.talk('advice')
+  job.tick(.05)
+  assert.equal(job.p.time,time)
+  screen.talk('delivery')
+  const target=job.offer
+  assert.notEqual(target,client)
+  job.choices()[0][1]()
+  const loaded=new GameEngine()
+  loaded.resume()
+  assert.equal(loaded.destination,target)
+  assert.ok(loaded.route.includes(buildings[target]))
+  loaded.p.x=12*Array.from({length:7},(_,i)=>i).find(i=>place(i,loaded.p.seed)===target)
+  loaded.nearby()[0][1]()
+  loaded.panel='delivery'
+  const rewards=loaded.choices()
+  assert.equal(rewards.length,3)
+  const choice=start%3
+  rewards[choice][1]()
+  rewards[choice][1]()
+  assert.equal(loaded.p.rep,1)
+  assert.equal(loaded.p.cash,choice===0?125:60)
+  assert.equal(loaded.p.docs,choice===1?23:8)
+  assert.equal(loaded.p.bag[2],choice===2?2:0)
+  assert.equal(loaded.route,'')
+  loaded.morning()
+  assert.equal(loaded.p.delivery,-1)
+}
+const legacy=JSON.parse(memory.get('sonkurus.1.run'))
+delete legacy.delivery
+memory.set('sonkurus.1.run',JSON.stringify(legacy))
+const restored=new GameEngine()
+assert.ok(restored.canContinue)
+assert.equal(restored.saved.delivery,-1)
+const { PixelStreet }=await import('../src/graphics/PixelStreet.ts')
+for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,1080]]){
+  const labels=[]
+  const gradient=()=>({addColorStop(){}})
+  const ctx={createLinearGradient:gradient,createRadialGradient:gradient,
+    fillRect(...args){assert.ok(args.every(Number.isFinite))},
+    fillText(t){labels.push(t)},save(){},restore(){},translate(){},scale(){}}
+  document.createElement=()=>({style:{},clientWidth,clientHeight,getContext:()=>ctx,remove(){}})
+  const pixels=new PixelStreet({append(){}})
+  for(const weather of [0,1,2,3]){
+    game.p.seed=weather+1
+    game.p.dog=game.p.umbrella=true
+    pixels.update(1/60,game)
+    assert.ok(labels.includes(buildings[game.building]))
+  }
+  pixels.dispose()
+}

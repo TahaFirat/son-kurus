@@ -1,3 +1,4 @@
+import {dialogue} from './Dialogue'
 ﻿import {clock,GameEngine,place,type Action,type State} from '../core/GameEngine'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent'
 import {storageOK,write} from '../core/SaveManager'
@@ -39,12 +40,23 @@ export class UIManager{
  window.addEventListener('keydown',e=>{
  if(e.repeat || (e.code==='Space' && (e.target as Element)?.closest?.('button')))return
  this.keys.add(e.code)
+ if(game.state==='BUILDING_MODAL'){
+   if(e.code==='Escape'&&['advice','delivery'].includes(game.panel)){
+     this.talk('door')
+     return
+   }
+   if(/^Digit[1-9]$/.test(e.code)){
+     const choice=this.app.querySelectorAll<HTMLButtonElement>('.answers button')[Number(e.key)-1]
+     choice?.click()
+     return
+   }
+ }
  if(e.code==='Escape'){if(game.state==='PLAYING')game.go('PAUSED');else if(['PAUSED','BAG','SKILLS','BUILDING_MODAL'].includes(game.state))game.go('PLAYING')}
  if(e.code==='Space'||e.code==='KeyE'){
  e.preventDefault()
  if(game.state==='MINIGAME')game.tap()
  else if(game.state==='PLAYING')game.nearby()[0]?.[1]()
- else if(game.state==='MENU')game.go('ORIGIN_SELECT')
+ else if(game.state==='MENU'){this.ask=game.canContinue;game.go('ORIGIN_SELECT')}
  }
  this.sync()
  })
@@ -80,6 +92,28 @@ export class UIManager{
  }
  actions(a:Action[],cls=''){return a.map(([n,f,r])=>this.btn(n,f,undefined,cls,r)).join('')}
  sound(){return this.btn(this.g.meta.mute?'Sesi aç':'Sesi kapat',()=>{this.g.meta.mute=!this.g.meta.mute;write('meta',this.g.meta);this.g.revision++},this.g.meta.mute?'mute':'sound','square')}
+ talk(topic:string){
+   this.g.panel=topic
+   this.g.revision++
+   this.sync()
+   this.app.querySelector?.('.panel')?.scrollTo(0,0)
+ }
+ conversation(){
+   const g=this.g,p=g.p
+   const back=this.btn('Diğer konular',()=>this.talk('door'),'back')
+   let answers=''
+   if(g.panel==='door'){
+     if(p.delivery===-1 || g.destination===g.building){
+       answers+=this.btn(p.delivery<0?'Bugün yardıma ihtiyacın var mı?':'Paketi teslim etmek istiyorum',()=>this.talk('delivery'),'bag','quest')
+     }
+     answers+=this.actions(g.choices())
+     answers+=this.btn('Ne önerirsin?',()=>this.talk('advice'),'book')
+   }else{
+     if(g.panel==='delivery')answers+=this.actions(g.choices())
+     answers+=back
+   }
+   return dialogue(g)+'<div class="answers">'+answers+'</div>'
+ }
  sync(){
  const g=this.g,p=g.p,s=g.state,m=g.meta,key=s+g.revision
  if(this.last===key)return
@@ -102,18 +136,22 @@ export class UIManager{
  case 'STORIES':
  html=panel('Hikâyeler ve Başarımlar',`<p>En uzun yolculuk · ${m.best} gün<br>Anahtar teslimi · ${m.wins} kez<br>Sadık dost · ${m.dog?'Tanıştınız':'Henüz tanışmadınız'}</p><h3>Gece defteri · ${m.stories.filter(Boolean).length}/24</h3>`+nights.map(([name,text],i)=>m.stories[i]?'<details><summary>'+name+'</summary><p>'+text+'</p></details>':'').join(''));break
  case 'SETTINGS':
- html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
+ html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.btn('Görünüm · '+(g.pixel?'Piksel sanatı':'3D'),()=>{g.pixel=!g.pixel;write('pixel',g.pixel);g.revision++},'settings')+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
  case 'PLAYING':
  if(!p){html='';break}
  html=`<aside class="glass stats">${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
  <aside class="corner"><div class="glass clock"><strong id="clock"></strong><small id="weather"></small></div><div class="row"><div class="glass money">${icon('coin')}<b id="cash"></b></div>${this.btn('Çanta',nav('BAG'),'bag','square')}${this.btn('Yetenekler',nav('SKILLS'),'skill','square')}${this.sound()}${this.btn('Duraklat',nav('PAUSED'),'pause','square')}</div></aside>
- <div id="prompt"></div><div id="stick"><i id="thumb"></i></div><div id="controls">A / D &nbsp; Hareket &nbsp; · &nbsp; E &nbsp; Etkileşim</div><div id="actions"></div>`;this.actionKey='';this.base=this.handlers.length;break
+ <div id="route" role="status"></div><div id="prompt"></div><div id="stick"><i id="thumb"></i></div><div id="controls">A / D &nbsp; Hareket &nbsp; · &nbsp; E &nbsp; Etkileşim</div><div id="actions"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
  html=panel('Mola',goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{g.save();g.go('MENU')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:14},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
- case 'BUILDING_MODAL':
- html=panel(g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building],
- '<p>'+clock(p.time)+' · ₺'+sign(p.cash)+' · '+sign(p.docs)+' evrak · İtibar '+p.rep+'</p>'+(g.panel==='door'&&!g.building?'<p>'+g.shelter.map(i=>traits[i]).join(' · ')+'</p>':'')+(g.panel==='door'&&g.building===6?goal:'')+this.actions(g.choices()),true);break
+ case 'BUILDING_MODAL':{
+ const local=['door','advice','delivery'].includes(g.panel)
+ const title=g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
+ const info='<div class="ledger">'+clock(p.time)+' · ₺'+sign(p.cash)+' · '+sign(p.docs)+' evrak · '+p.rep+' itibar</div>'
+ const extra=g.panel==='door'&&!g.building?'<small>'+g.shelter.map(i=>traits[i]).join(' · ')+'</small>':g.panel==='door'&&g.building===6?goal:''
+ html=panel(title,info+extra+(local?this.conversation():'<div class="answers">'+this.actions(g.choices())+'</div>')+this.btn('Sokağa dön',nav('PLAYING'),'back','exit'),true)
+ break}
  case 'SKILLS':
  html=panel('Yetenekler ve Yaşam Gelişimi',skills.map(([n,...list],i)=>`<article><b>${n} · ${g.level(i)}/5</b><small>${sign(p.xp[i])} / 100 deneyim</small><meter max="100" value="${p.xp[i]}"></meter>${list.map((a,k)=>'<small class="'+(k<g.level(i)?'done':'')+'">'+(k<g.level(i)?'✓ ':k+1+' · ')+a+'</small>').join('')}</article>`).join(''),true);break
  case 'BAG':
@@ -128,12 +166,13 @@ export class UIManager{
  html=panel(s==='VICTORY'?'Yeni bir hayat':'Yolun sonu','<p>'+(s==='VICTORY'?'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.':'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break
  }
  this.app.innerHTML=html
+ if(s==='BUILDING_MODAL')this.app.querySelector?.<HTMLButtonElement>('.answers button:enabled')?.focus({preventScroll:true})
  }
  update(){
  this.sync()
  const g=this.g,p=g.p
  if(!p)return
- const notice=this.noticeEl||$('notice'),msg=!storageOK?'Tarayıcı kayda izin vermedi.':g.noticeTime>0?g.notice:''
+ const notice=this.noticeEl||$('notice'),msg=g.state==='SETTINGS'&&g.noticeTime>0&&g.notice.startsWith('3D')?g.notice:g.state!=='PLAYING'?'':!storageOK?'Tarayıcı kayda izin vermedi.':g.noticeTime>0?g.notice:''
  if(notice.textContent!==msg)notice.textContent=msg
  if(g.state==='MINIGAME'){
  const cur=$('cursor'),res=$('result')
@@ -146,12 +185,14 @@ export class UIManager{
  const prompt=$('prompt')
  if(prompt){
  prompt.hidden=String(g.site)!=='door'
- if(!prompt.hidden){prompt.textContent='[ GİR ]'}
+ const label=g.destination===g.building?'◆ Teslim et':'◆ Konuş'
+ if(!prompt.hidden && prompt.textContent!==label)prompt.textContent=label
  }
  const put=(id:string,t:string)=>{const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
  p.stats.forEach((v,i)=>{const n=Math.round(v),bar=$('m'+i) as HTMLMeterElement|null;if(!bar)return;if(bar.value!==n)bar.value=n;put('v'+i,String(n))})
  put('clock','GÜN '+p.day+'  •  '+clock(p.time)+'  •  '+g.temp+'°C')
  put('weather',weather[g.weather]+'  ·  '+(g.zone+1)+'. blok')
+ put('route',g.route)
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }

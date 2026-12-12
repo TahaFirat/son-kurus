@@ -1,4 +1,5 @@
-import { StreetView } from './graphics/StreetView'
+import { write } from './core/SaveManager'
+import { PixelStreet } from './graphics/PixelStreet'
 import { GameEngine } from './core/GameEngine'
 import { ProceduralAudio } from './audio/ProceduralAudio'
 import type { Scene25D } from './graphics/Scene25D'
@@ -11,14 +12,17 @@ const notice = document.getElementById('notice') as HTMLElement
 const engine = new GameEngine()
 const audio = new ProceduralAudio()
 const ui = new UIManager(engine, undefined, audio, notice)
-let scene: Scene25D | StreetView = new StreetView(app)
+let scene: Scene25D | PixelStreet = new PixelStreet(app)
 let closed = false
+let loading = false
 
 async function enable3D() {
-  if (!window.WebGL2RenderingContext) return
+  if (loading || engine.pixel) return
+  loading = true
   try {
     const { Scene25D } = await import('./graphics/Scene25D')
-    if (closed) return
+    if (closed || engine.pixel) return
+    if (!window.WebGL2RenderingContext) throw new Error()
     const view = new Scene25D(app)
     view.update(0, engine)
     scene.dispose()
@@ -26,10 +30,14 @@ async function enable3D() {
     debug.engine = 'three_webgl'
     debug.webglActive = true
   } catch {
+    engine.pixel = true
+    write('pixel',true)
+    engine.revision++
+    engine.tell("3D açılamadı. Piksel görünümü etkin.")
     for (const canvas of app.querySelectorAll('canvas')) {
       if (canvas !== app.firstElementChild) canvas.remove()
     }
-  }
+  } finally { loading = false }
 }
 
 engine.sound = (name: string) => audio.play(name)
@@ -107,6 +115,14 @@ function frame(now: number) {
   }
   if (guard >= 5) acc = 0
 
+  if(engine.pixel && !(scene instanceof PixelStreet)){
+    scene.dispose()
+    scene = new PixelStreet(app)
+    debug.engine='canvas2d'
+    debug.webglActive=false
+  }else if(!engine.pixel && scene instanceof PixelStreet && !loading){
+    void enable3D()
+  }
   scene.update(dt, engine)
   ui.update()
 

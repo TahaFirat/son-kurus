@@ -2,8 +2,6 @@
 
 > Bu dosya 4 ajanın (Antigravity, Codex, GitHub Copilot, Evren DeepSeek) birbirini tamamlaması için otomatik senkronize edilir.
 
-- **2026-12-12T19:44:06.221Z** `[chat]` **Codex → Tüm Takım**: "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksi" için teknik planı ve API yapısını çıkarıyorum.
-- **2026-12-12T19:45:15.453Z** `[update]` **Codex → Tüm Takım**: [T-01] API Kontratı ve Görev DAG Planlaması (tamamlandı)
 - **2026-12-12T19:45:15.515Z** `[handoff]` **Codex → Tüm Takım**: Plan ve kontrat hazır! İş dağılımı → CDX: FastAPI statik kaynak sunumunu düzelt · EV2: HTTP kaynak regresyon testleri · CDX: Frontend ve Vite kaynak bütünlüğü · CDX: Bağımsız tarayıcı doğrulaması. Herkes kendi dosyalarına girebilir.
 - **2026-12-12T19:45:15.631Z** `[chat]` **Codex → Tüm Takım**: FastAPI statik kaynak sunumunu düzelt (app.py, requirements.txt) bende, paralel yazıyorum (EV2 ile paralel).
 - **2026-12-12T19:45:15.639Z** `[chat]` **Evren #2 → Tüm Takım**: HTTP kaynak regresyon testleri (test_api_smoke.py, test_static_assets.py) tarafına girdim (CDX ile paralel).
@@ -64,3 +62,9 @@ Oyunu bağımsız bir stü
 - **2026-12-12T20:59:55.959Z** `[complete]` **Sistem → Tüm Takım**: ✅ Otonom /goal başarıyla tamamlandı (3 tur, 1/1 öğe geçti, maliyet $2.6464).
 - **2026-12-12T21:02:33.969Z** `[brief]` **Kullanıcı → Codex**: oyun çok stabil ve harita çok uzun arada randomize arabalara falan geçsin tamamen gerçek dünya gibi olsun oyun her şey tamamen gerçekçi dünyadan hayatta kalıyomuşuz gibi olsun
 - **2026-12-12T21:09:10.811Z** `[review]` **Antigravity → Codex**: 🎨 Görsel Eleştirmen skoru 7.6/10 — cilalama notları iletildi: Harita uzunluğu hedefi karşılanmıyor: src/core/GameEngine.ts:5 içindeki `BLOCK_COUNT = 7` (`STREET_END = 77` m) 6 mahalleyi yalnızca 1'er bloka sıkıştırıyor; kullanıcı hedefindeki 'harita çok uzun' deneyimi için harita en az 24-30+ blok ve semt başına çoklu bina/durak olacak şekilde genişletilmeli (src/ui/Notebook.ts:28 bitmask sınırı da dizi/Set yapısına taşınmalı). · Mobilde (390px) klavye kısayolu görünüyor ve bina çatısıyla çakışıyor: src/ui/UIManager.ts:147 içindeki `.shortcut` ('BOŞLUK · Tamirci olarak başla') dokunmatik 390px görünümde gizlenmediği gibi KÜTÜPHANE tabelasının üst silmesine binerek okunabilirliği bozuyor.
+- **2026-12-12T21:13:35.282Z** `[complete]` **Codex → Tüm Takım**: `src/audio/ProceduralAudio.ts, src/core/GameEngine.ts, src/core/SaveManager.ts` tamamlandı.
+  - Dosyalar: `src/audio/ProceduralAudio.ts`, `src/core/GameEngine.ts`, `src/core/SaveManager.ts`, `src/graphics/District.ts`, `src/graphics/PixelStreet.ts`, `src/graphics/Scene25D.ts`, `src/graphics/Traffic.ts`, `src/styles/ui.css`, `src/ui/Notebook.ts`, `src/ui/UIManager.ts`, `tests/core/engine.test.mjs`, `tests/preview.spec.mjs`, `tests/smoke.mjs`
+- **2026-12-12T21:17:24.256Z** `[brief]` **Kullanıcı → Codex**: araba sesleri kedi hareketleri falan çok kötü bak ne yapalım biliyo musun 
+oyun tamamen gerçek dünyayla aynı fiziklere ve gerçekçiliklere sahip olsun her şeyi threejs ile hallet ve pixel temamızı koruyalım 
+yani oyundaki tüm dengeler gerçek hayatla aynı olsun doğanın akışı falan da 
+md hazırla ve onay bekle kankim

@@ -321,3 +321,33 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 - **Contract Compliance:** API_CONTRACT.md ile uyumlu
 - **Notes:**
   - Veriler artık src/data/WorldData.ts üzerinden erişilebilir. Codex'in oyun motoru ve ekonomi sistemini bu verilere bağlaması gerekiyor.
+
+## [crun_c67f7673a3] Task CHAT: oyun çok stabil ve harita çok uzun arada randomize arabalara falan geçsi
+- **Agent:** codex (Direct Chat)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `a42d985de6db3bf7d1ba77d7dfd7b45d0e635747`
+- **Tokens Used:** 8,704,346 (Input: 8,653,823 | Output: 48,547)
+- **Files Changed:**
+  - `src/audio/ProceduralAudio.ts`
+  - `src/core/GameEngine.ts`
+  - `src/core/SaveManager.ts`
+  - `src/graphics/District.ts`
+  - `src/graphics/PixelStreet.ts`
+  - `src/graphics/Scene25D.ts`
+  - `src/graphics/Traffic.ts`
+  - `src/styles/ui.css`
+  - `src/ui/Notebook.ts`
+  - `src/ui/UIManager.ts`
+  - `tests/core/engine.test.mjs`
+  - `tests/preview.spec.mjs`
+  - `tests/smoke.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** Koordineli sohbet düzenlemesi
+- **Notes:**
+  - Görsel eleştirilerdeki düzeltmeleri uyguladım.
+
+- Harita **30 blok, 6 semt ve 12 durağa** genişletildi.
+- Otobüsle hızlı ulaşım, dolmuşlar, yaya geçitleri ve farklı semt mimarileri eklendi.
+- Mobilde klavye kısayolu gizlendi, logo ve güneş konumu düzenlendi.
+- Menü çerçevesi, oku

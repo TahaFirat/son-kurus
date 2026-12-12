@@ -1,58 +1,38 @@
-import os
-from fastapi import FastAPI, Request, HTTPException
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from fastapi.middleware.cors import CORSMiddleware
+﻿import os
+from pathlib import Path
+
 import uvicorn
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="Kitchen Chaos API")
+root = Path(__file__).resolve().parent
+dist = root / "dist"
+app = FastAPI(title="Son Kuruş")
 
-# CORS Ayarları - Geliştirme aşamasında esnek tutulmuştur
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# --- API ENDPOINTS ---
 
 @app.get("/api/health")
 async def health_check():
-    """Sunucunun sağlıklı çalışıp çalışmadığını kontrol eder."""
     return {"ok": True}
 
-# Gelecekteki oyun mantığı rotaları buraya eklenecek (Codex'in çekirdek mantığına bağlanacak)
-# Örneğin: @app.post("/api/save") async def save_game(...): pass
-
-# --- STATIC FILES & ROUTING ---
-
-# Public klasörünü statik dosya olarak servis et (Modeller, HDRlar vb.)
-# Bu sayede /public/assets/... şeklinde erişilebilir olur.
-if os.path.exists("public"):
-    app.mount("/public", StaticFiles(directory="public"), name="public")
-
-# Src klasörü genellikle bir bundler (Vite gibi) tarafından yönetilir ancak 
-# doğrudan geliştirme modunda erişim gerekirse mount edilebilir.
-if os.path.exists("src"):
-    app.mount("/src", StaticFiles(directory="src"), name="src")
 
 @app.get("/")
 async def read_index():
-    """Ana sayfayı döndürür."""
-    if os.path.exists("index.html"):
-        return FileResponse("index.html")
-    raise HTTPException(status_code=404, detail="index.html bulunamadı.")
+    index = dist / "index.html"
+    if not index.is_file():
+        return JSONResponse({"error": {"code": "BUILD_REQUIRED", "message": "Oyun henüz derlenmedi."}}, status_code=503)
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
-# Catch-all handler for SPA routing if necessary
+
 @app.exception_handler(404)
-async def custom_404_handler(request: Request, exc: HTTPException):
-    return {"error": {"code": "NOT_FOUND", "message": "İstenen kaynak bulunamadı."}}
+async def not_found(request, exc):
+    return JSONResponse({"error": {"code": "NOT_FOUND", "message": "Kaynak bulunamadı."}}, status_code=404)
+
+
+if (root / "public").is_dir():
+    app.mount("/public", StaticFiles(directory=root / "public"))
+if (dist / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=dist / "assets"))
 
 if __name__ == "__main__":
-    # Port bilgisini ortam değişkeninden al, varsayılan 8000
-    port = int(os.environ.get("PORT", 8000))
-    host = "127.0.0.1"
-    print(f"🚀 Server başlatılıyor: http://{host}:{port}")
-    uvicorn.run(app, host=host, port=port)
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8000")))

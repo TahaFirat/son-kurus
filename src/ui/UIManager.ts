@@ -26,7 +26,7 @@ function icon(k:Icon){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path 
 const $=(id:string)=>document.getElementById(id)!
 const sign=(n:number)=>Math.round(n).toLocaleString('tr-TR')
 export class UIManager{
- g:GameEngine;app=$('app');last='';handlers:(()=>void)[]=[];keys=new Set<string>();stick=0;pointer=-1;pad=false;ask=false;actionKey='';base=0;touchAxis=0;scene?:Scene25D;audio?:unknown;noticeEl?:HTMLElement
+ g:GameEngine;app=$('app');last='';handlers:(()=>void)[]=[];keys=new Set<string>();stick=0;pointer=-1;pad=false;ask=false;actionKey='';base=0;scene?:Scene25D;audio?:unknown;noticeEl?:HTMLElement
  constructor(game:GameEngine,scene?:Scene25D,audio?:unknown,notice?:HTMLElement){
  this.g=game
  this.scene=scene
@@ -37,7 +37,7 @@ export class UIManager{
  if(btn&&!btn.disabled){game.sound('tap');this.handlers[Number(btn.dataset.i)]?.();this.sync()}
  })
  window.addEventListener('keydown',e=>{
- if(e.repeat)return
+ if(e.repeat || (e.code==='Space' && (e.target as Element)?.closest?.('button')))return
  this.keys.add(e.code)
  if(e.code==='Escape'){if(game.state==='PLAYING')game.go('PAUSED');else if(['PAUSED','BAG','SKILLS','BUILDING_MODAL'].includes(game.state))game.go('PLAYING')}
  if(e.code==='Space'||e.code==='KeyE'){
@@ -85,7 +85,7 @@ export class UIManager{
  if(this.last===key)return
  this.last=key;this.handlers=[];this.release()
  // Oyun durumu olmayan ekranlarda (menü/ayarlar) oyuncu verisi bulunmaz.
- if(!p&&!['MENU','STORIES','SETTINGS'].includes(s)){this.app.innerHTML='';return}
+ if(!p&&!['MENU','ORIGIN_SELECT','STORIES','SETTINGS'].includes(s)){this.app.innerHTML='';return}
  const nav=(s:State)=>()=>g.go(s)
  const close=this.btn('Kapat',nav(['ORIGIN_SELECT','SETTINGS','STORIES'].includes(s)?'MENU':'PLAYING'),'close','square')
  const panel=(title:string,body:string,right=false,exit=true)=>`<section class="glass panel ${right?'drawer':''}"><header><h2>${title}</h2>${exit?close:''}</header>${body}</section>`
@@ -129,7 +129,6 @@ export class UIManager{
  }
  this.app.innerHTML=html
  }
- actionKey='';base=0
  update(scene:Scene25D){
  this.scene=scene
  this.sync()
@@ -148,12 +147,12 @@ export class UIManager{
  const prompt=$('prompt')
  if(prompt){
  prompt.hidden=String(g.site)!=='door'
- if(!prompt.hidden){const sc=scene?.screen||{x:0,y:0};prompt.style.left=(sc.x+1)*50+'%';prompt.style.top=(1-sc.y)*50+'%';prompt.textContent='[ GİR ]'}
+ if(!prompt.hidden){prompt.textContent='[ GİR ]'}
  }
  const put=(id:string,t:string)=>{const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
  p.stats.forEach((v,i)=>{const n=Math.round(v),bar=$('m'+i) as HTMLMeterElement|null;if(!bar)return;if(bar.value!==n)bar.value=n;put('v'+i,String(n))})
  put('clock','GÜN '+p.day+'  •  '+clock(p.time)+'  •  '+g.temp+'°C')
- put('weather',weather[g.weather]+'  ·  '+(g.zone+1)+'. blok  ·  '+Math.round(scene.fps/5)*5+' FPS')
+ put('weather',weather[g.weather]+'  ·  '+(g.zone+1)+'. blok')
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }

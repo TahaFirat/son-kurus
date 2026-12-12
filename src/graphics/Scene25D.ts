@@ -9,7 +9,6 @@ export interface SceneHost {
     stats: number[]
     seed: number
     dog: boolean
-    weather: number
     wet: number[]
   }
   state: string
@@ -506,7 +505,7 @@ export class Scene25D {
     }
   }
 
-  private resize() {
+  resize() {
     const w = this.host.clientWidth || window.innerWidth
     const h = this.host.clientHeight || window.innerHeight
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 0 ? 1 : 2))

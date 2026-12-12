@@ -5,9 +5,8 @@ import { Scene25D } from './graphics/Scene25D'
 import { UIManager } from './ui/UIManager'
 import './styles/ui.css'
 
-const app = document.getElementById('app') as HTMLElement
+const app = document.getElementById('stage') as HTMLElement
 const notice = document.getElementById('notice') as HTMLElement
-const rotate = document.getElementById('rotate') as HTMLElement
 
 const engine = new GameEngine()
 const audio = new ProceduralAudio()
@@ -28,57 +27,14 @@ const unlock = () => {
 window.addEventListener('pointerdown', unlock)
 window.addEventListener('keydown', unlock)
 
-const keys = new Set<string>()
-const KEYMAP: Record<string, string> = {
-  ArrowLeft: 'left', KeyA: 'left',
-  ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'up', KeyW: 'up',
-  ArrowDown: 'down', KeyS: 'down',
-  Space: 'action', KeyE: 'action',
-  KeyF: 'interact', Enter: 'interact',
-  Escape: 'pause', KeyP: 'pause',
-  KeyB: 'bag', KeyK: 'skills', KeyM: 'mute'
-}
-
-window.addEventListener('keydown', (e) => {
-  const k = KEYMAP[e.code]
-  if (!k) return
-  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
-  if (keys.has(k)) return
-  keys.add(k)
-  ui.press(k)
-})
-window.addEventListener('keyup', (e) => {
-  const k = KEYMAP[e.code]
-  if (k) keys.delete(k)
-})
-window.addEventListener('blur', () => keys.clear())
-
-/* ---------- Yönlendirme (portre / yatay) ---------- */
-let portrait = false
-const syncOrientation = () => {
-  const w = window.innerWidth
-  const h = window.innerHeight
-  portrait = h > w * 1.02
-  rotate.classList.toggle('show', portrait)
-  document.body.classList.toggle('portrait', portrait)
-  // Yön değişiminde tuşlar takılı kalmasın
-  keys.clear()
+function resetInput() {
+  ui.keys.clear()
   ui.release()
-  scene.resize()
 }
-window.addEventListener('resize', syncOrientation)
-window.addEventListener('orientationchange', () => setTimeout(syncOrientation, 120))
-if (screen.orientation) {
-  screen.orientation.addEventListener('change', () => setTimeout(syncOrientation, 120))
-}
-syncOrientation()
-
-/* ---------- Görünürlük: sekme arkaplana düşünce duraklat ---------- */
+window.addEventListener('resize', resetInput)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    keys.clear()
-    ui.release()
+    resetInput()
     if (engine.state === 'PLAYING') engine.go('PAUSED')
   }
 })
@@ -110,14 +66,19 @@ let fpsClock = 0
 const FIXED = 1 / 60
 
 function frame(now: number) {
-  requestAnimationFrame(frame)
+  animation = requestAnimationFrame(frame)
   const raw = (now - last) / 1000
   last = now
   // Sekme geri geldiğinde dev sıçramayı engelle
   const dt = Math.min(Math.max(raw, 0), 0.05)
 
-  const axis = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0)
-  engine.axis = axis || ui.touchAxis
+  ui.input()
+  audio.music = engine.meta.music
+  audio.muted = engine.meta.mute
+  if (scene.quality !== engine.meta.quality) {
+    scene.quality = engine.meta.quality
+    scene.resize()
+  }
 
   acc += dt
   let guard = 0
@@ -128,7 +89,7 @@ function frame(now: number) {
   if (guard >= 5) acc = 0
 
   scene.update(dt, engine)
-  ui.sync()
+  ui.update(scene)
 
   frames++
   fpsClock += dt
@@ -145,7 +106,7 @@ function frame(now: number) {
   debug.triangles = info.triangles
   debug.entities = scene.entityCount
   debug.customers = scene.pedestrianCount
-  debug.portrait = portrait
+  debug.portrait = innerHeight > innerWidth
   if (p) {
     debug.score = p.earned
     debug.coins = p.cash
@@ -155,13 +116,13 @@ function frame(now: number) {
   }
 }
 
-requestAnimationFrame(frame)
+let animation = requestAnimationFrame(frame)
 
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    scene.dispose()
-    audio.dispose()
-  })
-}
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return
+  cancelAnimationFrame(animation)
+  scene.dispose()
+  audio.dispose()
+})
 
 export { engine, scene, ui, audio, THREE }

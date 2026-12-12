@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "createdAt": "2026-12-12T19:17:53.622Z",
+  "goal": "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use para",
+  "routes": [],
+  "uiRequirements": [
+    {
+      "id": "UI-01",
+      "desc": "Masaüstü (1440px) ve Mobil (390px) görünümlerde 0 yatay taşma ve temiz hizalama"
+    },
+    {
+      "id": "UI-02",
+      "desc": "0 JavaScript konsol hatası, 0 HTTP 404/500 kaynak hatası, 0 kırık görsel"
+    },
+    {
+      "id": "UI-03",
+      "desc": "Kullanıcı hedefinin görsel ve işlevsel olarak eksiksiz uygulanması: Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düze"
+    }
+  ],
+  "testCommands": [
+    "pytest -q",
+    "node --check"
+  ]
+}

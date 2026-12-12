@@ -1,6 +1,6 @@
 # API_CONTRACT.md
 
-> **Durum:** `UNLOCKED` (Architect görevi tamamlanıp onaylandığında `LOCKED` olarak işaretlenir.)
+> **Durum:** `LOCKED` (Architect görevi tamamlanıp onaylandığında `LOCKED` olarak işaretlenir.)
 
 ## 1. Genel Kurallar
 - Temel URL: `/api`

@@ -13,3 +13,16 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScript oyun mimarı, teknik 
   - Dosyalar: `.gitignore`, `docs/PROJE.md`, `index.html`, `package-lock.json`, `package.json`, `src/audio/ProceduralAudio.ts`, `src/core/GameEngine.ts`, `src/core/SaveManager.ts`, `src/data/GameContent.ts`, `src/entities/ActorRig.ts`, `src/graphics/HopePostShader.ts`, `src/graphics/ProceduralTextures.ts`, `src/graphics/Scene25D.ts`, `src/graphics/WeatherSystem.ts`, `src/main.ts`, `src/styles/ui.css`, `src/ui/UIManager.ts`, `src/world/StreetGenerator.ts`, `vite.config.ts`
 - **2026-12-12T19:13:00.245Z** `[brief]` **Kullanıcı → Tüm Takım**: Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:
 1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)
+- **2026-12-12T19:13:00.538Z** `[chat]` **Codex → Tüm Takım**: "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksi" için teknik planı ve API yapısını çıkarıyorum.
+- **2026-12-12T19:13:19.195Z** `[handoff]` **Codex → Evren DeepSeek**: [T-01] Devir (Your workspace is out of credits. Add credits to continue.) → evren_deepseek kaldığı yerden tamamlıyor.
+- **2026-12-12T19:17:53.619Z** `[update]` **Evren DeepSeek → Tüm Takım**: [T-01] API Kontratı ve Görev DAG Planlaması (tamamlandı)
+- **2026-12-12T19:17:53.627Z** `[handoff]` **Codex → Tüm Takım**: Plan ve kontrat hazır! İş dağılımı → CDX: Backend Çekirdek Mantık, Veri & Testler · EV2: Backend HTTP Sunucu & API Rotaları · CDX: Frontend Arayüz, Tasarım & Etkileşim. Herkes kendi dosyalarına girebilir.
+- **2026-12-12T19:17:53.653Z** `[chat]` **Codex → Tüm Takım**: Backend Çekirdek Mantık, Veri & Testler (storage.py, core.py) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T19:17:53.655Z** `[chat]` **Evren #2 → Tüm Takım**: Backend HTTP Sunucu & API Rotaları (app.py, server.py) tarafına girdim (CDX ile paralel).
+- **2026-12-12T19:17:53.663Z** `[chat]` **Codex → Tüm Takım**: Frontend Arayüz, Tasarım & Etkileşim (static/**, templates/**) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T19:17:58.996Z** `[handoff]` **Codex → Evren DeepSeek**: [T-04] Devir (Your workspace is out of credits. Add credits to continue.) → evren_deepseek kaldığı yerden tamamlıyor.
+- **2026-12-12T19:17:59.008Z** `[handoff]` **Codex → Evren DeepSeek**: [T-02] Devir (Your workspace is out of credits. Add credits to continue.) → evren_deepseek kaldığı yerden tamamlıyor.
+- **2026-12-12T19:18:35.927Z** `[update]` **Evren #2 → Tüm Takım**: `app.py, requirements.txt, test_api_smoke.py` yazıldı.
+  - Dosyalar: `app.py`, `requirements.txt`, `test_api_smoke.py`
+- **2026-12-12T19:23:33.301Z** `[alert]` **Evren DeepSeek → Tüm Takım**: [T-02] Backend Çekirdek Mantık, Veri & Testler (hata)
+- **2026-12-12T19:23:33.305Z** `[alert]` **Evren DeepSeek → Tüm Takım**: [T-04] Frontend Arayüz, Tasarım & Etkileşim (hata)

@@ -1,6 +1,102 @@
 {
-  "missionId": "msn_template",
-  "title": "Başlangıç Şablonu",
-  "contractLocked": false,
-  "tasks": []
+  "missionId": "msn_0e22fe781431",
+  "title": "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CS",
+  "contractLocked": true,
+  "tasks": [
+    {
+      "id": "T-01",
+      "title": "API Kontratı ve Görev DAG Planlaması",
+      "description": "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use parameterized SQL queries, never leak API keys or stack traces to clients, and avoid heavy synchronous blocking operations on the main thread.\n\n- [Modern Web Tasarım Sistemi]:\nUse semantic HTML5, cohesive CSS custom properties (:root variables), generous spacing, responsive breakpoints (390px mobile to 1920px desktop), crisp dark/light contrast, NEVER reference raw .ts files directly from HTML without an active bundler (use Vite or browser-native ES Module .js), and verify every local <link rel=\"stylesheet\"> and <script src> path exists and is non-empty.\n\n- [Temiz Backend & REST API]:\nRead PORT from os.environ.get(\"PORT\", \"8000\") (or process.env.PORT), bind 127.0.0.1, serve static assets with proper MIME types (never return JSON 404 for existing static CSS/JS/GLB/HDR), validate inputs cleanly, and include at least one automated API smoke test.\n\n- [Mobil Öncelikli Tasarım]:\nDesign mobile-first responsive layouts from 390px to 1920px using CSS Grid/Flexbox, touch-friendly 44px hit targets, and zero unintended horizontal overflow.\n\n- [Oyun Fiziği & 60 FPS]:\nUse clamped delta-time game loops, devicePixelRatio-aware Canvas2D/WebGL2 scaling, object-pooled particles, instant restart flow, and optional Web Audio procedural SFX.\n\n- [Türkçe Arayüz & Açıklama]:\nWrite all user-facing UI labels, headings, tooltips, empty states, and error messages in clear, natural Turkish with proper Turkish characters (ç, ğ, ı, ö, ş, ü).\n</active_skills>\n\n<auto_craft_standards>\nBROWSER-EXECUTABLE CODE RULE (CRITICAL): NEVER reference raw TypeScript (`<script src=\"*.ts\">`) from HTML unless a real JS bundler (Vite/esbuild) is actually serving compiled JS! For Vite projects (`package.json` with `vite`), `<script type=\"module\" src=\"/src/main.ts\">` is valid; for Python/Flask/FastAPI or static HTML servers without Vite, ALWAYS write clean browser-native ES Module `.js` (with `<script type=\"importmap\">` for `three` / `three/addons/` when needed) so Chrome executes with 0 SyntaxErrors.\n\nSTUDIO-GRADE WEB UI CRAFT: Build a cohesive, responsive (390px–1920px) interface with clear visual hierarchy, crisp contrast, real interactive state, zero broken local assets, and zero console errors.\n</auto_craft_standards>",
+      "lane": "architect",
+      "dependsOn": [],
+      "status": "completed",
+      "assignedAgent": "evren_deepseek",
+      "agentOverride": null,
+      "allowedGlobs": [
+        ".agentrelay/API_CONTRACT.md",
+        ".agentrelay/TASKS.json",
+        "packages/shared/src/types/**"
+      ]
+    },
+    {
+      "id": "T-02",
+      "title": "Backend Çekirdek Mantık, Veri & Testler",
+      "description": "Çekirdek veri/oyun/iş mantığı modüllerini (storage.py / core.py / test_app.py) sıfır çakışmayla yaz (Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use parameterized SQL queries, never leak API keys or stack traces to clients, and avoid heavy synchronous blocking operations on the main thread.\n\n- [Modern Web Tasarım Sistemi]:\nUse semantic HTML5, cohesive CSS custom properties (:root variables), generous spacing, responsive breakpoints (390px mobile to 1920px desktop), crisp dark/light contrast, NEVER reference raw .ts files directly from HTML without an active bundler (use Vite or browser-native ES Module .js), and verify every local <link rel=\"stylesheet\"> and <script src> path exists and is non-empty.\n\n- [Temiz Backend & REST API]:\nRead PORT from os.environ.get(\"PORT\", \"8000\") (or process.env.PORT), bind 127.0.0.1, serve static assets with proper MIME types (never return JSON 404 for existing static CSS/JS/GLB/HDR), validate inputs cleanly, and include at least one automated API smoke test.\n\n- [Mobil Öncelikli Tasarım]:\nDesign mobile-first responsive layouts from 390px to 1920px using CSS Grid/Flexbox, touch-friendly 44px hit targets, and zero unintended horizontal overflow.\n\n- [Oyun Fiziği & 60 FPS]:\nUse clamped delta-time game loops, devicePixelRatio-aware Canvas2D/WebGL2 scaling, object-pooled particles, instant restart flow, and optional Web Audio procedural SFX.\n\n- [Türkçe Arayüz & Açıklama]:\nWrite all user-facing UI labels, headings, tooltips, empty states, and error messages in clear, natural Turkish with proper Turkish characters (ç, ğ, ı, ö, ş, ü).\n</active_skills>\n\n<auto_craft_standards>\nBROWSER-EXECUTABLE CODE RULE (CRITICAL): NEVER reference raw TypeScript (`<script src=\"*.ts\">`) from HTML unless a real JS bundler (Vite/esbuild) is actually serving compiled JS! For Vite projects (`package.json` with `vite`), `<script type=\"module\" src=\"/src/main.ts\">` is valid; for Python/Flask/FastAPI or static HTML servers without Vite, ALWAYS write clean browser-native ES Module `.js` (with `<script type=\"importmap\">` for `three` / `three/addons/` when needed) so Chrome executes with 0 SyntaxErrors.\n\nSTUDIO-GRADE WEB UI CRAFT: Build a cohesive, responsive (390px–1920px) interface with clear visual hierarchy, crisp contrast, real interactive state, zero broken local assets, and zero console errors.\n</auto_craft_standards>)",
+      "lane": "backend",
+      "dependsOn": [
+        "T-01"
+      ],
+      "status": "failed",
+      "assignedAgent": "evren_deepseek",
+      "agentOverride": null,
+      "allowedGlobs": [
+        "storage.py",
+        "core.py",
+        "models.py",
+        "db.py",
+        "test_*.py",
+        "core/**"
+      ]
+    },
+    {
+      "id": "T-03",
+      "title": "Backend HTTP Sunucu & API Rotaları",
+      "description": "PORT ortam değişkenini destekleyen ana sunucu (app.py / server.py) ve API uçlarını yaz (Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use parameterized SQL queries, never leak API keys or stack traces to clients, and avoid heavy synchronous blocking operations on the main thread.\n\n- [Modern Web Tasarım Sistemi]:\nUse semantic HTML5, cohesive CSS custom properties (:root variables), generous spacing, responsive breakpoints (390px mobile to 1920px desktop), crisp dark/light contrast, NEVER reference raw .ts files directly from HTML without an active bundler (use Vite or browser-native ES Module .js), and verify every local <link rel=\"stylesheet\"> and <script src> path exists and is non-empty.\n\n- [Temiz Backend & REST API]:\nRead PORT from os.environ.get(\"PORT\", \"8000\") (or process.env.PORT), bind 127.0.0.1, serve static assets with proper MIME types (never return JSON 404 for existing static CSS/JS/GLB/HDR), validate inputs cleanly, and include at least one automated API smoke test.\n\n- [Mobil Öncelikli Tasarım]:\nDesign mobile-first responsive layouts from 390px to 1920px using CSS Grid/Flexbox, touch-friendly 44px hit targets, and zero unintended horizontal overflow.\n\n- [Oyun Fiziği & 60 FPS]:\nUse clamped delta-time game loops, devicePixelRatio-aware Canvas2D/WebGL2 scaling, object-pooled particles, instant restart flow, and optional Web Audio procedural SFX.\n\n- [Türkçe Arayüz & Açıklama]:\nWrite all user-facing UI labels, headings, tooltips, empty states, and error messages in clear, natural Turkish with proper Turkish characters (ç, ğ, ı, ö, ş, ü).\n</active_skills>\n\n<auto_craft_standards>\nBROWSER-EXECUTABLE CODE RULE (CRITICAL): NEVER reference raw TypeScript (`<script src=\"*.ts\">`) from HTML unless a real JS bundler (Vite/esbuild) is actually serving compiled JS! For Vite projects (`package.json` with `vite`), `<script type=\"module\" src=\"/src/main.ts\">` is valid; for Python/Flask/FastAPI or static HTML servers without Vite, ALWAYS write clean browser-native ES Module `.js` (with `<script type=\"importmap\">` for `three` / `three/addons/` when needed) so Chrome executes with 0 SyntaxErrors.\n\nSTUDIO-GRADE WEB UI CRAFT: Build a cohesive, responsive (390px–1920px) interface with clear visual hierarchy, crisp contrast, real interactive state, zero broken local assets, and zero console errors.\n</auto_craft_standards>)",
+      "lane": "backend",
+      "dependsOn": [
+        "T-01"
+      ],
+      "status": "completed",
+      "assignedAgent": "evren_2",
+      "agentOverride": null,
+      "allowedGlobs": [
+        "app.py",
+        "server.py",
+        "main.py",
+        "routes/**",
+        "api/**",
+        "requirements.txt",
+        "package.json"
+      ]
+    },
+    {
+      "id": "T-04",
+      "title": "Frontend Arayüz, Tasarım & Etkileşim",
+      "description": "API kontratıyla tam uyumlu, modern ve eksiksiz web arayüzünü (static/index.html, style.css, app.js) yaz (Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use parameterized SQL queries, never leak API keys or stack traces to clients, and avoid heavy synchronous blocking operations on the main thread.\n\n- [Modern Web Tasarım Sistemi]:\nUse semantic HTML5, cohesive CSS custom properties (:root variables), generous spacing, responsive breakpoints (390px mobile to 1920px desktop), crisp dark/light contrast, NEVER reference raw .ts files directly from HTML without an active bundler (use Vite or browser-native ES Module .js), and verify every local <link rel=\"stylesheet\"> and <script src> path exists and is non-empty.\n\n- [Temiz Backend & REST API]:\nRead PORT from os.environ.get(\"PORT\", \"8000\") (or process.env.PORT), bind 127.0.0.1, serve static assets with proper MIME types (never return JSON 404 for existing static CSS/JS/GLB/HDR), validate inputs cleanly, and include at least one automated API smoke test.\n\n- [Mobil Öncelikli Tasarım]:\nDesign mobile-first responsive layouts from 390px to 1920px using CSS Grid/Flexbox, touch-friendly 44px hit targets, and zero unintended horizontal overflow.\n\n- [Oyun Fiziği & 60 FPS]:\nUse clamped delta-time game loops, devicePixelRatio-aware Canvas2D/WebGL2 scaling, object-pooled particles, instant restart flow, and optional Web Audio procedural SFX.\n\n- [Türkçe Arayüz & Açıklama]:\nWrite all user-facing UI labels, headings, tooltips, empty states, and error messages in clear, natural Turkish with proper Turkish characters (ç, ğ, ı, ö, ş, ü).\n</active_skills>\n\n<auto_craft_standards>\nBROWSER-EXECUTABLE CODE RULE (CRITICAL): NEVER reference raw TypeScript (`<script src=\"*.ts\">`) from HTML unless a real JS bundler (Vite/esbuild) is actually serving compiled JS! For Vite projects (`package.json` with `vite`), `<script type=\"module\" src=\"/src/main.ts\">` is valid; for Python/Flask/FastAPI or static HTML servers without Vite, ALWAYS write clean browser-native ES Module `.js` (with `<script type=\"importmap\">` for `three` / `three/addons/` when needed) so Chrome executes with 0 SyntaxErrors.\n\nSTUDIO-GRADE WEB UI CRAFT: Build a cohesive, responsive (390px–1920px) interface with clear visual hierarchy, crisp contrast, real interactive state, zero broken local assets, and zero console errors.\n</auto_craft_standards>)",
+      "lane": "frontend",
+      "dependsOn": [
+        "T-01"
+      ],
+      "status": "failed",
+      "assignedAgent": "evren_deepseek",
+      "agentOverride": null,
+      "allowedGlobs": [
+        "static/**",
+        "templates/**",
+        "public/**",
+        "src/**",
+        "*.html",
+        "*.css",
+        "*.js",
+        "*.tsx"
+      ]
+    },
+    {
+      "id": "T-05",
+      "title": "Entegrasyon & Kalite Kontrol",
+      "description": "Tüm modüllerin birbiriyle uyumunu ve sözdizimini denetle.\n\nANA HEDEF: Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use parameterized SQL queries, never leak API keys or stack traces to clients, and avoid heavy synchronous blocking operations on the main thread.\n\n- [Modern Web Tasarım Sistemi]:\nUse semantic HTML5, cohesive CSS custom properties (:root variables), generous spacing, responsive breakpoints (390px mobile to 1920px desktop), crisp dark/light contrast, NEVER reference raw .ts files directly from HTML without an active bundler (use Vite or browser-native ES Module .js), and verify every local <link rel=\"stylesheet\"> and <script src> path exists and is non-empty.\n\n- [Temiz Backend & REST API]:\nRead PORT from os.environ.get(\"PORT\", \"8000\") (or process.env.PORT), bind 127.0.0.1, serve static assets with proper MIME types (never return JSON 404 for existing static CSS/JS/GLB/HDR), validate inputs cleanly, and include at least one automated API smoke test.\n\n- [Mobil Öncelikli Tasarım]:\nDesign mobile-first responsive layouts from 390px to 1920px using CSS Grid/Flexbox, touch-friendly 44px hit targets, and zero unintended horizontal overflow.\n\n- [Oyun Fiziği & 60 FPS]:\nUse clamped delta-time game loops, devicePixelRatio-aware Canvas2D/WebGL2 scaling, object-pooled particles, instant restart flow, and optional Web Audio procedural SFX.\n\n- [Türkçe Arayüz & Açıklama]:\nWrite all user-facing UI labels, headings, tooltips, empty states, and error messages in clear, natural Turkish with proper Turkish characters (ç, ğ, ı, ö, ş, ü).\n</active_skills>\n\n<auto_craft_standards>\nBROWSER-EXECUTABLE CODE RULE (CRITICAL): NEVER reference raw TypeScript (`<script src=\"*.ts\">`) from HTML unless a real JS bundler (Vite/esbuild) is actually serving compiled JS! For Vite projects (`package.json` with `vite`), `<script type=\"module\" src=\"/src/main.ts\">` is valid; for Python/Flask/FastAPI or static HTML servers without Vite, ALWAYS write clean browser-native ES Module `.js` (with `<script type=\"importmap\">` for `three` / `three/addons/` when needed) so Chrome executes with 0 SyntaxErrors.\n\nSTUDIO-GRADE WEB UI CRAFT: Build a cohesive, responsive (390px–1920px) interface with clear visual hierarchy, crisp contrast, real interactive state, zero broken local assets, and zero console errors.\n</auto_craft_standards>",
+      "lane": "qa_reviewer",
+      "dependsOn": [
+        "T-02",
+        "T-03",
+        "T-04"
+      ],
+      "status": "pending",
+      "assignedAgent": "copilot",
+      "agentOverride": null,
+      "allowedGlobs": [
+        "**/*"
+      ]
+    }
+  ]
 }

@@ -36,3 +36,22 @@ assert.equal(game.axis, 0)
 const html = readFileSync('index.html', 'utf8')
 assert.doesNotMatch(html, /id="rotate"/)
 assert.match(html, /id="stage".*<\/div>\s*<main id="app"/)
+assert.match(html, /<main[^>]*>[\s\S]*YENİ BİR BAŞLANGIÇ/)
+assert.match(html, /rel="stylesheet" href="\.\/src\/styles\/ui.css"/)
+const { StreetView } = await import('../src/graphics/StreetView.ts')
+globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+globalThis.devicePixelRatio = 2
+for (const [clientWidth,clientHeight] of [[390,844],[1440,900]]) {
+  const labels = []
+  const context = {
+    setTransform(){},createLinearGradient:()=>({addColorStop(){}}),
+    fillRect(){},beginPath(){},arc(){},fill(){},save(){},restore(){},
+    translate(){},scale(){},fillText(text){labels.push(text)}
+  }
+  document.createElement = () => ({clientWidth,clientHeight,getContext:()=>context,remove(){}})
+  const view = new StreetView({append(){}})
+  view.update(0,game)
+  assert.equal(view.canvas.width,clientWidth*2)
+  assert.ok(labels.length && labels.every(Boolean))
+  view.dispose()
+}

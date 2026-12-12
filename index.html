@@ -6,11 +6,25 @@
 <meta name="theme-color" content="#101e2a">
 <link rel="icon" href="data:,">
 <title>Son Kuruş · Yeni Bir Başlangıç</title>
+<link rel="stylesheet" href="./src/styles/ui.css">
 </head>
 <body>
 <div id="stage" aria-hidden="true"></div>
-<main id="app"></main>
+<main id="app">
+  <section class="brand" role="status">
+    <h1>SON <em>KURUŞ</em></h1>
+    <div class="subtitle">YENİ BİR BAŞLANGIÇ</div>
+    <p id="loading">Oyun hazırlanıyor…</p>
+  </section>
+</main>
 <output aria-live="polite" id="notice"></output>
-<script type="module" src="/src/main.ts"></script>
+<script type="module" src="./dist/assets/game.js"></script>
+<script>
+  const entry = document.querySelector('script[type="module"][src*="game.js"],script[type="module"][src*="main.ts"]')
+  entry?.addEventListener('error', () => {
+    const loading = document.getElementById('loading')
+    if (loading) loading.textContent = 'Oyun yüklenemedi. Lütfen sayfayı yenileyin.'
+  })
+</script>
 </body>
 </html>

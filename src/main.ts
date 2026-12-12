@@ -1,17 +1,36 @@
-import * as THREE from 'three'
+import { StreetView } from './graphics/StreetView'
 import { GameEngine } from './core/GameEngine'
 import { ProceduralAudio } from './audio/ProceduralAudio'
-import { Scene25D } from './graphics/Scene25D'
+import type { Scene25D } from './graphics/Scene25D'
 import { UIManager } from './ui/UIManager'
-import './styles/ui.css'
+
 
 const app = document.getElementById('stage') as HTMLElement
 const notice = document.getElementById('notice') as HTMLElement
 
 const engine = new GameEngine()
 const audio = new ProceduralAudio()
-const scene = new Scene25D(app)
-const ui = new UIManager(engine, scene, audio, notice)
+const ui = new UIManager(engine, undefined, audio, notice)
+let scene: Scene25D | StreetView = new StreetView(app)
+let closed = false
+
+async function enable3D() {
+  if (!window.WebGL2RenderingContext) return
+  try {
+    const { Scene25D } = await import('./graphics/Scene25D')
+    if (closed) return
+    const view = new Scene25D(app)
+    view.update(0, engine)
+    scene.dispose()
+    scene = view
+    debug.engine = 'three_webgl'
+    debug.webglActive = true
+  } catch {
+    for (const canvas of app.querySelectorAll('canvas')) {
+      if (canvas !== app.firstElementChild) canvas.remove()
+    }
+  }
+}
 
 engine.sound = (name: string) => audio.play(name)
 audio.music = engine.meta.music
@@ -42,8 +61,8 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- Test kancası ---------- */
 const debug = {
   state: 'MENU',
-  engine: 'three_webgl',
-  webglActive: true,
+  engine: 'canvas2d',
+  webglActive: false,
   drawCalls: 0,
   triangles: 0,
   glbModelsLoaded: 0,
@@ -89,7 +108,7 @@ function frame(now: number) {
   if (guard >= 5) acc = 0
 
   scene.update(dt, engine)
-  ui.update(scene)
+  ui.update()
 
   frames++
   fpsClock += dt
@@ -99,11 +118,11 @@ function frame(now: number) {
     fpsClock = 0
   }
 
-  const info = scene.renderer.info.render
+  const info = 'renderer' in scene ? scene.renderer.info.render : null
   const p = engine.p
   debug.state = engine.state
-  debug.drawCalls = info.calls
-  debug.triangles = info.triangles
+  debug.drawCalls = info?.calls ?? 0
+  debug.triangles = info?.triangles ?? 0
   debug.entities = scene.entityCount
   debug.customers = scene.pedestrianCount
   debug.portrait = innerHeight > innerWidth
@@ -117,12 +136,14 @@ function frame(now: number) {
 }
 
 let animation = requestAnimationFrame(frame)
+void enable3D()
 
 window.addEventListener('pagehide', event => {
   if (event.persisted) return
+  closed = true
   cancelAnimationFrame(animation)
   scene.dispose()
   audio.dispose()
 })
 
-export { engine, scene, ui, audio, THREE }
+export { engine, scene, ui, audio }

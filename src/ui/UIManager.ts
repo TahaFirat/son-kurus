@@ -129,8 +129,7 @@ export class UIManager{
  }
  this.app.innerHTML=html
  }
- update(scene:Scene25D){
- this.scene=scene
+ update(){
  this.sync()
  const g=this.g,p=g.p
  if(!p)return

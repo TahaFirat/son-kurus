@@ -26,9 +26,12 @@ function icon(k:Icon){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path 
 const $=(id:string)=>document.getElementById(id)!
 const sign=(n:number)=>Math.round(n).toLocaleString('tr-TR')
 export class UIManager{
- g:GameEngine;app=$('app');last='';handlers:(()=>void)[]=[];keys=new Set<string>();stick=0;pointer=-1;pad=false;ask=false
- constructor(game:GameEngine){
+ g:GameEngine;app=$('app');last='';handlers:(()=>void)[]=[];keys=new Set<string>();stick=0;pointer=-1;pad=false;ask=false;actionKey='';base=0;touchAxis=0;scene?:Scene25D;audio?:unknown;noticeEl?:HTMLElement
+ constructor(game:GameEngine,scene?:Scene25D,audio?:unknown,notice?:HTMLElement){
  this.g=game
+ this.scene=scene
+ this.audio=audio
+ this.noticeEl=notice
  this.app.addEventListener('click',e=>{
  const btn=(e.target as Element).closest('button')
  if(btn&&!btn.disabled){game.sound('tap');this.handlers[Number(btn.dataset.i)]?.();this.sync()}
@@ -124,22 +127,27 @@ export class UIManager{
  }
  actionKey='';base=0
  update(scene:Scene25D){
+ this.scene=scene
  this.sync()
  const g=this.g,p=g.p
- const notice=$('notice'),msg=!storageOK?'Tarayıcı kayda izin vermedi.':g.noticeTime>0?g.notice:''
+ if(!p)return
+ const notice=this.noticeEl||$('notice'),msg=!storageOK?'Tarayıcı kayda izin vermedi.':g.noticeTime>0?g.notice:''
  if(notice.textContent!==msg)notice.textContent=msg
  if(g.state==='MINIGAME'){
- $('cursor').style.left=g.cursor*100+'%'
- $('result').textContent='İsabet '+g.mini.hits+' · Seri ×'+g.mini.combo+' · '+Math.ceil((g.mini.type?8:12)-g.mini.time)+' sn'
+ const cur=$('cursor'),res=$('result')
+ if(cur)cur.style.left=(g.cursor||0)*100+'%'
+ if(res)res.textContent='İsabet '+g.mini.hits+' · Seri ×'+g.mini.combo+' · '+Math.ceil((g.mini.type?8:12)-g.mini.time)+' sn'
  }
  if(g.state!=='PLAYING')return
- const key=g.zone+g.site+String(p.searched[g.zone])
- if(this.actionKey!==key){this.actionKey=key;this.handlers.length=this.base;$('actions').innerHTML=this.actions(g.nearby(),'round')}
+ const key=g.zone+String(g.site)+String(p.searched[g.zone])
+ if(this.actionKey!==key){this.actionKey=key;this.handlers.length=this.base;const box=$('actions');if(box)box.innerHTML=this.actions(g.nearby(),'round')}
  const prompt=$('prompt')
- prompt.hidden=g.site!=='door'
- if(!prompt.hidden){prompt.style.left=(scene.screen.x+1)*50+'%';prompt.style.top=(1-scene.screen.y)*50+'%';prompt.textContent='[ GİR ]'}
- const put=(id:string,t:string)=>{if($(id).textContent!==t)$(id).textContent=t}
- p.stats.forEach((v,i)=>{const n=Math.round(v),bar=$('m'+i) as HTMLMeterElement;if(bar.value!==n)bar.value=n;put('v'+i,String(n))})
+ if(prompt){
+ prompt.hidden=String(g.site)!=='door'
+ if(!prompt.hidden){const sc=scene?.screen||{x:0,y:0};prompt.style.left=(sc.x+1)*50+'%';prompt.style.top=(1-sc.y)*50+'%';prompt.textContent='[ GİR ]'}
+ }
+ const put=(id:string,t:string)=>{const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
+ p.stats.forEach((v,i)=>{const n=Math.round(v),bar=$('m'+i) as HTMLMeterElement|null;if(!bar)return;if(bar.value!==n)bar.value=n;put('v'+i,String(n))})
  put('clock','GÜN '+p.day+'  •  '+clock(p.time)+'  •  '+g.temp+'°C')
  put('weather',weather[g.weather]+'  ·  '+(g.zone+1)+'. blok  ·  '+Math.round(scene.fps/5)*5+' FPS')
  put('cash','₺'+sign(p.cash))

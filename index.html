@@ -18,9 +18,9 @@
   </section>
 </main>
 <output aria-live="polite" id="notice"></output>
-<script type="module" src="/assets/game.js"></script>
+<script type="module" src="./src/main.ts"></script>
 <script>
-  const entry = document.querySelector('script[type="module"][src$="/assets/game.js"]')
+  const entry = document.querySelector('script[type="module"][src]')
   entry?.addEventListener('error', () => {
     const loading = document.getElementById('loading')
     if (loading) loading.textContent = 'Oyun yüklenemedi. Lütfen sayfayı yenileyin.'

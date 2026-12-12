@@ -1,0 +1,1 @@
+- [2026-12-12T21:51:21.608Z] Goal başlatıldı (goal, 1 öğe, max 8 tur)

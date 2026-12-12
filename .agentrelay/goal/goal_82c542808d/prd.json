@@ -1,0 +1,20 @@
+{
+  "id": "goal_82c542808d",
+  "mode": "goal",
+  "status": "running",
+  "iteration": 0,
+  "maxIterations": 8,
+  "costUsd": 0,
+  "maxCostUsd": 3,
+  "untilCondition": null,
+  "items": [
+    {
+      "id": "G-01",
+      "title": "hayır oyunu tamamen o md lere göre güncelleyceksin",
+      "description": "hayır oyunu tamamen o md lere göre güncelleyceksin",
+      "passes": false,
+      "attempts": 0
+    }
+  ],
+  "updatedAt": "2026-12-12T21:51:21.601Z"
+}

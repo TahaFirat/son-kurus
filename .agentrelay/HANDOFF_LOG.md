@@ -198,3 +198,22 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 - **Contract Compliance:** API_CONTRACT.md ile uyumlu
 - **Notes:**
   - Ek not yok.
+
+## [crun_0741a42794] Task CHAT: three js kullanarak oyunun grafiklerini devasa bir şekilde upgrade le ço
+- **Agent:** codex (Direct Chat)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `c608a8d7d9894477bd2893a0c30b3e413b3d5c9b`
+- **Tokens Used:** 2,112,817 (Input: 2,096,282 | Output: 16,051)
+- **Files Changed:**
+  - `src/graphics/District.ts`
+  - `src/graphics/Scene25D.ts`
+  - `tests/smoke.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** Koordineli sohbet düzenlemesi
+- **Notes:**
+  - Three.js grafiklerini kapsamlı biçimde yeniledim.
+
+- **Şehir:** Detaylı vitrinler, balkonlar, tenteler ve ışıklı tabelalar.
+- **Atmosfer:** Dinamik aydınlatma, gölgeler, yağmur, kar ve ateş kıvılcımları.
+- **Karakter:** Yeni kıyafet detayları, yüz, ayakkabılar ve doğal yürüyüş an

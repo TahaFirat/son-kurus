@@ -351,3 +351,23 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 - Otobüsle hızlı ulaşım, dolmuşlar, yaya geçitleri ve farklı semt mimarileri eklendi.
 - Mobilde klavye kısayolu gizlendi, logo ve güneş konumu düzenlendi.
 - Menü çerçevesi, oku
+
+## [crun_6f2cc8595f] Task CHAT: araba sesleri kedi hareketleri falan çok kötü bak ne yapalım biliyo musu
+- **Agent:** codex (Direct Chat)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `91e3ab3dcfcf91312c0080429d77ed0c16b24763`
+- **Tokens Used:** 9,901,137 (Input: 9,847,688 | Output: 51,451)
+- **Files Changed:**
+  - `docs/GERCEKCILIK_PLANI.md`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** Koordineli sohbet düzenlemesi
+- **Notes:**
+  - Kankim, detaylı planı hazırladım. 🚗🐈
+
+**[GERÇEKÇİLİK PLANI.md](./docs/GERCEKCILIK_PLANI.md)**
+
+- Three.js tabanlı fiziksel dünya ve korunan piksel estetiği.
+- Gerçekçi motor, lastik, fren ve konumsal sesler.
+- Eklemli kedi animasyonları ve çevreye duyarlı davranışlar.
+- Dinamik

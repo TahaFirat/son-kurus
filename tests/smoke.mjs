@@ -33,11 +33,12 @@ assert.equal(game.axis, 1)
 ui.release()
 ui.input()
 assert.equal(game.axis, 0)
-const html = readFileSync('index.html', 'utf8')
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 assert.doesNotMatch(html, /id="rotate"/)
 assert.match(html, /id="stage".*<\/div>\s*<main id="app"/)
 assert.match(html, /<main[^>]*>[\s\S]*YENİ BİR BAŞLANGIÇ/)
-assert.match(html, /rel="stylesheet" href="\.\/src\/styles\/ui.css"/)
+assert.match(html, /<link\b(?=[^>]*\brel=["']stylesheet["'])(?=[^>]*\bhref=["'][^"']+["'])/i)
+assert.match(html, /<script\b[^>]*\bsrc=["'][^"']+["']/i)
 const { StreetView } = await import('../src/graphics/StreetView.ts')
 globalThis.ResizeObserver = class { observe() {} disconnect() {} }
 globalThis.devicePixelRatio = 2
@@ -54,4 +55,35 @@ for (const [clientWidth,clientHeight] of [[390,844],[1440,900]]) {
   assert.equal(view.canvas.width,clientWidth*2)
   assert.ok(labels.length && labels.every(Boolean))
   view.dispose()
+}
+
+// Keep offline engine checks independent of the running FastAPI preview.
+if (process.env.PREVIEW_URL) {
+  const base = new URL(process.env.PREVIEW_URL)
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname) && base.protocol === 'http:')
+  async function get(path, mime) {
+    const url = new URL(path, base)
+    assert.equal(url.origin, base.origin)
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000) })
+    assert.equal(response.status, 200, url.pathname)
+    assert.match(response.headers.get('content-type') ?? '', mime, url.pathname)
+    const body = await response.text()
+    assert.ok(body.trim(), `Boş yanıt: ${url.pathname}`)
+    return body
+  }
+  const health = await get('/api/health', /^application\/json\b/i)
+  assert.deepEqual(JSON.parse(health), { ok: true })
+  const page = await get('/', /^text\/html\b/i)
+  const tags = page.match(/<(?:script|link)\b[^>]*>/gi) ?? []
+  const scripts = tags.filter(tag => /^<script\b/i.test(tag) && /\bsrc=/i.test(tag))
+  const styles = tags.filter(tag => /\brel=["']stylesheet["']/i.test(tag))
+  assert.ok(scripts.length && styles.length, 'Önizlemede betik veya stil bağlantısı eksik')
+  for (const tag of [...scripts, ...styles]) {
+    const path = tag.match(/\s(?:src|href)=["']([^"']+)["']/i)?.[1]
+    assert.ok(path, tag)
+    const body = await get(path, scripts.includes(tag)
+      ? /^(?:text|application)\/(?:java|ecma)script\b/i
+      : /^text\/css\b/i)
+    assert.doesNotMatch(body, /^\s*</, path)
+  }
 }

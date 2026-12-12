@@ -1,0 +1,80 @@
+// Run with Node and Playwright against the running preview:
+// PREVIEW_URL=http://127.0.0.1:8000 node tests/preview.spec.mjs
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+
+const url = new URL(process.env.PREVIEW_URL || `http://127.0.0.1:${process.env.PORT || '8000'}`)
+assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
+
+test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t => {
+  const { chromium } = createRequire(import.meta.url)('playwright')
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
+  t.after(() => browser.close())
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
+    await t.test(`${viewport.width} px`, async check => {
+      const page = await browser.newPage({ viewport, serviceWorkers: 'block' })
+      check.after(() => page.close())
+      page.setDefaultTimeout(6000)
+      const errors = new Set()
+      const assets = new Map()
+      page.on('pageerror', error => errors.add(error.message))
+      page.on('console', message => {
+        if (message.type() === 'error') errors.add(message.text())
+      })
+      page.on('requestfailed', request => {
+        errors.add(`${request.failure()?.errorText} ${request.url()}`)
+      })
+      page.on('response', response => {
+        if (response.status() >= 400) errors.add(`HTTP ${response.status()} ${response.url()}`)
+        const type = response.request().resourceType()
+        if (type === 'script' || type === 'stylesheet') assets.set(response.url(), response)
+      })
+      await page.exposeFunction('reportResourceError', path => errors.add(`Yüklenemedi: ${path}`))
+      await page.addInitScript(() => {
+        window.addEventListener('error', ({ target }) => {
+          if (target instanceof Element) window.reportResourceError(target.src || target.href || target.tagName)
+        }, true)
+      })
+
+      await page.goto(url.href, { waitUntil: 'load' })
+      assert.deepEqual([...errors], [])
+      const entries = await page.evaluate(() => ({
+        scripts: Array.from(document.querySelectorAll('script[src]'), node => node.src),
+        styles: Array.from(document.querySelectorAll('link[rel~="stylesheet"]'), node => node.href)
+      }))
+      assert.ok(entries.scripts.length && entries.styles.length, 'Betik veya stil bağlantısı eksik')
+      for (const path of [...entries.scripts, ...entries.styles]) {
+        assert.ok(assets.has(path), `Tarayıcı kaynağı istemedi: ${path}`)
+      }
+
+      const newGame = page.getByRole('button', { name: /Yeni Oyun/i })
+      const start = page.locator('#start-game-btn')
+      if (await newGame.isVisible()) {
+        await newGame.click()
+        const prompt = page.getByText('Nereden başlıyorsun?', { exact: true })
+        await prompt.waitFor()
+        await page.locator('button.origin').first().click()
+        await prompt.waitFor({ state: 'hidden' })
+      } else if (await start.isVisible()) {
+        await start.click()
+        await start.waitFor({ state: 'hidden' })
+      } else {
+        await page.waitForFunction(() => window.__GAME_DEBUG__?.state === 'playing')
+      }
+      await page.waitForLoadState('networkidle')
+      assert.deepEqual([...errors], [])
+      for (const [path, response] of assets) {
+        assert.ok(response.ok(), path)
+        const mime = response.request().resourceType() === 'script'
+          ? /^(?:text|application)\/(?:java|ecma)script\b/i
+          : /^text\/css\b/i
+        assert.match(response.headers()['content-type'] ?? '', mime, path)
+        assert.ok((await response.text()).trim(), `Boş kaynak: ${path}`)
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        'Sayfa yatay olarak taşıyor')
+      assert.deepEqual([...errors], [])
+    })
+  }
+})

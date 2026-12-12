@@ -36,3 +36,7 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScript oyun mimarı, teknik 
   - Dosyalar: `src/main.ts`, `src/ui/UIManager.ts`
 - **2026-12-12T19:36:11.602Z** `[brief]` **Kullanıcı → Codex**: telefonu yata çevirince falan dyo ve hata alıuyoz codex le yap her şeyi evren falan kullanma
 - **2026-12-12T19:39:18.280Z** `[alert]` **Sistem → Codex**: 👁️ Görsel öz-doğrulama kusur yakaladı (Empty page render (< 15 visible characters)) — otomatik onarım başlatılıyor.
+- **2026-12-12T19:42:10.826Z** `[complete]` **Codex → Tüm Takım**: `app.py, index.html, src/graphics/Scene25D.ts` tamamlandı.
+  - Dosyalar: `app.py`, `index.html`, `src/graphics/Scene25D.ts`, `src/graphics/StreetView.ts`, `src/main.ts`, `src/styles/ui.css`, `src/ui/UIManager.ts`, `tests/smoke.mjs`, `tsconfig.json`, `vite.config.ts`
+- **2026-12-12T19:44:05.927Z** `[brief]` **Kullanıcı → Tüm Takım**: Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:
+1. [resource] Kaynak yüklenemedi (SCRIPT): http://127.0.0.1:58072/assets/game.js (http://127.0.0.1:58072/assets/game.js)

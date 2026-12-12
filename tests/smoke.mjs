@@ -106,7 +106,7 @@ document.createElement = () => {
 }
 const district = new District(new THREE.Texture())
 for(const seed of [1,2]){
-  for(let i=0;i<14;i++){
+  for(let i=0;i<7;i++){
     const block = district.block(i,seed)
     assert.equal(block.position.x,i*12)
     const sign = block.children.find(o=>o.material?.map?.image?.label)
@@ -130,6 +130,7 @@ globalThis.localStorage = {
   removeItem:key=>memory.delete(key)
 }
 for(let start=0;start<7;start++){
+  memory.clear()
   const job = new GameEngine()
   job.start(0)
   job.p.seed=7
@@ -164,6 +165,7 @@ for(let start=0;start<7;start++){
   assert.equal(loaded.p.docs,choice===1?23:8)
   assert.equal(loaded.p.bag[2],choice===2?2:0)
   assert.equal(loaded.route,'')
+  loaded.rest(true,'Barınak')
   loaded.morning()
   assert.equal(loaded.p.delivery,-1)
 }
@@ -188,5 +190,7 @@ for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,10
     pixels.update(1/60,game)
     assert.ok(labels.includes(buildings[game.building]))
   }
+  game.p.time=1200
+  for(let frame=0;frame<140;frame++)pixels.update(.05,game)
   pixels.dispose()
 }

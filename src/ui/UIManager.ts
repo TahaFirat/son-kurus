@@ -1,6 +1,6 @@
 ﻿import {Notebook,weight} from './Notebook.js'
 import {dialogue} from './Dialogue.js'
-import {clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
+import {BLOCK_COUNT,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
 import {storageOK,write} from '../core/SaveManager.js'
 import type {Scene25D} from '../graphics/Scene25D.js'
@@ -168,7 +168,7 @@ export class UIManager{
    break
  }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
- html=panel('Mola',goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{g.save();g.go('MENU')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:14},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
+ html=panel('Mola',goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{g.save();g.go('MENU')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
  const local=['door','advice','delivery'].includes(g.panel)
  const title=g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
@@ -205,7 +205,7 @@ export class UIManager{
  if(res)res.textContent='İsabet '+g.mini.hits+' · Seri ×'+g.mini.combo+' · '+Math.ceil((g.mini.type?8:12)-g.mini.time)+' sn'
  }
  if(g.state!=='PLAYING')return
- const key=g.zone+String(g.site)+String(p.searched[g.zone])
+ const key=g.zone+String(g.site)+String(p.searched[g.zone])+String(!!g.weather&&p.time<1300)
  if(this.actionKey!==key){this.actionKey=key;this.handlers.length=this.base;const box=$('actions');if(box)box.innerHTML=this.actions(g.nearby(),'round')}
  const prompt=$('prompt')
  if(prompt){
@@ -219,6 +219,6 @@ export class UIManager{
  put('weather',weather[g.weather]+' · '+this.book.name(g.zone)+' · '+(g.zone+1)+'. blok')
  put('route',[this.book.route(g),g.route].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • '))
  put('cash','₺'+sign(p.cash))
- put('status',[p.sick?'Hasta':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
+ put('status',[p.sick?'Hasta':'',g.exposed&&g.weather?'Rüzgâr · '+g.feelsLike+'°C':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }
 }

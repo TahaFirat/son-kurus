@@ -34,6 +34,14 @@ export function read<T>(key:string,base:T):T{
          raw[field]=defaults[field]
        }
      }
+     // Eski cadde aynı yedi adresi iki kez içeriyordu.
+     if(Array.isArray(raw.searched)&&raw.searched.length===14){
+       if(!raw.searched.every((v:unknown)=>typeof v==='boolean'))return base
+       raw.searched=raw.searched.slice(0,7).map((v:boolean,i:number)=>v||raw.searched[i+7])
+       if(typeof raw.x==='number'&&raw.x>=78&&raw.x<=161)raw.x=Math.max(-5,raw.x-84)
+       else if(typeof raw.x==='number'&&raw.x>77&&raw.x<78)raw.x=77
+       if(Number.isInteger(raw.target)&&raw.target>=7&&raw.target<14)raw.target-=7
+     }
      if(raw.version!==(base as Record<string,unknown>).version)return base
    }
    return restore(raw,base,key) as T

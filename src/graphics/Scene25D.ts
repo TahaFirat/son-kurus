@@ -1,3 +1,5 @@
+import { Traffic } from './Traffic.js'
+import { BLOCK_COUNT, STREET_END } from '../core/GameEngine.js'
 import * as THREE from 'three'
 import { makeTexture, wetPavement, wetAsphalt, rustyMetal, glowSprite, rainStreak, snowFlake } from './ProceduralTextures.js'
 import { District } from './District.js'
@@ -12,6 +14,7 @@ export interface SceneHost {
     dog: boolean
     wet: number[]
   }
+  sound:(name:string)=>void
   state: string
   zone: number
   speed: number
@@ -39,6 +42,8 @@ export class Scene25D {
   pedestrianCount = 0
 
   private host: HTMLElement
+  private traffic = new Traffic()
+  private vehicles: THREE.Group[] = []
   private elapsed = 0
   private district: District
   private seed = -1
@@ -102,6 +107,7 @@ export class Scene25D {
     this.buildFire()
     this.buildRain()
     this.buildPedestrians()
+    this.buildVehicles()
 
     this.resizeObs = new ResizeObserver(() => this.resize())
     this.resizeObs.observe(host)
@@ -191,7 +197,7 @@ export class Scene25D {
     curb.receiveShadow = true
     this.scene.add(curb)
 
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < BLOCK_COUNT; i++) {
       const geo = this.track(new THREE.CircleGeometry(0.7 + Math.random() * 1.5, 20))
       const mat = this.track(
         new THREE.MeshStandardMaterial({ color: 0x2f3d4a, roughness: 0.05, metalness: 0.55, transparent: true, opacity: 0.72 })
@@ -438,6 +444,71 @@ export class Scene25D {
     this.pedestrianCount = this.pedestrians.length
   }
 
+  private buildVehicles(){
+    const cube=new THREE.BoxGeometry()
+    const rubber=new THREE.MeshStandardMaterial({color:0x131727})
+    const glass=new THREE.MeshStandardMaterial({color:0x233754,roughness:.18})
+    const head=new THREE.MeshBasicMaterial({color:0xffedbd})
+    const tail=new THREE.MeshBasicMaterial({color:0xff4135})
+    const tire=new THREE.CylinderGeometry(.32,.32,1.89,12)
+    for(let i=0;i<this.traffic.cars.length;i++){
+      const group=new THREE.Group()
+      const paint=new THREE.MeshStandardMaterial({roughness:.36,metalness:.24})
+      const part=(material:THREE.Material,y:number,w:number,h:number,d:number,x=0)=>{
+        const piece=new THREE.Mesh(cube,material)
+        piece.position.set(x,y,0)
+        piece.scale.set(w,h,d)
+        piece.castShadow=true
+        group.add(piece)
+        return piece
+      }
+      const body=part(paint,.62,4,.71,1.78)
+      const cabin=part(glass,1.17,2.7,.5,1.64,-.19)
+      const roof=part(paint,1.45,2.8,.12,1.69,-.19)
+      const taxi=part(head,1.59,.55,.16,.5)
+      const lights=[part(tail,.7,.08,.18,1.47),part(head,.7,.08,.18,1.47)]
+      const wheels=[-1,1].map(()=>{
+        const wheel=new THREE.Mesh(tire,rubber)
+        wheel.rotation.x=Math.PI/2
+        wheel.position.y=.3
+        group.add(wheel)
+        return wheel
+      })
+      group.visible=false
+      group.userData={body,cabin,roof,taxi,lights,wheels,paint}
+      this.vehicles.push(group)
+      this.scene.add(group)
+    }
+  }
+
+  private drive(dt:number,host:SceneHost){
+    this.traffic.step(dt,this.camX,Math.max(9,this.camera.aspect*3),host.p.time,host.weather,host.state==='PLAYING'?host.sound:()=>{})
+    this.traffic.cars.forEach((v,i)=>{
+      const group=this.vehicles[i]
+      group.visible=v.active
+      if(!v.active)return
+      const {body,cabin,roof,taxi,lights,wheels,paint}=group.userData
+      if(group.userData.color!==v.paint||group.userData.kind!==v.type){
+        const tall=v.type==='van'||v.type==='bus'
+        group.userData.color=v.paint
+        group.userData.kind=v.type
+        paint.color.set(v.paint)
+        body.scale.x=v.length
+        cabin.scale.x=roof.scale.x=v.length-(tall ? 0.6:1.5)
+        cabin.scale.y=tall ? 0.95:.5
+        cabin.position.y=.95+cabin.scale.y/2
+        roof.position.y=.99+cabin.scale.y
+        taxi.visible=v.type==='taxi'
+        for(let j=0;j<2;j++){
+          lights[j].position.x=(j-.5)*v.length
+          wheels[j].position.x=(j-.5)*(v.length-1.55)
+        }
+      }
+      group.position.set(v.x,0,v.direction===1?7.1:4.85)
+      group.rotation.y=v.direction===1?0:Math.PI
+    })
+  }
+
   private syncChunks(zone:number,seed:number) {
     if (zone === this.lastZone && seed === this.seed) return
     for (const [idx, chunk] of this.chunks) {
@@ -446,7 +517,7 @@ export class Scene25D {
         this.chunks.delete(idx)
       }
     }
-    for(let i=Math.max(-1,zone-VISIBLE);i<=Math.min(14,zone+VISIBLE);i++){
+    for(let i=Math.max(-1,zone-VISIBLE);i<=Math.min(BLOCK_COUNT,zone+VISIBLE);i++){
       if(this.chunks.has(i)) continue
       const group=this.district.block(i,seed)
       this.chunks.set(i,{group,index:i})
@@ -547,7 +618,7 @@ export class Scene25D {
     }
 
     const fireX = Math.round((p.x-2.6)/36)*36+2.6
-    this.fire.visible = fireX < 161
+    this.fire.visible = fireX < STREET_END
     this.fire.position.x = fireX
     const sparks = this.sparks.geometry.getAttribute('position') as THREE.BufferAttribute
     for(let i=0;i<sparks.count;i++){
@@ -604,6 +675,7 @@ export class Scene25D {
     }
 
     this.entityCount = 1 + (p.dog ? 1 : 0) + this.pedestrians.length + this.chunks.size * 3
+    this.drive(host.state==='PAUSED'?0:dt,host)
     this.renderer.render(this.scene, this.camera)
   }
 

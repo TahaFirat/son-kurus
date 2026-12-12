@@ -156,8 +156,32 @@ export class ProceduralAudio {
     this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.15)
   }
 
+  private passBy(direction:number) {
+    const ctx=this.ctx
+    if(!ctx || !this.master)return
+    const now=ctx.currentTime
+    const motor=ctx.createOscillator()
+    const filter=ctx.createBiquadFilter()
+    const volume=ctx.createGain()
+    const pan=ctx.createStereoPanner()
+    motor.type='sawtooth'
+    motor.frequency.setValueAtTime(84,now)
+    motor.frequency.linearRampToValueAtTime(76,now+.46)
+    motor.frequency.exponentialRampToValueAtTime(48,now+1.45)
+    filter.frequency.value=285
+    volume.gain.setValueAtTime(.0001,now)
+    volume.gain.linearRampToValueAtTime(.052,now+.45)
+    volume.gain.exponentialRampToValueAtTime(.0001,now+1.6)
+    pan.pan.setValueAtTime(-direction*.8,now)
+    pan.pan.linearRampToValueAtTime(direction*.8,now+1.2)
+    motor.connect(filter).connect(volume).connect(pan).connect(this.master)
+    motor.start(now)
+    motor.stop(now+1.65)
+  }
+
   play(name: string) {
     if (!this.ctx || this.muted) return
+    if(name==='driveLeft'||name==='driveRight')return this.passBy(name==='driveLeft'?-1:1)
     const tones = TONES[name]
     if (!tones) return
     const ctx = this.ctx

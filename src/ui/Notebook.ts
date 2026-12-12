@@ -1,9 +1,9 @@
-﻿import { place, type GameEngine } from '../core/GameEngine.js'
+﻿import { BLOCK_COUNT, place, type GameEngine } from '../core/GameEngine.js'
 import { buildings, events } from '../data/GameContent.js'
 import { read, write } from '../core/SaveManager.js'
 
 const districts = ['İskele','Çarşı','Hanlar','Atölyeler','Yokuş','Son Durak']
-const district = (zone:number) => Math.floor(zone * districts.length / 14)
+const district = (zone:number) => Math.floor(zone * districts.length / BLOCK_COUNT)
 const grams = [110,250,350,500,100,320,650,90,70,410,260,2100,1700,1400,1800,560]
 
 export function weight(bag:number[]) {
@@ -24,6 +24,8 @@ export class Notebook {
       const blank={seed:p.seed,seen:0,target:-1,day:0,cash:0,rep:0}
       const data=read('notebook',blank)
       this.data=data.seed===p.seed && Number.isInteger(data.target) && data.target>=-1 && data.target<14 ? data : blank
+      if(this.data.target>=BLOCK_COUNT)this.data.target-=BLOCK_COUNT
+      this.data.seen=(this.data.seen|(this.data.seen>>>BLOCK_COUNT))&((1<<BLOCK_COUNT)-1)
       changed=true
     }
     const d=this.data
@@ -57,7 +59,7 @@ export class Notebook {
     return '<p>Bir durağı işaretle. İşareti kaldırmak için aynı durağa tekrar dokun.</p>'+
       districts.map((name,j)=>{
         let stops=''
-        for(let i=0;i<14;i++){
+        for(let i=0;i<BLOCK_COUNT;i++){
           if(district(i)!==j)continue
           const visited=this.data.seen & (1<<i)
           const shop=place(i,g.p.seed)

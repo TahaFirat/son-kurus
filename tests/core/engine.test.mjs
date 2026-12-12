@@ -8,7 +8,7 @@ registerHooks({
     return next(specifier, context)
   }
 })
-const {GameEngine,place,FIXED_DT}=await import('../../src/core/GameEngine.ts')
+const {GameEngine,place,FIXED_DT,BLOCK_COUNT,STREET_END}=await import('../../src/core/GameEngine.ts')
 const storage=new Map()
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
   getItem:key=>storage.get(key)??null,
@@ -24,7 +24,7 @@ function game(){
   return g
 }
 function visit(g,building,panel='door'){
-  const zone=Array.from({length:14},(_,i)=>i).find(i=>place(i,g.p.seed)===building)
+  const zone=Array.from({length:BLOCK_COUNT},(_,i)=>i).find(i=>place(i,g.p.seed)===building)
   assert.notEqual(zone,undefined)
   g.p.x=zone*12
   g.panel=panel
@@ -70,7 +70,7 @@ test('Sabit adım, takılma sınırı ve mahalle keşfi',()=>{
   a.tick(10)
   for(let i=0;i<3;i++)b.tick(FIXED_DT)
   assert.deepEqual(a.p,b.p)
-  a.markTarget(13)
+  a.markTarget(BLOCK_COUNT-1)
   assert.match(a.route,/→/)
 })
 test('Fırın güveni kalıcı indirim sağlar ve günlük hesap sıfırlanır',()=>{
@@ -181,4 +181,59 @@ test('Gitar son kullanımdan sonra tamir edilebilir hâle gelir',()=>{
   assert.equal(g.state,'PLAYING')
   assert.equal(g.p.bag[11],0)
   assert.equal(g.p.bag[14],1)
+})
+
+test('Kısa caddede tüm adresler tekil ve eski kayıt aynı kapıya taşınır',()=>{
+  const g=game()
+  const old=structuredClone(g.p)
+  old.x=12*12+.75
+  old.target=13
+  old.searched=Array(14).fill(false)
+  old.searched[12]=true
+  storage.set('sonkurus.1.run',JSON.stringify(old))
+  const h=new GameEngine()
+  h.resume()
+  assert.equal(h.building,place(12,old.seed))
+  assert.equal(h.p.x,60.75)
+  assert.equal(h.p.target,6)
+  assert.equal(h.p.searched[5],true)
+  assert.equal(new Set(h.p.searched.map((_,i)=>place(i,h.p.seed))).size,7)
+  h.axis=1
+  for(let i=0;i<600;i++)h.tick(FIXED_DT)
+  assert.equal(h.p.x,STREET_END)
+  assert.equal(h.speed,0)
+})
+test('Kar altında dışarıda ıslanılır, içeride giysiler kurur',()=>{
+  const indoors=game(),outside=game()
+  for(const g of [indoors,outside])g.p.wet.fill(20)
+  indoors.advance(60,true)
+  outside.advance(60)
+  assert.ok(indoors.p.wet[0]<20 && outside.p.wet[0]>20)
+  assert.ok(indoors.p.stats[3]>outside.p.stats[3])
+  const weather=outside.weather
+  outside.advance(181)
+  assert.notEqual(outside.weather,weather)
+})
+const {Traffic}=await import('../../src/graphics/Traffic.ts')
+test('İki yönlü trafikte araçlar çakışmaz, yoğun saatte daha fazla araç geçer',()=>{
+  function simulate(hour){
+    let n=12345
+    const traffic=new Traffic(()=>((n=n*16807%2147483647)/2147483647))
+    const passes=[],types=new Set()
+    for(let frame=0;frame<3600;frame++){
+      traffic.step(1/30,20+10*Math.sin(frame/100),22,hour*60,1,s=>passes.push(s))
+      const active=traffic.cars.filter(v=>v.active)
+      for(const v of active){
+        types.add(v.type)
+        for(const other of active){
+          if(other===v||other.direction!==v.direction)continue
+          assert.ok(Math.abs(v.x-other.x)>(v.length+other.length)/2)
+        }
+      }
+    }
+    assert.equal(new Set(passes).size,2)
+    assert.equal(types.size,4)
+    return passes.length
+  }
+  assert.ok(simulate(8)>simulate(21))
 })

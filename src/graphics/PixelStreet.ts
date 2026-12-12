@@ -1,16 +1,23 @@
+import {Traffic,type Vehicle} from './Traffic.js'
 ﻿import type { PixelScreen } from './PixelScreen.js'
-import { place, type GameEngine } from '../core/GameEngine.js'
+import { BLOCK_COUNT, place, type GameEngine } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
 
 const ink='#16172e', slate='#373453', cream='#ffe6ad', gold='#ffae57'
 const trim=['#478f88','#6375a7','#bd5444','#448073','#3d939e','#9c5878','#bd7746']
 const hash=(n:number)=>Math.abs(Math.sin(n*315.79)*1738)%1
 const round=Math.round
+const silent=()=>{}
 
 export class PixelStreet {
   readonly canvas=document.createElement('canvas')
   private c=this.canvas.getContext('2d',{alpha:false})!
   private observer=new ResizeObserver(()=>this.resize())
+  private traffic=new Traffic()
+  private walkers=Array.from({length:16},(_,i)=>({
+    direction:i%2?1:-1, pace:10+Math.random()*11, pause:0, phase:Math.random()*6,
+    remaining:2+Math.random()*8, x:i*117+Math.random()*64
+  }))
   private time=0
   private axis=1
   private phase=0
@@ -70,7 +77,7 @@ export class PixelStreet {
     const b=this.rect.bind(this),accent=trim[kind],c=this.c
     const top=y-105-Math.floor(hash(i)*21)
     b(x-78,top,156,y-top,ink)
-    b(x-76,top+4,152,y-top-4,slate)
+    b(x-76,top+4,152,y-top-4,['#51425b','#473854','#794552','#384659','#3d6375','#493454','#594462'][kind])
     b(x-59,top-11,12,12,ink)
     b(x-61,top-12,16,3,'#554059')
     for(let j=0;j<115;j++) b(x-75+hash(j+31)*142,top+4+hash(j+11)*(y-top-6),7,2,'#473957')
@@ -83,6 +90,12 @@ export class PixelStreet {
       b(a-9,y-90,19,2,ink)
       b(a-12,y-73,25,4,ink)
       b(a-12,y-73,25,1,'#977083')
+      if(kind===6||kind===0){
+        b(a-12,y-83,25,2,ink)
+        for(let k=0;k<7;k++)b(a-12+k*4,y-82,1,10,ink)
+        b(a-6,y-76,9,4,'#aa5946')
+        b(a-7,y-79,11,3,'#508668')
+      }
       if(lit)this.glow(a,y-87,18)
     }
     b(x-79,y-69,158,69,ink)
@@ -117,7 +130,12 @@ export class PixelStreet {
       }
       b(l+24,y-39,2,29,ink)
       b(l-2,y-9,55,3,ink)
-      for(let k=0;k<11;k++){
+      if(kind===1||kind===4||kind===5){
+        b(l-2,y-46,55,4,ink)
+        b(l,y-42,51,2,cream)
+      }else if(kind===3){
+        for(let k=0;k<10;k++)b(l,y-43+k*3,50,2,slate)
+      }else for(let k=0;k<11;k++){
         b(l-2+k*5,y-46,5,8,k%2?accent:cream)
         b(l-2+k*5,y-38,5,2,k%2?'#442c48':'#f0aa78')
       }
@@ -125,7 +143,7 @@ export class PixelStreet {
       this.glow(l+25,y-25,27)
       for(let k=0;k<36;k++)b(l+hash(k)*46,y+12+hash(k+7)*43,3+k%8,1,k%3?'#eb875744':'#ffc97955')
     }
-    for(let k=-84;k<84;k++){
+    if(kind===0||kind===2||kind===6)for(let k=-84;k<84;k++){
       const z=y-76-Math.floor(12*(k/84)**2)
       b(x+k,z,1,1,ink)
       if(k%14===0){b(x+k,z,1,3,ink);b(x+k-1,z+3,3,3,cream);this.glow(x+k,z+4,8)}
@@ -153,7 +171,7 @@ export class PixelStreet {
       else b(x+41,y-h-6,12,6,'#c84b42')
     }
   }
-  private person(x:number,y:number,dir:number,step:number,coat:string){
+  private person(x:number,y:number,dir:number,step:number,coat:string,variant=0){
     const c=this.c,b=this.rect.bind(this)
     c.save()
     c.translate(round(x),round(y))
@@ -174,11 +192,18 @@ export class PixelStreet {
     b(-3,-28,9,8,'#e99562')
     b(0,-27,6,6,'#ffc488')
     b(4,-26,1,2,ink)
+    if(variant){
+      const hair=['#402b39','#6c4351','#b58762','#28273c'][variant%4]
+      b(-6,-30,13,5,hair)
+      b(-6,-27,4,variant%3?6:11,hair)
+      if(variant%2)b(-7,-31,14,3,slate)
+    }else{
     b(-6,-32,12,5,'#ae3b38')
     b(-3,-34,7,2,'#db5840')
     b(-7,-29,15,3,'#fa7844')
     b(-7,-21,14,3,gold)
     b(-9,-19,5,2,gold)
+    }
     b(-3-round(step*3),-17,5,8,'#263752')
     b(-3-round(step*3),-10,5,2,'#c27e55')
     c.restore()
@@ -206,23 +231,58 @@ export class PixelStreet {
       for(const side of [-1,1])b(a+side*2,z+round(Math.sin(t*5+i)),2,1,ink)
     }
   }
-  private traffic(w:number,y:number){
+  private vehicle(v:Vehicle,center:number,ground:number,night:boolean,wet:boolean){
+    const b=this.rect.bind(this),c=this.c
+    const bus=v.type==='bus',van=v.type==='van',taxi=v.type==='taxi'
+    const l=round(v.length*7), roof=bus?29:van?24:19
+    c.save()
+    c.translate(round(center+v.x*14),ground)
+    c.scale(v.direction,1)
+    b(-l+1,-3,l*2,5,'#111429cc')
+    if(wet){
+      for(let j=0;j<6;j++){
+        b(-l+round(hash(j)*12),3+j*2,l*2-14,1,v.paint+'44')
+        b(l-6+Math.sin(this.time*8+j)*3,3+j*2,8,1,'#ffdd9366')
+      }
+    }
+    const rear=bus||van?l-2:l-9,front=bus?l-3:l-12
+    b(-rear,-roof,rear+front,roof-5,ink)
+    b(-rear+2,-roof+1,rear+front-4,roof-7,v.paint)
+    if(!bus){
+      for(let k=0;k<5;k++)b(front-2+k,-roof+2+k*2,4,roof-8-k*2,ink)
+    }
+    const windows=bus?9:van?1:2
+    const start=van?0:-rear+4
+    const pane=Math.floor((front-start-1)/windows)
+    for(let j=0;j<windows;j++){
+      const x=start+j*pane
+      b(x,-roof+3,pane-2,roof-13,night&&bus?'#eca467':'#354660')
+      b(x+1,-roof+3,pane-4,2,'#91b4c5')
+      if(j%2===0||j===windows-1)b(x+2,-15,4,5,ink)
+    }
+    if(taxi){b(-6,-roof-4,12,4,ink);b(-5,-roof-3,10,3,cream)}
+    b(-l,-11,l*2,9,ink)
+    b(-l+1,-12,l*2-3,8,v.paint)
+    b(-l+2,-12,l*2-5,1,'#fff5d580')
+    if(bus||van)b(-l+1,-9,l*2-3,2,cream)
+    if(taxi)for(let k=-11;k<12;k+=4)b(k,-9,2,2,ink)
+    b(l-6,-10,6,3,cream)
+    b(-l,-10,4,3,'#ff5055')
+    for(const side of [-1,1]){
+      const x=side*(l-10)
+      b(x-5,-8,10,7,ink)
+      b(x-4,-9,8,9,ink)
+      b(x-3,-7,6,5,'#63647a')
+      b(x-1+Math.sin(v.x*3)*1.5,-6+Math.cos(v.x*3),2,2,cream)
+    }
+    if(night||wet){
+      this.glow(l,-9,16)
+      for(let k=0;k<6;k++)b(l+k*6,-9,6,3+k,night?'#ffe8aa42':'#ffe8aa1f')
+    }
+    c.restore()
+  }
+  private cat(w:number,y:number){
     const b=this.rect.bind(this),t=this.time
-    const x=(t*48+w*.07)%(w+620)-96
-    b(x,y,92,26,ink)
-    b(x+1,y+1,90,22,'#367e89')
-    b(x+1,y+2,90,14,ink)
-    for(let i=0;i<10;i++){
-      b(x+3+i*9,y+4,6,10,'#f8b470')
-      if(i%3)b(x+4+i*9,y+9,4,5,slate)
-    }
-    b(x+1,y+17,90,2,cream)
-    for(const i of [12,72]){
-      b(x+i,y+22,9,7,ink)
-      b(x+i+2,y+24,5,3,slate)
-    }
-    b(x+88,y+20,4,3,cream)
-    this.glow(x+93,y+22,18)
     const a=w-((t*10+w*.22)%(w+30)),z=y-13
     b(a,z,11,5,ink)
     b(a-2,z-4,6,6,ink)
@@ -233,6 +293,7 @@ export class PixelStreet {
     for(const i of [1,8])b(a+i+round(Math.sin(t*8+i*3)),z+4,2,3,ink)
   }
   update(dt:number,g:GameEngine){
+    if(g.state==='PAUSED'||g.state==='BAG'||g.state==='SKILLS')dt=0
     this.time+=dt
     const {width:w,height:h}=this.canvas,p=g.p,c=this.c,b=this.rect.bind(this)
     const menu=g.state==='MENU',night=!menu&&(p.time>=1170||p.time<360)
@@ -247,13 +308,19 @@ export class PixelStreet {
     sky.addColorStop(1,'#ffc78a')
     c.fillStyle=sky
     c.fillRect(0,0,w,h)
-    for(let j=0;j<61;j++) b(hash(j)*w,hash(j+90)*y*.58,1,1,'#ffdfaa88')
-    const sun=round(w*.77)
+    if(night)for(let j=0;j<61;j++) b(hash(j)*w,hash(j+90)*y*.58,1,1,'#ffdfaa88')
+    const progress=menu ? 0.77:Math.min(1,Math.max(0,(p.time-360)/810))
+    const sun=round(w*(night ? 0.77:.1+.8*progress)),sunY=h*(night ? 0.14:.24-.16*Math.sin(progress*Math.PI))
     for(let j=-13;j<=13;j++){
       const r=round(Math.sqrt(169-j*j))
-      b(sun-r,h*.16+j,r*2,1,cream)
+      b(sun-r,sunY+j,r*2,1,night?'#d4e3fc':cream)
     }
-    this.glow(sun,h*.16,36)
+    this.glow(sun,sunY,36)
+    for(let j=0;j<6;j++){
+      const x=((hash(j+3)*w+this.time*(2+g.weather*2)-this.camera*.08+w)%(w+100))-50
+      const top=y*(.06+.26*hash(j+12))
+      for(let k=0;k<4;k++)b(x+8*k,top-3*k,62-14*k,4,g.weather?'#56577688':'#ffe1c755')
+    }
     for(let layer=1;layer<=2;layer++){
       const scroll=this.camera*layer*.18
       for(let i=Math.floor(scroll/25)-1;i<Math.ceil((scroll+w)/25);i++){
@@ -287,12 +354,45 @@ export class PixelStreet {
       this.glow(fire,y-8,38)
     }
     for(let i=first;!camp&&i<=last;i++){
-      if(i>=0&&i<14)this.shop(center+i*168,y,i,place(i,p.seed),night)
+      if(i>=0&&i<BLOCK_COUNT)this.shop(center+i*168,y,i,place(i,p.seed),night)
     }
-    this.pedestrianCount=camp?0:Math.max(2,Math.ceil(w/116))
-    for(let j=0;j<this.pedestrianCount;j++){
-      const dir=j%2?1:-1
-      this.person(((this.time*12*dir+center+j*161)%(w+60)+w+60)%(w+60)-30,y+2,dir,Math.sin(this.time*6+j),[slate,trim[2],trim[5],trim[0]][j%4])
+    if(!camp){
+      // Kıyı korkulukları yürünebilir caddenin sınırını gösterir.
+      for(const dir of [-1,1]){
+        const edge=center+(dir<0?-81:(BLOCK_COUNT-1)*168+81)
+        for(let k=0;k<6;k++){
+          const a=edge+dir*k*14
+          b(a,y-17,3,26,ink)
+          b(a,y-17,3,2,gold)
+          if(k<5){
+            b(a+(dir<0?-14:0),y-14,16,2,ink)
+            b(a+(dir<0?-14:0),y-4,16,2,ink)
+          }
+        }
+      }
+    }
+    this.pedestrianCount=0
+    const crowd=Math.min(this.walkers.length,Math.ceil(w/(night?195:g.weather===3?158:104)))
+    for(let j=0;!camp&&j<crowd;j++){
+      const walker=this.walkers[j]
+      if(walker.pause>0)walker.pause-=dt
+      else{
+        walker.x+=walker.direction*walker.pace*dt
+        walker.phase+=dt*walker.pace*.41
+        walker.remaining-=dt
+        if(walker.remaining<=0){
+          walker.pause=.5+Math.random()*2.4
+          walker.remaining=4+Math.random()*9
+        }
+      }
+      const x=((walker.x+center)%(w+90)+w+90)%(w+90)-45
+      if(x< -24||x>w+24)continue
+      this.pedestrianCount++
+      this.person(x,y+2,walker.direction,walker.pause>0?0:Math.sin(walker.phase),trim[(j+3)%7],j+1)
+      if(g.weather && j%2===0){
+        b(x+6,y-35,1,22,ink)
+        for(let k=0;k<4;k++)b(x-6-k*3,y-36+k*2,12+k*6,2,j%4?slate:'#813750')
+      }
     }
     if(Math.abs(g.speed)>.1)this.axis=Math.sign(g.speed)
     this.phase+=Math.abs(g.speed)*dt*2.7
@@ -309,13 +409,31 @@ export class PixelStreet {
       b(px+7,y-33,1,23,ink)
       for(let i=0;i<5;i++)b(px-8-i*3,y-34+i*2,16+i*6,2,'#bc4857')
     }
-    if(!camp)this.traffic(w,y+22)
+    if(!camp){
+      this.cat(w,y+17)
+      const road=h-y-16
+      for(let i=-1;i<=w/52;i++)b(i*52+center%52,y+16+road*.5,24,1,'#c1a68177')
+      this.traffic.step(dt,this.camera/14,w/28,p.time,g.weather,g.state==='PLAYING'?g.sound:silent)
+      for(const dir of [-1,1]){
+        const ground=Math.min(h-2,round(y+16+road*(dir<0 ? 0.48:.89)))
+        for(const v of this.traffic.cars)if(v.active&&v.direction===dir){
+          this.vehicle(v,center,ground,night||menu,!!g.weather||menu)
+        }
+      }
+    }
+    if(!menu){
+      const dusk=Math.max(0,Math.min(1,(p.time-1035)/135,(p.time-360)/60))
+      if(dusk>0){
+        c.fillStyle='rgba(22,25,71,'+(.24*dusk)+')'
+        c.fillRect(0,0,w,h)
+      }
+    }
     if(menu||g.weather){
       const snow=!menu&&g.weather>=2
       const count=Math.min(this.drops.length,Math.floor(w*h*(this.quality+1)/1100))
       for(let i=0;i<count;i++){
         const [u,v,z]=this.drops[i]
-        b(((u*w-this.time*(10+z*14))%w+w)%w,(v*h+this.time*(snow?14:86)*(1+z))%h,1,snow?1:5,snow?'#fff6dfba':'#b4d7ff66')
+        b(((u*w-this.time*(10+z*14)-this.camera*(.18+z*.32))%w+w)%w,(v*h+this.time*(snow?14:86)*(1+z))%h,1,snow?1:5,snow?'#fff6dfba':'#b4d7ff66')
       }
     }
     this.screen?.draw(dt,['NIGHT_EVENT','DAY_SUMMARY','VICTORY','GAME_OVER'].includes(g.state))

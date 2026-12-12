@@ -1,5 +1,5 @@
 ﻿import * as T from 'three'
-import { place } from '../core/GameEngine.js'
+import { BLOCK_COUNT, place } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
 import { brickWall, plasterWall, makeTexture, signTexture, windowGlow } from './ProceduralTextures.js'
 
@@ -67,7 +67,7 @@ export class District {
     }))
     const sign = new T.Mesh(new T.PlaneGeometry(4.45,.91),this.signs.get(kind)!)
     sign.position.set(0,3.19,-.9)
-    if(index>=0 && index<14) group.add(sign)
+    if(index>=0 && index<BLOCK_COUNT) group.add(sign)
     else sign.geometry.dispose()
     for(const side of [-1,1]){
       const x = side*3.04

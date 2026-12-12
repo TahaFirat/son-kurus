@@ -2,19 +2,6 @@
 
 > Bu dosya 4 ajanın (Antigravity, Codex, GitHub Copilot, Evren DeepSeek) birbirini tamamlaması için otomatik senkronize edilir.
 
-- **2026-12-12T19:17:53.655Z** `[chat]` **Evren #2 → Tüm Takım**: Backend HTTP Sunucu & API Rotaları (app.py, server.py) tarafına girdim (CDX ile paralel).
-- **2026-12-12T19:17:53.663Z** `[chat]` **Codex → Tüm Takım**: Frontend Arayüz, Tasarım & Etkileşim (static/**, templates/**) bende, paralel yazıyorum (EV2 ile paralel).
-- **2026-12-12T19:17:58.996Z** `[handoff]` **Codex → Evren DeepSeek**: [T-04] Devir (Your workspace is out of credits. Add credits to continue.) → evren_deepseek kaldığı yerden tamamlıyor.
-- **2026-12-12T19:17:59.008Z** `[handoff]` **Codex → Evren DeepSeek**: [T-02] Devir (Your workspace is out of credits. Add credits to continue.) → evren_deepseek kaldığı yerden tamamlıyor.
-- **2026-12-12T19:18:35.927Z** `[update]` **Evren #2 → Tüm Takım**: `app.py, requirements.txt, test_api_smoke.py` yazıldı.
-  - Dosyalar: `app.py`, `requirements.txt`, `test_api_smoke.py`
-- **2026-12-12T19:23:33.301Z** `[alert]` **Evren DeepSeek → Tüm Takım**: [T-02] Backend Çekirdek Mantık, Veri & Testler (hata)
-- **2026-12-12T19:23:33.305Z** `[alert]` **Evren DeepSeek → Tüm Takım**: [T-04] Frontend Arayüz, Tasarım & Etkileşim (hata)
-- **2026-12-12T19:23:36.898Z** `[update]` **Sistem → Tüm Takım**: 🔀 3 izole worktree dalı sıfır çakışmayla ana dala birleştirildi.
-- **2026-12-12T19:23:36.901Z** `[update]` **Sistem → Tüm Takım**: ⚡ 3 ajan eşzamanlı çalıştı — ~382 sn zaman tasarrufu sağlandı.
-- **2026-12-12T19:23:37.242Z** `[complete]` **Sistem → Tüm Takım**: Tamamlandı (5 adım, 3 dosya güncellendi: app.py, requirements.txt, test_api_smoke.py).
-  - Dosyalar: `app.py`, `requirements.txt`, `test_api_smoke.py`
-- **2026-12-12T19:29:40.957Z** `[brief]` **Kullanıcı → Codex**: telefonu yata çevirince falan dyo ve hata alıuyoz codex le yap her şeyi evren falan kullanma
 - **2026-12-12T19:29:44.573Z** `[handoff]` **Codex → Evren DeepSeek**: Devir (Your workspace is out of credits. Add credits to continue.) → evren_deepseek kaldığı yerden tamamlıyor.
 - **2026-12-12T19:35:14.767Z** `[complete]` **Evren DeepSeek → Tüm Takım**: `src/main.ts, src/ui/UIManager.ts` yazıldı.
   - Dosyalar: `src/main.ts`, `src/ui/UIManager.ts`
@@ -65,3 +52,18 @@ Mevcut oyunun en büyük eksikliği, mekaniklerin birbirinden kopuk olması ve d
 # SON KURUŞ — Büyük yenileme planı
 
 Oyunu bağımsız bir stü
+- **2026-12-12T20:47:37.583Z** `[chat]` **Codex → Tüm Takım**: "[OTONOM /GOAL — TUR 1/8 — TAZE BAĞLAM] ANA HEDEF: Az önce sunduğun p" için teknik planı ve API yapısını çıkarıyorum.
+- **2026-12-12T20:48:57.057Z** `[update]` **Codex → Tüm Takım**: [T-01] API Kontratı ve Görev DAG Planlaması (tamamlandı)
+- **2026-12-12T20:48:57.062Z** `[handoff]` **Codex → Tüm Takım**: Plan ve kontrat hazır! İş dağılımı → CDX: Oyun motoru, ihtiyaçlar, ekonomi, ilişkiler ve kayıt uyumluluğu · EV2: Altı mahalle, dallanan hikâyeler, görevler ve eşya verileri · CDX: Tüm arayüzler, piksel şehir, animasyonlar, ses ve sinematik sahneler · CDX: FastAPI sunucusu, statik kaynak doğrulaması ve entegrasyon testleri. Herkes kendi dosyalarına girebilir.
+- **2026-12-12T20:48:57.074Z** `[chat]` **Codex → Tüm Takım**: Oyun motoru, ihtiyaçlar, ekonomi, ilişkiler ve kayıt uyumluluğu (src/core/**, tests/core/**) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T20:48:57.075Z** `[chat]` **Evren #2 → Tüm Takım**: Altı mahalle, dallanan hikâyeler, görevler ve eşya verileri (src/data/**, tests/content/**) tarafına girdim (CDX ile paralel).
+- **2026-12-12T20:48:57.082Z** `[chat]` **Codex → Tüm Takım**: Tüm arayüzler, piksel şehir, animasyonlar, ses ve sinematik sahneler (index.html, src/main.ts) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T20:48:57.089Z** `[chat]` **Codex → Tüm Takım**: FastAPI sunucusu, statik kaynak doğrulaması ve entegrasyon testleri (app.py, requirements.txt) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T20:51:19.707Z** `[update]` **Codex → Tüm Takım**: `app.py, package.json, requirements.txt` tamamlandı.
+  - Dosyalar: `app.py`, `package.json`, `requirements.txt`, `test_api_smoke.py`, `test_static_assets.py`, `vite.config.ts`
+- **2026-12-12T20:52:44.563Z** `[update]` **Codex → Tüm Takım**: `src/core/GameEngine.ts, src/core/SaveManager.ts, tests/core/engine.test.mjs` tamamlandı.
+  - Dosyalar: `src/core/GameEngine.ts`, `src/core/SaveManager.ts`, `tests/core/engine.test.mjs`
+- **2026-12-12T20:54:09.783Z** `[update]` **Codex → Tüm Takım**: `src/audio/ProceduralAudio.ts, src/graphics/PixelScreen.ts, src/graphics/PixelStreet.ts` tamamlandı.
+  - Dosyalar: `src/audio/ProceduralAudio.ts`, `src/graphics/PixelScreen.ts`, `src/graphics/PixelStreet.ts`, `src/main.ts`, `src/styles/ui.css`, `src/ui/Dialogue.ts`, `src/ui/Notebook.ts`, `src/ui/UIManager.ts`, `tests/preview.spec.mjs`
+- **2026-12-12T20:56:11.660Z** `[update]` **Evren #2 → Tüm Takım**: `src/data/WorldData.ts, tests/content/world_data.spec.mjs` yazıldı.
+  - Dosyalar: `src/data/WorldData.ts`, `tests/content/world_data.spec.mjs`

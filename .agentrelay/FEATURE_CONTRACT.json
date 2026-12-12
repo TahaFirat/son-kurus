@@ -1,15 +1,11 @@
 {
   "version": 1,
-  "createdAt": "2026-12-12T19:45:15.492Z",
-  "goal": "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [resource] Kaynak yüklenemedi (SCRIPT): http://127.0.0.1:58072/assets/game.js (http://127.0.0.1:58072/assets/game.js)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use parameterized SQL q",
+  "createdAt": "2026-12-12T20:48:57.059Z",
+  "goal": "[OTONOM /GOAL — TUR 1/8 — TAZE BAĞLAM]\nANA HEDEF: Az önce sunduğun planı otonom döngüyle tüm testler geçene kadar eksiksiz uygula:\n\n# SON KURUŞ — Büyük yenileme planı\n\nOyunu bağımsız bir stüdyonun Steam'de yayımlayabileceği, duygusal derinliği olan bir piksel sanatı hayatta kalma oyununa dönüştürmeyi öneriyorum.\n\nMevcut oyunun en büyük eksikliği, mekaniklerin birbirinden kopuk olması ve dünyanın o",
   "routes": [
     {
       "method": "GET",
       "path": "/api/health"
-    },
-    {
-      "method": "GET",
-      "path": "/assets/game"
     },
     {
       "method": "GET",
@@ -31,7 +27,7 @@
     },
     {
       "id": "UI-03",
-      "desc": "Kullanıcı hedefinin görsel ve işlevsel olarak eksiksiz uygulanması: Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düze"
+      "desc": "Kullanıcı hedefinin görsel ve işlevsel olarak eksiksiz uygulanması: [OTONOM /GOAL — TUR 1/8 — TAZE BAĞLAM] ANA HEDEF: Az önce sunduğun planı otonom döngüyle tüm testler geçene kadar eksiksiz uygula: # SON KUR"
     }
   ],
   "testCommands": [

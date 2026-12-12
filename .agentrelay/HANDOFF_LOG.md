@@ -240,3 +240,84 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 
 - **Grafikler:** Piksel karakterler, vitrinler, sokak lambaları, yağmur, kar ve gece-gündüz atmosferi.
 - **Diyaloglar:** 7 farklı karakter, portrele
+
+## [run_c3c5a1084499] Task T-01: API Kontratı ve Görev DAG Planlaması
+- **Agent:** codex (Mimar / Görev Planlayıcı)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `64737301f54f744d4cd9d40776ba0f15495e58c3`
+- **Tokens Used:** 168,168 (Input: 166,391 | Output: 1,753)
+- **Files Changed:**
+  - (Değişen dosya yok)
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_b23a8e7c8ae7] Task T-05: FastAPI sunucusu, statik kaynak doğrulaması ve entegrasyon testleri
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `54bda11f4a9490e3982ce10ffefeeabf059a5f71`
+- **Tokens Used:** 304,090 (Input: 299,180 | Output: 4,742)
+- **Files Changed:**
+  - `app.py`
+  - `package.json`
+  - `requirements.txt`
+  - `test_api_smoke.py`
+  - `test_static_assets.py`
+  - `vite.config.ts`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_ddd99cf97215] Task T-02: Oyun motoru, ihtiyaçlar, ekonomi, ilişkiler ve kayıt uyumluluğu
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `e1e5e239b80f8bbf7b5fe396670353cdd1e2247b`
+- **Tokens Used:** 403,227 (Input: 394,491 | Output: 8,555)
+- **Files Changed:**
+  - `src/core/GameEngine.ts`
+  - `src/core/SaveManager.ts`
+  - `tests/core/engine.test.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_c24606aa85ed] Task T-04: Tüm arayüzler, piksel şehir, animasyonlar, ses ve sinematik sahneler
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `19811c54dbf43fdc6c36ebef221da07907690f0f`
+- **Tokens Used:** 1,090,769 (Input: 1,079,557 | Output: 10,870)
+- **Files Changed:**
+  - `src/audio/ProceduralAudio.ts`
+  - `src/graphics/PixelScreen.ts`
+  - `src/graphics/PixelStreet.ts`
+  - `src/main.ts`
+  - `src/styles/ui.css`
+  - `src/ui/Dialogue.ts`
+  - `src/ui/Notebook.ts`
+  - `src/ui/UIManager.ts`
+  - `tests/preview.spec.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_8bffd38d96e7] Task T-03: Altı mahalle, dallanan hikâyeler, görevler ve eşya verileri
+- **Agent:** evren_2 (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `453a53e73bd49447eb22afd7909d1af63e1c905f`
+- **Tokens Used:** 66,049 (Input: 59,710 | Output: 6,339)
+- **Files Changed:**
+  - `src/data/WorldData.ts`
+  - `tests/content/world_data.spec.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Veriler artık src/data/WorldData.ts üzerinden erişilebilir. Codex'in oyun motoru ve ekonomi sistemini bu verilere bağlaması gerekiyor.

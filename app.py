@@ -62,9 +62,11 @@ index_files = GameFiles(dist)
 
 @app.api_route("/", methods=["GET", "HEAD"])
 @app.api_route("/index.html", methods=["GET", "HEAD"])
+@app.api_route("/sokakta-hayatta-kalma.html", methods=["GET", "HEAD"])
 async def read_index(request: Request):
     try:
-        return await index_files.get_response("index.html", request.scope)
+        page = request.url.path.lstrip("/") or "index.html"
+        return await index_files.get_response(page, request.scope)
     except HTTPException as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503) from exc

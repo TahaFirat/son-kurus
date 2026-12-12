@@ -9,6 +9,9 @@ registerHooks({
   }
 })
 const { GameEngine,BLOCK_COUNT } = await import('../src/core/GameEngine.ts')
+const { GameEngine: StreetGame } = await import('../src/sokak/core/GameEngine.ts')
+const { SaveManager } = await import('../src/sokak/core/SaveManager.ts')
+const { buildSpotDialogue } = await import('../src/sokak/data/GameContent.ts')
 const { UIManager } = await import('../src/ui/UIManager.ts')
 const elements = new Map()
 globalThis.window = new EventTarget()
@@ -22,6 +25,7 @@ const game = new GameEngine()
 game.p = undefined
 const ui = new UIManager(game)
 assert.match(ui.app.innerHTML, /Yeni Oyun/)
+assert.match(ui.app.innerHTML, /Sokakta Hayatta Kalma/)
 game.go('ORIGIN_SELECT')
 ui.sync()
 assert.match(ui.app.innerHTML, /Nereden/)
@@ -105,6 +109,28 @@ document.createElement = () => {
   return canvas
 }
 const district = new District(new THREE.Texture())
+{
+  const { StreetScene } = await import('../src/sokak/graphics/StreetScene.ts')
+  const { NEIGHBORHOODS } = await import('../src/sokak/data/WorldData.ts')
+  const scene = new THREE.Scene()
+  const street = new StreetScene(scene)
+  const engine = new StreetGame()
+  assert.equal(Object.keys(NEIGHBORHOODS).length, 4)
+  for (const area of Object.values(NEIGHBORHOODS)) {
+    engine.travelToNeighborhood(area.id)
+    street.buildNeighborhood(area, false)
+    street.updateNightLighting(22)
+    for (const spot of area.spots) {
+      Object.assign(engine.getState(), {playerX:spot.x, playerZ:spot.z})
+      assert.equal(engine.findNearestSpot(), spot)
+      assert.ok(buildSpotDialogue(engine, spot).choices.length)
+      if (spot.shelteredRoof) assert.ok(street.sampleMicroclimate(spot.x,spot.z).sheltered)
+      street.updateTargetHighlight(spot, 1)
+    }
+    scene.updateMatrixWorld()
+    scene.traverse(obj => assert.ok(obj.matrixWorld.elements.every(Number.isFinite)))
+  }
+}
 for(const seed of [1,2]){
   for(let i=0;i<BLOCK_COUNT;i++){
     const block = district.block(i,seed)
@@ -128,6 +154,71 @@ globalThis.localStorage = {
   getItem:key=>memory.get(key)??null,
   setItem:(key,value)=>memory.set(key,value),
   removeItem:key=>memory.delete(key)
+}
+{
+  const street = new StreetGame()
+  const state = street.getState()
+  const p = state.physiology
+  state.weather = 'rain'
+  const wet = p.wetnessPct
+  street.stepSimulation(0.75, false)
+  assert.ok(p.wetnessPct > wet)
+  state.isShelteredUnderRoof = true
+  const soaked = p.wetnessPct
+  street.stepSimulation(0.25, false)
+  assert.ok(p.wetnessPct < soaked)
+  p.coreTempC = 35
+  street.stepSimulation(0.01, false)
+  assert.ok(state.isShivering)
+  p.caloriesKcal = 240
+  street.stepSimulation(0.01, false)
+  assert.ok(!state.isShivering)
+  state.inventory.hasEmptyBottle = true
+  const cash = street.getSpendableCash()
+  street.useFountain('refill')
+  street.useFountain('wash')
+  assert.equal(state.inventory.filledWaterBottles, 1)
+  assert.equal(street.getSpendableCash(), cash)
+  assert.ok(p.hygienePct <= 55)
+  state.economy.cardboardKg = 7.8
+  street.scavengeSpot('spot_meydan_cop')
+  assert.ok(street.getCurrentCarryKg() <= 8)
+  assert.match(street.scavengeSpot('spot_meydan_cop'), /kapasiten dolu/)
+  street.travelToNeighborhood('altgecit_barinak')
+  const shelter = street.getCurrentNeighborhood().spots.find(s => s.kind === 'shelter')
+  for (const hour of [18,19,20.99,21,21.25]) {
+    state.hourFloat = hour
+    assert.equal(buildSpotDialogue(street, shelter).choices[0].disabled, hour < 19 || hour >= 21)
+  }
+  assert.ok(SaveManager.write(state).ok)
+  assert.deepEqual(SaveManager.read().state, state)
+  const key = 'sokakta_hayatta_kalma_save_v2'
+  street.sleepInMunicipalShelter()
+  assert.equal(state.day, 2)
+  assert.ok(SaveManager.write(state).ok)
+  memory.set(key, '{')
+  assert.ok(SaveManager.read().usedBackup)
+  assert.equal(SaveManager.read().state.day, 1)
+  state.hourFloat = 21.5
+  street.workDishwasherShift()
+  assert.equal(state.day, 3)
+  assert.equal(state.hourFloat, 0.5)
+  assert.equal(state.flags.workedShiftToday, false)
+  state.economy.pocketCashTL = 90
+  state.economy.hiddenCashTL = 50
+  state.isBegging = true
+  const random = Math.random
+  try {
+    Math.random = () => 0
+    street.stepSimulation(0.15, false)
+  } finally {
+    Math.random = random
+  }
+  assert.equal(state.economy.pocketCashTL, 0)
+  assert.equal(state.economy.hiddenCashTL, 50)
+  assert.ok(SaveManager.write(state).ok)
+  memory.set(key, '{')
+  assert.equal(SaveManager.read().state.day, 1)
 }
 for(let start=0;start<7;start++){
   memory.clear()

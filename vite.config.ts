@@ -40,7 +40,10 @@ export default defineConfig({
     }],
   },
   build: {
-    rollupOptions: { output: { entryFileNames: 'assets/game.js' } },
+    rollupOptions: {
+      input: { game: 'index.html', sokak: 'sokakta-hayatta-kalma.html' },
+      output: { entryFileNames: 'assets/[name].js' },
+    },
     minify: false,
     cssMinify: false,
   },

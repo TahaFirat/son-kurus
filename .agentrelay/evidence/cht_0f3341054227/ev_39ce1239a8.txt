@@ -1,0 +1,23 @@
+Goal: goal_a6b01479a2 | Item: G-01 | Iteration: 2
+
+Agent: codex
+
+Turn Error: none
+
+Verifier Stages:
+- stage1_static_scope: PASS (14 dosya statik ve kapsam kontrolünden geçti.)
+  
+- stage2_lsp_semantic: FAIL (13 semantik/tip hatası bulundu.)
+  src/entities/ActorRig.ts:2 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'ball'.
+  src/entities/ActorRig.ts:2 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'tube'.
+  src/entities/ActorRig.ts:2 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'part'.
+  src/entities/ActorRig.ts:2 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'paint'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'paint'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'lit'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'part'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'sign'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'batch'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'ball'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'tube'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'halo'.
+  src/world/StreetGenerator.ts:4 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'rng'.

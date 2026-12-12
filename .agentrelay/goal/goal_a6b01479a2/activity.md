@@ -1,2 +1,3 @@
 - [2026-12-12T20:47:35.930Z] Goal başlatıldı (goal, 1 öğe, max 8 tur)
 - [2026-12-12T20:56:41.725Z] Tur 1 (G-01, codex) BAŞARISIZ: src/core/GameEngine.ts:1 TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../data/GameContent.js'? | src/core/GameEngine.ts:2 TS2835: Relati
+- [2026-12-12T20:58:05.035Z] Tur 2 (G-01, codex) BAŞARISIZ: src/entities/ActorRig.ts:2 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'ball'. | src/entities/ActorRig.ts:2 TS2305: Module '"../graphics/ProceduralTextures.js"' has no exported member 'tube'. | src/entities/A

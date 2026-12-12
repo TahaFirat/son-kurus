@@ -40,13 +40,17 @@ async function enable3D() {
   } finally { loading = false }
 }
 
-engine.sound = (name: string) => audio.play(name)
+engine.sound = (name: string) => {
+  if(name==='driveLeft'||name==='driveRight')ui.traffic(name)
+  audio.play(name)
+}
 audio.music = engine.meta.music
 audio.muted = engine.meta.mute
 scene.quality = engine.meta.quality
 
 const unlock = () => {
   audio.unlock()
+  mixKey=''
   rain=-1
   audio.setMusic(engine.meta.music)
   window.removeEventListener('pointerdown', unlock)
@@ -93,6 +97,8 @@ let frames = 0
 let fpsClock = 0
 const FIXED = 1 / 60
 
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
+let mixKey=''
 let rain = -1
 let distance = 0
 let previous = engine.state
@@ -109,6 +115,9 @@ function frame(now: number) {
     audio.setMusic(engine.meta.music)
     rain=-1
   }
+  const speaking=engine.state==='BUILDING_MODAL'
+  const mix=ui.mix.join(',')+speaking
+  if(mix!==mixKey){audio.setMix(ui.mix,speaking);mixKey=mix}
   const level=engine.state==='MENU'?.5:[0,1,.45,.15][engine.weather]
   if(level!==rain){
     audio.setRain(level)
@@ -142,6 +151,7 @@ function frame(now: number) {
   }else if(!engine.pixel && scene instanceof PixelStreet && !loading){
     void enable3D()
   }
+  scene.still=motion.matches
   scene.update(dt, engine)
   ui.update()
 
@@ -149,6 +159,7 @@ function frame(now: number) {
   fpsClock += raw
   if (fpsClock >= 0.5) {
     debug.fps = Math.round(frames / fpsClock)
+    scene.reduced=debug.fps<30||motion.matches
     frames = 0
     fpsClock = 0
   }

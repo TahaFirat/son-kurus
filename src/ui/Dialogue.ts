@@ -29,6 +29,12 @@ function portrait(i:number){
 export function dialogue(g:GameEngine){
  const i=g.building,p=g.p,[name,role,greeting]=locals[i]
  let line=greeting
+ if(g.panel==='cat'){
+   const reply=['Tekir sabah çiçek arabasından atladı. Sol kulağında küçük bir çentik var. Nerede saklandığını gördün mü?',
+     'İyi ki durağı tarif ettin. Bak, bankın altından çıktı bile. Şimdi eve birlikte gideriz.',
+     'Burada beklememi istemiştin. Kepengi açık bıraktım, belki kokumu alıp döner.'][p.catDecision]
+   return '<div class="speech">'+portrait(6)+'<div><strong>Lale</strong><small>Çiçekçi</small></div></div><p class="reply">'+reply+'</p>'
+ }
  if(g.panel==='delivery'){
    line=g.destination===i
      ? 'Tam zamanında geldin! Sana para, evrak desteği ya da erzak verebilirim. Hangisi işine yarar?'
@@ -42,5 +48,5 @@ export function dialogue(g:GameEngine){
      'Oda için 100 evrak ve 1.500 lira gerekiyor. Birikimini tamamlayınca emlakçıya uğra.'
  }else if(g.destination===i)line='Bana bir paket getirmişsin. Hadi, teslim fişini imzalayalım.'
  else if(p.delivery===-2)line='Bugünkü yardımın için sağ ol. '+greeting
- return `<div class="speech">${portrait(i)}<div><strong>${name}</strong><small>${role}</small></div></div><p class="reply" aria-live="polite">${line.split(' ').map((word,i)=>`<span style="--delay:${i*45}ms">${word}</span>`).join(' ')}</p>`
+ return `<div class="speech">${portrait(i)}<div><strong>${name}</strong><small>${role}</small></div></div><p class="reply" aria-live="polite">${line}</p>`
 }

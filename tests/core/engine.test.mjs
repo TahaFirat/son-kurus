@@ -297,3 +297,66 @@ test('Eski defterin işareti ve keşifleri bir kez taşınır',()=>{
   g.markTarget(-1)
   assert.equal(new GameEngine().saved.target,-1)
 })
+
+for(const branch of [1,2])test('Tekir kararı yalnız bir kez uygulanır ve sokağa yansır · '+branch,()=>{
+  const g=game()
+  g.p.x=0
+  g.nearby()[0][1]()
+  g.panel='cat'
+  const choices=g.choices()
+  const time=g.p.time
+  g.tick(.05)
+  assert.equal(g.p.time,time)
+  choices[branch-1][1]()
+  choices[2-branch][1]()
+  assert.equal(g.p.catDecision,branch)
+  assert.equal(g.p.journal.filter(Boolean).length,1)
+  g.p.x=12
+  g.save()
+  const next=new GameEngine()
+  next.resume()
+  assert.equal(next.p.x,12)
+  assert.equal(next.p.catDecision,branch)
+  assert.equal(next.catNote,g.catNote)
+  assert.equal(next.floristX,branch===1?-4.6:1)
+  next.p.x=next.floristX
+  assert.ok(next.floristHere)
+  next.nearby()[0][1]()
+  if(branch===2)next.panel='cat'
+  assert.equal(next.panel,'cat')
+  assert.deepEqual(next.choices(),[])
+})
+
+test('Okunamayan kayıt korunur ve eski sağlam kopya yeniden denenebilir',()=>{
+  const key='sonkurus.1.run'
+  const g=game()
+  g.save()
+  const legacy=JSON.parse(storage.get(key))
+  delete legacy.catDecision
+  for(const bad of ['{',JSON.stringify({...legacy,catDecision:5}),JSON.stringify({...legacy,stats:[]})]){
+    storage.set(key,bad)
+    const next=new GameEngine()
+    assert.ok(next.unreadable)
+    next.resume()
+    assert.equal(next.state,'MENU')
+    assert.equal(storage.get(key),bad)
+    storage.set(key,JSON.stringify(legacy))
+    next.reloadSave()
+    assert.ok(next.canContinue&&!next.unreadable)
+    assert.equal(next.saved.catDecision,0)
+  }
+})
+
+test('Yazma hatasından sonra son ilerleme yeniden kaydedilir',()=>{
+  const g=game()
+  const write=localStorage.setItem
+  try{
+    localStorage.setItem=()=>{throw new Error()}
+    g.p.cash=222
+    assert.equal(g.save(),false)
+    g.p.cash=333
+    assert.equal(g.save(),false)
+  }finally{localStorage.setItem=write}
+  g.retrySave()
+  assert.equal(new GameEngine().saved.cash,333)
+})

@@ -16,6 +16,8 @@ export interface SceneHost {
   }
   sound:(name:string)=>void
   state: string
+  floristX:number
+  markerX:number|null
   zone: number
   speed: number
   offset: number
@@ -39,6 +41,10 @@ export class Scene25D {
   readonly renderer: THREE.WebGLRenderer
   readonly scene: THREE.Scene
   readonly camera: THREE.PerspectiveCamera
+  still=false
+  reduced=false
+  private florist=new THREE.Group()
+  private marker=new THREE.Group()
   quality = 1
   entityCount = 0
   pedestrianCount = 0
@@ -105,6 +111,7 @@ export class Scene25D {
     this.buildSky()
     this.buildGround()
     this.buildPlayer()
+    this.buildEncounter()
     this.buildDog()
     this.buildFire()
     this.buildRain()
@@ -211,6 +218,44 @@ export class Scene25D {
       this.puddles.push(p)
       this.scene.add(p)
     }
+  }
+
+  private buildEncounter(){
+    const box=this.track(new THREE.BoxGeometry())
+    const part=(parent:THREE.Group,color:number,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+      const mesh=new THREE.Mesh(box,this.track(new THREE.MeshStandardMaterial({color})))
+      mesh.position.set(x,y,z)
+      mesh.scale.set(w,h,d)
+      parent.add(mesh)
+    }
+    const ink=0x211d30
+    const f=this.florist
+    for(const side of [-1,1]){
+      part(f,ink,side*.14,.32,0,.19,.64,.24)
+      part(f,0xb86a38,side*.33,1,0,.14,.72,.22)
+    }
+    part(f,0xcb8241,0,.95,0,.54,.91,.37)
+    part(f,0xf4be94,0,1.58,0,.39,.4,.4)
+    part(f,0x70384c,0,1.8,0,.47,.19,.47)
+    part(f,0x70384c,0,1.49,-.2,.46,.54,.16)
+    part(f,0xf2c071,.17,1.25,.21,.12,.12,.05)
+    const pointer=new THREE.Mesh(this.track(new THREE.ConeGeometry(.14,.22,4)),this.track(new THREE.MeshBasicMaterial({color:0xffd166})))
+    pointer.rotation.z=Math.PI
+    this.marker.add(pointer)
+    this.marker.position.y=2.16
+    this.scene.add(this.marker)
+    const cat=new THREE.Group()
+    part(cat,ink,0,.18,0,.44,.28,.24)
+    part(cat,ink,.19,.36,0,.23,.21,.24)
+    for(const side of [-1,1]){
+      part(cat,ink,.2,.5,side*.09,.08,.1,.055)
+      part(cat,0xffd166,.31,.38,side*.055,.03,.04,.04)
+      part(cat,ink,side*.15,.06,0,.07,.12,.19)
+    }
+    part(cat,ink,-.23,.34,0,.06,.35,.06)
+    cat.position.set(-3.95,0,.24)
+    cat.rotation.y=-.65
+    this.scene.add(cat,f)
   }
 
   private buildPlayer() {
@@ -561,6 +606,7 @@ export class Scene25D {
   }
 
   update(dt: number, host: SceneHost) {
+    if(this.still&&host.state!=='PLAYING')dt=0
     this.elapsed += dt
     const p = host.p
     const hour = p.time / 60
@@ -571,10 +617,11 @@ export class Scene25D {
 
     const menu = host.state === 'MENU'
     const targetX = p.x + (menu && this.aspect>1.3 ? -2.1 : host.speed*.09)
-    if(Math.abs(this.camX-targetX)>9) this.camX=targetX
-    this.camX += (targetX - this.camX) * Math.min(1, dt * 3.2)
+    if(this.still){this.camX=p.x;this.targetFov=26}
+    else if(Math.abs(this.camX-targetX)>9) this.camX=targetX
+    if(!this.still)this.camX += (targetX - this.camX) * Math.min(1, dt * 3.2)
     const focus = host.state === 'NIGHT_EVENT' || host.state === 'BUILDING_MODAL'
-    this.targetFov += ((focus ? 24 : menu ? 28 : 26) - this.targetFov) * Math.min(1, dt * 2.4)
+    if(!this.still)this.targetFov += ((focus ? 24 : menu ? 28 : 26) - this.targetFov) * Math.min(1, dt * 2.4)
     this.camera.fov = this.targetFov
     this.camera.position.set(this.camX + (menu ? 1.7 : .55), menu ? 2.25 : 3.05, 13.5)
     this.camera.lookAt(this.camX, 1.93, 0)
@@ -609,6 +656,9 @@ export class Scene25D {
     this.player.rotation.z = Math.sin(this.elapsed*2)*.012
     ud.torso.scale.y=1+Math.sin(this.elapsed*2.6)*.01
 
+    this.florist.position.set(host.floristX,0,-.42)
+    this.marker.visible=host.markerX!==null
+    this.marker.position.x=host.markerX??0
     this.dog.visible = p.dog
     if (p.dog) {
       const dogTarget = p.x - 1.1
@@ -628,8 +678,8 @@ export class Scene25D {
       sparks.setXYZ(i, Math.sin(i*5+t*6)*(.13+t*.24)+t*.25,.84+t*(.65+i%6*.21),Math.cos(i*3+t)*.22)
     }
     sparks.needsUpdate=true
-    const flicker = 0.85 + Math.sin(this.elapsed * 9.1) * 0.12 + Math.random() * 0.06
-    this.fireLight.intensity = 2.6 * flicker
+    const flicker = this.still?1:0.85 + Math.sin(this.elapsed * 9.1) * 0.12 + Math.random() * 0.06
+    this.fireLight.intensity = (this.reduced?1.2:2.6) * flicker
     const fud = this.fire.userData as Record<string, THREE.Mesh | THREE.Sprite>
     ;(fud.flame as THREE.Mesh).scale.set(1, flicker, 1)
     ;(fud.halo as THREE.Sprite).scale.setScalar(3.2 * flicker)
@@ -652,7 +702,7 @@ export class Scene25D {
     rainMat.map = snow ? this.snowTex : this.rainTex
     rainMat.size = snow ? .089 : .34
     rainMat.opacity = snow ? .8 : .55
-    this.rain.geometry.setDrawRange(0,this.quality===0?450:1400)
+    this.rain.geometry.setDrawRange(0,this.reduced||this.quality===0?450:1400)
     const rainOn = host.weather >= 1
     this.rain.visible = rainOn
     if (rainOn) {

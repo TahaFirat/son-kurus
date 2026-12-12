@@ -57,6 +57,26 @@ export class Notebook {
       }).join('')
   }
 
+  selected=-1
+  scroll=0
+  tasks(g:GameEngine,button:(label:string,click:()=>void,cls:string)=>string){
+    const p=g.p
+    const tasks=[
+      {title:'Tekir nerede?',done:!!p.catDecision,text:g.catNote},
+      {title:'Esnafın paketi',done:p.delivery===-2,text:p.delivery===-2?'Paketi teslim ettim.':p.delivery<0?'Bir kapıda esnafa yardım teklif et.':g.deliveryRoute+' · En geç 21.50'},
+      {title:'Bir oda kirala',done:false,text:'Emlakçıya gitmeden önce 1.500 lira, 100 evrak ve düzenli iş ya da ustalık edin.'}
+    ].sort((a,b)=>Number(a.done)-Number(b.done))
+    const active=this.selected<0?0:this.selected
+    const list=tasks.map((t,i)=>button((t.done?'✓ Tamamlandı · ':'')+t.title,()=>{
+      this.selected=i
+      g.revision++
+    },i===active?'gold selected':'')).join('')
+    const task=tasks[active]
+    const back=button('← Adımlara dön',()=>{this.selected=-1;g.revision++},'taskBack')
+    return `<div class="tasks ${this.selected<0?'list':'detail'}"><div class="taskList">${list}</div>
+      <article>${back}<h3>${task.title}</h3><strong>${task.done?'✓ Tamamlandı':'Devam ediyor'}</strong><p>${task.text}</p></article></div>`
+  }
+
   journal(g:GameEngine,summary=false){
     const p=g.p
     const notes=Array.from({length:Math.min(events.length,p.event)},(_,i)=>events[(p.seed+p.day*4+i)%events.length][0])
@@ -67,6 +87,7 @@ export class Notebook {
       <p>${summary?'Kazanç +₺'+p.earned+' · Gider ve kayıp −₺'+loss:delivery}</p>
       <p>İtibar ${p.rep} (${rep>=0?'+':''}${rep}) · ${p.dog?'Dostum yanımda.':p.met?'Sokak köpeğiyle tanıştım.':'Henüz yalnızım.'}</p>
       <strong>Bugün olanlar</strong>
+      ${p.journal.filter(Boolean).reverse().map(line=>'<p>'+line.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</p>').join('')}
       ${notes.map(line=>'<p>'+line+'</p>').join('')||'<p>Şimdilik sokaklar sakin.</p>'}</div>`
   }
 }

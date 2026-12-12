@@ -2,7 +2,7 @@
 import {dialogue} from './Dialogue.js'
 import {BLOCK_COUNT,isStop,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
-import {storageOK,write} from '../core/SaveManager.js'
+import {storageOK,write,read} from '../core/SaveManager.js'
 import type {Scene25D} from '../graphics/Scene25D.js'
 const icons={
  map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17',
@@ -30,8 +30,46 @@ const $=(id:string)=>document.getElementById(id)!
 const sign=(n:number)=>Math.round(n).toLocaleString('tr-TR')
 export class UIManager{
  book=new Notebook()
+ private returnIndex=''
+ private lastChoice=-Infinity
+ private reveal=read('reveal',false)
+ private line?:{node:HTMLElement,text:string,start:number}
+ private completeLine(){
+   if(!this.line)return false
+   this.line.node.textContent=this.line.text
+   this.line=undefined
+   return true
+ }
+ private showReply(reply:HTMLElement){
+   this.g.sound('voice')
+   const text=reply.textContent||''
+   reply.removeAttribute('aria-live')
+   const spoken=document.createElement('span')
+   spoken.className='sr-only'
+   spoken.textContent=text
+   const visible=document.createElement('span')
+   visible.setAttribute('aria-hidden','true')
+   visible.textContent=text
+   reply.replaceChildren(spoken,visible)
+   if(this.reveal&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     this.line={node:visible,text,start:performance.now()}
+     visible.textContent=''
+   }
+ }
+ private neutral=false
+ mix=read('mix',[80,80,80]).map(v=>Math.max(0,Math.min(100,v)))
+ private resetControls(){
+   this.keys.clear()
+   this.release()
+   this.neutral=true
+ }
+ private newGame(){
+   this.ask=this.g.canContinue||this.g.unreadable
+   this.g.go('ORIGIN_SELECT')
+ }
  openPage(page:'map'|'journal'){
    this.book.page=page
+   if(page==='journal')this.book.selected=-1
    this.g.go('PAUSED')
  }
  g:GameEngine;app=$('app');last='';handlers:(()=>void)[]=[];keys=new Set<string>();stick=0;pointer=-1;pad=false;ask=false;actionKey='';base=0;scene?:Scene25D;audio?:unknown;noticeEl?:HTMLElement
@@ -40,20 +78,49 @@ export class UIManager{
  this.scene=scene
  this.audio=audio
  this.noticeEl=notice
+ this.app.tabIndex=-1
+ this.app.addEventListener('input',e=>{
+   const slider=e.target as HTMLInputElement
+   if(slider.dataset.channel===undefined)return
+   this.mix[Number(slider.dataset.channel)]=slider.valueAsNumber
+   write('mix',this.mix)
+ })
  this.app.addEventListener('click',e=>{
  const btn=(e.target as Element).closest('button')
- if(btn&&!btn.disabled){game.sound('tap');this.handlers[Number(btn.dataset.i)]?.();this.sync()}
+ if((e.target as Element).closest('.reply,.answers')&&this.completeLine()){this.lastChoice=performance.now();return}
+ if(btn&&!btn.disabled){
+ if(performance.now()-this.lastChoice<280&&(btn.closest('.answers,.night_event,#actions')||e.detail>1))return
+ const answer=btn.closest('.answers')
+ if(btn.closest('.night_event')||answer&&(!btn.classList.contains('quest')||e.detail>0))this.lastChoice=performance.now()
+ if(game.state==='PLAYING'||game.state==='MENU')this.returnIndex=btn.dataset.i??''
+ game.sound('tap');this.handlers[Number(btn.dataset.i)]?.();this.sync()}
  })
  window.addEventListener('keydown',e=>{
- if(e.repeat || (e.code==='Space' && (e.target as Element)?.closest?.('button')))return
- this.keys.add(e.code)
+ if(e.repeat){if(['Space','Enter','KeyE'].includes(e.code))e.preventDefault();return}
+ if(['Space','Enter','KeyE'].includes(e.code)&&this.completeLine()){e.preventDefault();return}
+ if(e.code==='Tab'&&game.state!=='PLAYING'){
+   const controls=[...this.app.querySelectorAll<HTMLElement>('button:enabled,input,summary')].filter(el=>el.getClientRects().length)
+   const next=controls.indexOf(document.activeElement as HTMLElement)+(e.shiftKey?-1:1)
+   if(next<0||next>=controls.length){e.preventDefault();controls[e.shiftKey?controls.length-1:0]?.focus()}
+   return
+ }
+ if(game.state==='MINIGAME'&&['Space','Enter'].includes(e.code)){e.preventDefault();game.tap();return}
+ if(e.code==='Space'&&(e.target as Element)?.closest?.('button,summary'))return
+ if(game.state==='PLAYING'){
+   this.keys.add(e.code)
+   this.returnIndex=''
+ }
+ if(e.code==='Escape'&&this.book.page==='journal'&&this.book.selected>=0&&innerWidth<768){
+   this.book.selected=-1;game.revision++;this.sync();return
+ }
  if(game.state==='PLAYING' && ['KeyM','KeyJ'].includes(e.code)){
    this.openPage(e.code==='KeyM'?'map':'journal')
    this.sync()
    return
  }
  if(game.state==='BUILDING_MODAL'){
-   if(e.code==='Escape'&&['advice','delivery'].includes(game.panel)){
+   if(e.code==='Escape'&&['advice','delivery','cat'].includes(game.panel)){
+     if(game.site==='stop'){game.go('PLAYING');this.sync();return}
      this.talk('door')
      return
    }
@@ -66,9 +133,8 @@ export class UIManager{
  if(e.code==='Escape'){if(game.state==='PLAYING')game.go('PAUSED');else if(['PAUSED','BAG','SKILLS','BUILDING_MODAL'].includes(game.state))game.go('PLAYING')}
  if(e.code==='Space'||e.code==='KeyE'){
  e.preventDefault()
- if(game.state==='MINIGAME')game.tap()
- else if(game.state==='PLAYING')game.nearby()[0]?.[1]()
- else if(game.state==='MENU'){if(game.canContinue)game.resume();else game.start(0)}
+ if(game.state==='PLAYING')game.nearby()[0]?.[1]()
+ else if(game.state==='MENU'){if(game.unreadable)this.newGame();else if(game.canContinue)game.resume();else game.start(0)}
  }
  this.sync()
  })
@@ -96,11 +162,12 @@ export class UIManager{
  if(press&&!this.pad){if(g.state==='PLAYING')g.nearby()[0]?.[1]();else if(g.state==='MINIGAME')g.tap()}
  this.pad=press
  const down=(a:string,b:string)=>+(this.keys.has(a)||this.keys.has(b))
- g.axis=this.stick||down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||(Math.abs(a)>.16?a:0)
+ if(Math.abs(a)<=.16)this.neutral=false
+ g.axis=g.state!=='PLAYING'?0:this.stick||down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||(!this.neutral&&Math.abs(a)>.16?a:0)
  }
  btn(label:string,fn:()=>void,k?:Icon,cls='',reason=''){
  const i=this.handlers.push(fn)-1
- return `<button data-i="${i}" class="${cls}" ${reason?'disabled':''}>${k?icon(k):''}<span>${label}${reason?'<small>'+reason+'</small>':''}</span></button>`
+ return `<button data-i="${i}" class="${cls}" ${cls.includes('selected')?'aria-current="step"':''} ${reason?'disabled':''}>${k?icon(k):''}<span>${label}${reason?'<small>'+reason+'</small>':''}</span></button>`
  }
  actions(a:Action[],cls=''){return a.map(([n,f,r])=>this.btn(n,f,undefined,cls,r)).join('')}
  sound(){return this.btn(this.g.meta.mute?'Sesi aç':'Sesi kapat',()=>{this.g.meta.mute=!this.g.meta.mute;write('meta',this.g.meta);this.g.revision++},this.g.meta.mute?'mute':'sound','square')}
@@ -114,7 +181,11 @@ export class UIManager{
    const g=this.g,p=g.p
    const back=this.btn('Diğer konular',()=>this.talk('door'),'back')
    let answers=''
-   if(g.panel==='door'){
+   if(g.panel==='cat'){
+     answers+=this.actions(g.choices())
+     if(g.site==='door')answers+=back
+   }else if(g.panel==='door'){
+     if(g.floristHere)answers+=this.btn(p.catDecision?'Lale’ye uğra':'Çiçekçi Lale · Tekir nerede?',()=>this.talk('cat'),'book','quest')
      if(p.delivery===-1 || g.destination===g.building){
        answers+=this.btn(p.delivery<0?'Bugün yardıma ihtiyacın var mı?':'Paketi teslim etmek istiyorum',()=>this.talk('delivery'),'bag','quest')
      }
@@ -129,14 +200,21 @@ export class UIManager{
  sync(){
  const g=this.g,p=g.p,s=g.state,m=g.meta,key=s+g.revision
  this.book.observe(g)
- if(s!=='PAUSED')this.book.page=''
+ if(s!=='PAUSED'){this.book.page='';this.book.selected=-1}
+ if(s==='ORIGIN_SELECT')this.book.scroll=0
  if(this.last===key)return
+ const old=this.app.querySelector?.<HTMLElement>('.journal .panel')
+ if(old&&(!old.querySelector('.tasks.detail')||innerWidth>=768))this.book.scroll=old.scrollTop
+ const previous=this.app.className
+ if(previous!==s.toLowerCase())this.resetControls()
+ const focused=(document.activeElement as HTMLElement|undefined)?.dataset?.i
+ this.line=undefined
  this.last=key;this.handlers=[];this.release()
  // Oyun durumu olmayan ekranlarda (menü/ayarlar) oyuncu verisi bulunmaz.
  if(!p&&!['MENU','ORIGIN_SELECT','STORIES','SETTINGS'].includes(s)){this.app.innerHTML='';return}
  const nav=(s:State)=>()=>g.go(s)
  const close=this.btn('Kapat',nav(['ORIGIN_SELECT','SETTINGS','STORIES'].includes(s)?'MENU':'PLAYING'),'close','square')
- const panel=(title:string,body:string,right=false,exit=true)=>`<section class="glass panel ${right?'drawer':''}"><header><h2>${title}</h2>${exit?close:''}</header>${body}</section>`
+ const panel=(title:string,body:string,right=false,exit=true)=>`<section role="dialog" aria-modal="true" aria-label="${title}" class="glass panel ${right?'drawer':''}"><header><h2>${title}</h2>${exit?close:''}</header>${body}</section>`
  const primary=(label:string,fn:()=>void)=>this.btn(label,fn,'arrow','gold')
  const goal=p?`<p>₺${sign(p.cash)} / 1.500 · Evrak ${sign(p.docs)}/100 · ${p.job?'Düzenli iş':g.level(0)===5?'Usta zanaatkâr':'Düzenli iş veya ustalık gerekli'}</p>`:''
  let html=''
@@ -144,18 +222,18 @@ export class UIManager{
  switch(s){
  case 'MENU':
  html=`<div class="brand"><h1><span class="sr-only">SON KURUŞ</span><svg class="wordmark" viewBox="0 0 55 10" aria-hidden="true" shape-rendering="crispEdges"><path fill="#fff0ce" d="M1 0h4v2H2v1h3v4H0V5h3V4H0V1h1zM6 0h5v7H6zM8 2v3h1V2zM12 0h2v1h1v2h1V0h2v7h-2V6h-1V4h-1v3h-2z" fill-rule="evenodd"/><path fill="#ffbd62" fill-rule="evenodd" d="M21 0h2v3h1V1h1V0h2v2h-1v1h-1v1h1v1h1v2h-2V6h-1V5h-1v2h-2zM28 0h2v5h2V0h2v7h-6zM35 0h6v4h-1v1h1v2h-2V5h-2v2h-2zM37 2v1h2V2zM42 0h2v5h2V0h2v7h-6zM50 0h4v2h-3v1h3v4h-1v2h-3V8h1V7h-2V5h3V4h-3V1h1z"/></svg></h1><div class="subtitle">YENİ BİR BAŞLANGIÇ</div>
- <nav>${this.btn('Yeni Oyun',()=>{this.ask=g.canContinue;g.go('ORIGIN_SELECT')},'play','gold')}${this.btn('Sokakta Hayatta Kalma',()=>location.assign('./sokakta-hayatta-kalma.html'),'arrow')}${this.btn(g.canContinue?'Devam Et · Gün '+g.saved.day:'Devam Et',()=>g.resume(),'arrow','',g.canContinue?'':'Kayıt yok')}${this.btn('Hikâyeler ve Başarımlar',nav('STORIES'),'book')}${this.btn('Ses ve Grafik Kalitesi',nav('SETTINGS'),'settings')}</nav><small class="shortcut">BOŞLUK · ${g.canContinue?'Kayda dön':'Tamirci olarak başla'}</small></div><div class="corner">${this.sound()}</div>`;break
+ <nav>${g.unreadable?'<p role="alert">Kayıt açılamadı. Yeniden dene.</p>'+this.btn('Yeniden dene',()=>g.reloadSave()):''}${this.btn('Yeni Oyun',()=>this.newGame(),'play','gold')}${this.btn('Sokakta Hayatta Kalma',()=>location.assign('./sokakta-hayatta-kalma.html'),'arrow')}${this.btn(g.canContinue?'Devam Et · Gün '+g.saved.day:'Devam Et',()=>g.resume(),'arrow','',g.canContinue?'':'Kayıt yok')}${this.btn('Hikâyeler ve Başarımlar',nav('STORIES'),'book')}${this.btn('Ses ve Grafik Kalitesi',nav('SETTINGS'),'settings')}</nav><small class="shortcut">BOŞLUK · ${g.unreadable?'Yeni oyun onayı':g.canContinue?'Kayda dön':'Tamirci olarak başla'}</small></div><div class="corner">${this.sound()}</div>`;break
  case 'ORIGIN_SELECT':
- html=panel('Nereden başlıyorsun?',this.ask?'<p>Yeni bir yolculuk mevcut gün kaydının üzerine yazacak. Kalıcı kazanımların korunur.</p>'+primary('Karakter seçimine geç',()=>{this.ask=false;g.revision++})+this.btn('Kayda dön',()=>g.resume()):'<div class="grid">'+origins.map(([name,text],i)=>this.btn('<b>'+name+'</b><small>'+text+'</small>',()=>g.start(i),(['tool','music','home','bolt'] as Icon[])[i],'origin')).join('')+'</div>');break
+ html=panel('Nereden başlıyorsun?',this.ask?'<p>Yeni bir yolculuk mevcut gün kaydının üzerine yazacak. Kalıcı kazanımların korunur.</p>'+primary('Karakter seçimine geç',()=>{this.ask=false;g.revision++})+(g.canContinue?this.btn('Kayda dön',()=>g.resume()):this.btn('Vazgeç',nav('MENU'))):'<div class="grid">'+origins.map(([name,text],i)=>this.btn('<b>'+name+'</b><small>'+text+'</small>',()=>g.start(i),(['tool','music','home','bolt'] as Icon[])[i],'origin')).join('')+'</div>');break
  case 'STORIES':
  html=panel('Hikâyeler ve Başarımlar',`<p>En uzun yolculuk · ${m.best} gün<br>Anahtar teslimi · ${m.wins} kez<br>Sadık dost · ${m.dog?'Tanıştınız':'Henüz tanışmadınız'}</p><h3>Gece defteri · ${m.stories.filter(Boolean).length}/24</h3>`+nights.map(([name,text],i)=>m.stories[i]?'<details><summary>'+name+'</summary><p>'+text+'</p></details>':'').join(''));break
  case 'SETTINGS':
- html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.btn('Görünüm · '+(g.pixel?'Piksel sanatı':'3D'),()=>{g.pixel=!g.pixel;write('pixel',g.pixel);g.revision++},'settings')+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
+ html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.btn('Görünüm · '+(g.pixel?'Piksel sanatı':'3D'),()=>{g.pixel=!g.pixel;write('pixel',g.pixel);g.revision++},'settings')+['Ortam','Konuşma','Geri bildirim'].map((label,i)=>`<label class="mix">${label}<input type="range" min="0" max="100" data-channel="${i}" value="${this.mix[i]}"></label>`).join('')+this.btn('Replik gösterimi · '+(this.reveal?'Harf harf':'Anında'),()=>{this.reveal=!this.reveal;write('reveal',this.reveal);g.revision++})+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
  case 'PLAYING':
  if(!p){html='';break}
- html=`<aside class="glass stats">${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
+ html=`<aside class="glass stats"><strong id="place"></strong>${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
  <aside class="corner"><div class="glass clock"><i class="dial"></i><strong id="clock"></strong><small id="weather"></small></div><div class="row"><div class="glass money">${icon('coin')}<b id="cash"></b></div>${this.btn('Çanta',nav('BAG'),'bag','square')}${this.btn('Yetenekler',nav('SKILLS'),'skill','square')}${this.btn('Mahalle haritası',()=>this.openPage('map'),'map','square')}${this.btn('Görev günlüğü',()=>this.openPage('journal'),'book','square')}${this.sound()}${this.btn('Duraklat',nav('PAUSED'),'pause','square')}</div></aside>
- <div id="route" role="status"></div><div id="prompt"></div><div id="stick"><i id="thumb"></i></div><div id="controls">A / D &nbsp; Hareket &nbsp; · &nbsp; E &nbsp; Etkileşim</div><div id="actions"></div>`;this.actionKey='';this.base=this.handlers.length;break
+ <div id="saveError" hidden><span role="alert">İlerleme kaydedilemedi.</span>${this.btn('Yeniden dene',()=>g.retrySave())}</div><div id="traffic" aria-hidden="true"></div><div id="route" role="status"></div><div id="stick"><i id="thumb"></i></div><div id="controls">A / D &nbsp; Hareket &nbsp; · &nbsp; E &nbsp; Etkileşim</div><div id="actions" aria-live="polite"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
  if(this.book.page==='map'){
    this.app.classList.add('atlas')
@@ -164,14 +242,14 @@ export class UIManager{
  }
  if(this.book.page==='journal'){
    this.app.classList.add('journal')
-   html=panel('Görev günlüğü',this.book.journal(g)+'<h3>Bir oda kirala</h3>'+goal+primary('Haritada hedef seç',()=>this.openPage('map')))
+   html=panel('Görev günlüğü',this.book.tasks(g,(n,f,c)=>this.btn(n,f,undefined,c))+this.book.journal(g)+'<h3>Bir oda kirala</h3>'+goal+primary('Haritada hedef seç',()=>this.openPage('map')))
    break
  }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
- html=panel('Mola',goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{g.save();g.go('MENU')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
+ html=panel('Mola',goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
- const local=['door','advice','delivery'].includes(g.panel)
- const title=g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
+ const local=['door','advice','delivery','cat'].includes(g.panel)
+ const title=g.panel==='cat'?'Tekir nerede?':g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
  const info='<div class="ledger">'+clock(p.time)+' · ₺'+sign(p.cash)+' · '+sign(p.docs)+' evrak · '+p.rep+' itibar</div>'
  const extra=g.panel==='door'&&!g.building?'<small>'+g.shelter.map(i=>traits[i]).join(' · ')+'</small>':g.panel==='door'&&g.building===6?goal:''
  html=panel(title,info+extra+(local?this.conversation():'<div class="answers">'+this.actions(g.choices())+'</div>')+this.btn('Sokağa dön',nav('PLAYING'),'back','exit'),true)
@@ -179,9 +257,9 @@ export class UIManager{
  case 'SKILLS':
  html=panel('Yetenekler ve Yaşam Gelişimi',skills.map(([n,...list],i)=>`<article><b>${n} · ${g.level(i)}/5</b><small>${sign(p.xp[i])} / 100 deneyim</small><meter max="100" value="${p.xp[i]}"></meter>${list.map((a,k)=>'<small class="'+(k<g.level(i)?'done':'')+'">'+(k<g.level(i)?'✓ ':k+1+' · ')+a+'</small>').join('')}</article>`).join(''),true);break
  case 'BAG':
- html=panel('Çanta ve Kıyafet',goal+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+g.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+g.capacity+' kg</h3><small>'+(g.weight>g.capacity?'Fazla yük yürüyüşünü yavaşlatıyor. ':'')+'Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
+ html=panel('Çanta ve Kıyafet',goal+this.actions(g.companionActions())+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+g.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+g.capacity+' kg</h3><small>'+(g.weight>g.capacity?'Fazla yük yürüyüşünü yavaşlatıyor. ':'')+'Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
  case 'MINIGAME':
- html=`<section class="glass mini"><h2>${g.mini.type?items[g.mini.type]+' · 3 isabet gerekiyor':'Sokak Müziği'}</h2><p id="result"></p><button id="tap"><i style="width:${g.width*200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`;break
+ html=`<section class="glass mini"><h2>${g.mini.type?items[g.mini.type]+' · 3 isabet gerekiyor':'Sokak Müziği'}</h2><p id="result"></p><button id="tap" aria-label="Ritmi yakala"><i style="width:${g.width*200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`;break
  case 'NIGHT_EVENT':
  html=panel('GECE KARARI',`<div class="nightArt">${icon(p.card?'moon':'heart')}<small>KÖPRÜ ALTI KAMPI · 22.00</small></div><h3>${nights[p.card][0]}</h3><p>${nights[p.card][1]}</p><small>♥ Umut &nbsp; ♨ Sıcaklık &nbsp; ▤ Evrak &nbsp; ₺${sign(p.cash)}</small>`+this.actions(g.choices())+'<small>'+(p.dog?'Dostun eşyalarını koruyor.':'Yalnız uyursan %35 olasılıkla en fazla ₺35 kaybedersin.')+'</small>',true,false);break
  case 'DAY_SUMMARY':
@@ -190,14 +268,53 @@ export class UIManager{
  html=panel(s==='VICTORY'?'Yeni bir hayat':'Yolun sonu','<p>'+(s==='VICTORY'?'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.':'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break
  }
  this.app.innerHTML=html
+ const reply=this.app.querySelector?.<HTMLElement>('.reply')
+ if(reply)this.showReply(reply)
  if(s==='DAY_SUMMARY' && $('summary'))$('summary').textContent=p.summary
- if(s==='BUILDING_MODAL')this.app.querySelector?.<HTMLButtonElement>('.answers button:enabled')?.focus({preventScroll:true})
+ if(!this.app.querySelector)return
+ const find=(selector:string)=>this.app.querySelector<HTMLElement>(selector)
+ const dialog=find('.panel')
+ if(dialog&&reply){
+   reply.id='dialogue-text'
+   dialog.setAttribute('aria-describedby',reply.id)
+ }
+ if(dialog){
+   const journal=this.book.page==='journal'
+   const detail=journal&&this.book.selected>=0&&innerWidth<768
+   const same=previous===this.app.className
+   const target=detail?find('.taskBack'):journal?find('.taskList .gold'):s==='BUILDING_MODAL'?find('.answers button:enabled'):same&&focused?find('button[data-i="'+focused+'"]'):null
+   const control=target||find('button:enabled')
+   control?.focus({preventScroll:true})
+   if(journal&&!detail){
+     dialog.scrollTop=this.book.scroll
+     if(this.book.scroll>0){dialog.tabIndex=-1;dialog.focus({preventScroll:true})}
+   }
+   else control?.scrollIntoView({block:'nearest'})
+ }else if(s==='PLAYING'||s==='MENU'){
+   const index=previous===this.app.className?focused:this.returnIndex
+   const caller=index?find('button[data-i="'+index+'"]'):null
+   ;(caller||this.app).focus({preventScroll:true})
+   if(s!=='PLAYING'||this.returnIndex!==String(this.base))this.returnIndex=''
+ }
+ }
+ trafficUntil=0
+ traffic(name:string){
+   const caption=$('traffic')
+   if(!caption)return
+   caption.textContent=name==='driveRight'?'Araç →':'← Araç'
+   this.trafficUntil=performance.now()+1300
  }
  update(){
  this.sync()
+ if(this.line){
+   const {node,text,start}=this.line
+   const n=Math.ceil((performance.now()-start)*.03)
+   if(n>=text.length)this.completeLine()
+   else if(node.textContent?.length!==n)node.textContent=text.slice(0,n)
+ }
  const g=this.g,p=g.p
  if(!p)return
- const notice=this.noticeEl||$('notice'),msg=g.state==='SETTINGS'&&g.noticeTime>0&&g.notice.startsWith('3D')?g.notice:g.state!=='PLAYING'?'':!storageOK?'Tarayıcı kayda izin vermedi.':g.noticeTime>0?g.notice:''
+ const notice=this.noticeEl||$('notice'),msg=g.state==='SETTINGS'&&g.noticeTime>0&&g.notice.startsWith('3D')?g.notice:g.state!=='PLAYING'?'':g.noticeTime>0?g.notice:''
  if(notice.textContent!==msg)notice.textContent=msg
  if(g.state==='MINIGAME'){
  const cur=$('cursor'),res=$('result')
@@ -205,18 +322,27 @@ export class UIManager{
  if(res)res.textContent='İsabet '+g.mini.hits+' · Seri ×'+g.mini.combo+' · '+Math.ceil((g.mini.type?8:12)-g.mini.time)+' sn'
  }
  if(g.state!=='PLAYING')return
- const key=g.zone+String(g.site)+String(p.searched[g.zone])+String(!!g.weather&&p.time<1300)
- if(this.actionKey!==key){this.actionKey=key;this.handlers.length=this.base;const box=$('actions');if(box)box.innerHTML=this.actions(g.nearby(),'round')}
- const prompt=$('prompt')
- if(prompt){
- prompt.hidden=String(g.site)!=='door'
- const label=g.destination===g.building?'◆ Teslim et':'◆ Konuş'
- if(!prompt.hidden && prompt.textContent!==label)prompt.textContent=label
+ if(this.trafficUntil&&performance.now()>this.trafficUntil){$('traffic').textContent='';this.trafficUntil=0}
+ if($('saveError').hidden!==storageOK)$('saveError').hidden=storageOK
+ const key=g.zone+String(g.site)+String(p.searched[g.zone])
+ if(this.actionKey!==key){
+   this.actionKey=key
+   this.handlers.length=this.base
+   const box=$('actions'),actions=g.nearby()
+   if(g.site==='door')actions[0][0]+=' · '+buildings[g.building]
+   if(box){
+     box.innerHTML=this.actions(actions.slice(0,1),'round')
+     if(this.returnIndex===String(this.base)){
+       box.querySelector?.('button')?.focus({preventScroll:true})
+       this.returnIndex=''
+     }
+   }
  }
  const put=(id:string,t:string)=>{const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
  p.stats.forEach((v,i)=>{const n=Math.round(v),bar=$('m'+i) as HTMLMeterElement|null;if(!bar)return;if(bar.value!==n)bar.value=n;put('v'+i,String(n))})
  put('clock','GÜN '+p.day+'  •  '+clock(p.time)+'  •  '+g.temp+'°C')
- put('weather',weather[g.weather]+' · '+this.book.name(g.zone)+' · '+(g.zone+1)+'. blok'+(isStop(g.zone)?' · Durak':''))
+ put('place',this.book.name(g.zone)+' · '+(g.zone+1)+'. blok'+(isStop(g.zone)?' · Durak':''))
+ put('weather',weather[g.weather])
  put('route',[g.route,g.deliveryRoute].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • '))
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',g.exposed&&g.weather?'Rüzgâr · '+g.feelsLike+'°C':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))

@@ -1,30 +1,29 @@
-import { expect } from 'chai';
-import { NEIGHBORHOODS, ITEMS, QUESTS } from '../src/data/WorldData.js';
+import {describe,it} from 'node:test'
+import assert from 'node:assert/strict'
+import { NEIGHBORHOODS, ITEMS, QUESTS } from '../../src/data/WorldData.ts'
 
-describe('World Data Content Tests', () => {
-    it('should have exactly six defined neighborhoods', () => {
-        const keys = Object.keys(NEIGHBORHOODS);
-        expect(keys).to.have.lengthOf(6);
-        expect(keys).to.include.members(['BALAT', 'KADIKOY', 'GALATA', 'BEŞİKTAŞ', 'ÜSKÜDAR', 'EYÜP']);
-    });
+describe('Dünya verileri',()=>{
+  it('altı mahalle tanımlı',()=>{
+    assert.deepEqual(Object.keys(NEIGHBORHOODS).sort(),['BALAT','KADIKOY','GALATA','BEŞİKTAŞ','ÜSKÜDAR','EYÜP'].sort())
+  })
+  it('temel ihtiyaç malzemeleri tanımlı',()=>{
+    for(const key of ['SIMIT','CORBA','HEATER'])assert.ok(Object.hasOwn(ITEMS,key))
+    assert.equal(ITEMS.SIMIT.category,'food')
+  })
+  it('ilk görev teslimata bağlanıyor',()=>{
+    const quest=QUESTS.FIRST_STEP
+    assert.ok(quest.title)
+    assert.ok(quest.steps.START.nextSteps.includes('DELIVER'))
+  })
+  it('her mahallenin paleti var',()=>{
+    for(const n of Object.values(NEIGHBORHOODS))assert.deepEqual(Object.keys(n.palette).sort(),['accent','primary','secondary'])
+  })
+})
 
-    it('should define essential survival items', () => {
-        expect(ITEMS).to.have.property('SIMIT');
-        expect(ITEMS).to.have.property('CORBA');
-        expect(ITEMS).to.have.property('HEATER');
-        expect(ITEMS.SIMIT.category).to.equal('food');
-    });
-
-    it('should have valid quest structures', () => {
-        const firstQuest = QUESTS.FIRST_STEP;
-        expect(firstQuest).to.have.property('title');
-        expect(firstQuest.steps).to.have.property('START');
-        expect(firstQuest.steps.START.nextSteps).to.contain('DELIVER');
-    });
-
-    it('should ensure neighborhood palettes are provided', () => {
-        Object.values(NEIGHBORHOODS).forEach(n => {
-            expect(n.palette).to.have.all.keys('primary', 'secondary', 'accent');
-        });
-    });
-});
+it('model yolları yalnızca yerel envanterden oluşturulur',async()=>{
+  const {modelPath}=await import('../../src/engine/AssetLoader.ts')
+  assert.equal(modelPath('bread'),'./assets/models/bread.glb')
+  for(const key of ['../bread','%2fbread','/assets/models/bread.glb','https://example.org/bread','unknown']){
+    assert.throws(()=>modelPath(key),/Bilinmeyen model/)
+  }
+})

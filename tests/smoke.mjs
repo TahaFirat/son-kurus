@@ -296,3 +296,43 @@ for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,10
   for(let frame=0;frame<140;frame++)pixels.update(.05,game)
   pixels.dispose()
 }
+
+// Kararı arayüzden ver, kayıt dönüşünde defteri ve konuşmayı karşılaştır.
+for(const branch of [0,1]){
+  globalThis.window=new EventTarget()
+  elements.clear()
+  memory.clear()
+  const run=new GameEngine()
+  run.start(0)
+  const view=new UIManager(run)
+  view.app.classList={add(){}}
+  view.keys.add('KeyD')
+  run.nearby()[0][1]()
+  view.sync()
+  assert.equal(view.keys.size,0)
+  assert.match(view.app.innerHTML,/Çiçekçi Lale/)
+  view.talk('cat')
+  const choices=[...view.app.innerHTML.matchAll(/data-i="(\d+)"[^>]*><span>(Tekir durağın|Şimdilik)/g)]
+  assert.equal(choices.length,2)
+  view.handlers[Number(choices[branch][1])]()
+  view.sync()
+  const next=new GameEngine()
+  next.resume()
+  const ui=new UIManager(next)
+  ui.openPage('journal')
+  ui.sync()
+  assert.match(ui.app.innerHTML,/Tamamlandı · Tekir/)
+  const completed=ui.app.innerHTML.match(/data-i="(\d+)"[^>]*><span>✓ Tamamlandı · Tekir/)
+  assert.ok(completed)
+  ui.handlers[Number(completed[1])]()
+  ui.sync()
+  assert.ok(ui.app.innerHTML.includes(next.catNote))
+  const x=next.p.x,time=next.p.time
+  next.tick(.05)
+  assert.deepEqual([next.p.x,next.p.time],[x,time])
+  next.go('PLAYING')
+  next.p.x=next.floristX
+  next.nearby()[0][1]()
+  ui.talk('cat')
+  assert.match(ui.app.innerHTML,branch?/Burada beklememi/:/durağı tarif ettin/)
+}

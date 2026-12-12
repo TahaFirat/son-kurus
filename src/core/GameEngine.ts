@@ -1,5 +1,5 @@
 ﻿import {buildings,events,items,nights} from '../data/GameContent.js'
-import {read,write} from './SaveManager.js'
+import {read,write,runStatus,retryWrites,storageOK} from './SaveManager.js'
 export type State='MENU'|'ORIGIN_SELECT'|'PLAYING'|'BUILDING_MODAL'|'MINIGAME'|'NIGHT_EVENT'|'DAY_SUMMARY'|'GAME_OVER'|'VICTORY'|'PAUSED'|'BAG'|'SKILLS'|'STORIES'|'SETTINGS'
 export const clamp=(n:number,max=100)=>Math.min(max,Math.max(0,n))
 export const districts=['İskele','Çarşı','Hanlar','Atölyeler','Yokuş','Son Durak'] as const
@@ -19,7 +19,7 @@ const weights=[.12,.3,.4,.9,.15,.6,.8,.1,.1,.45,.5,2,3,1.5,2,.6]
 function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
- return {version:3,visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
+ return {version:3,catDecision:0,visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
  journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
@@ -28,7 +28,7 @@ function fresh(origin=0,seed=1){
 function validRun(p:ReturnType<typeof fresh>){
  const count=(n:number)=>Number.isSafeInteger(n)&&n>=0
  const percent=(n:number)=>n>=0&&n<=100
- return count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
+ return [0,1,2].includes(p.catDecision)&&count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
    count(p.day)&&p.day>0&&p.x>=-5&&p.x<=STREET_END&&p.time>=360&&(p.ended?p.time===1380:p.time<=1320)&&
    count(p.event)&&p.event<=4&&count(p.card)&&p.card<nights.length&&percent(p.docs)&&
    [p.cash,p.earned,p.spent,p.rep,...p.bag].every(count)&&
@@ -41,13 +41,23 @@ export class GameEngine{
  p=fresh()
  meta=read('meta',{best:0,wins:0,stories:nights.map(()=>false),dog:false,quality:1,mute:false,music:true})
  saved=read('run',fresh(0,0))
+ unreadable=runStatus!=='missing'&&!validRun(this.saved)
+ reloadSave(){
+   this.saved=read('run',fresh(0,0))
+   this.unreadable=runStatus!=='missing'&&!validRun(this.saved)
+   this.revision++
+ }
+ retrySave(){
+   if(retryWrites())this.tell('İlerleme kaydedildi.')
+   this.revision++
+ }
  pixel=read('pixel',true)
  private accumulator=0
  private autosave=0
  constructor(){
    if(!validRun(this.saved))this.saved=fresh(0,0)
    for(const k of ['best','wins','quality'] as const){
-     if(!Number.isSafeInteger(this.meta[k])||this.meta[k]<0)this.meta[k]=k==='quality'?1:0
+     if(!Number.isSafeInteger(this.meta[k])||this.meta[k]<0||(k==='quality'&&this.meta[k]>2))this.meta[k]=k==='quality'?1:0
    }
  }
  get district(){return districtAt(this.p.x)}
@@ -150,15 +160,16 @@ export class GameEngine{
    return true
  }
  tell(s:string,warm=false){this.notice=s;this.noticeTime=4;if(warm)this.glow=2}
- save(){write('meta',this.meta);if(this.p.seed&&!['MENU','ORIGIN_SELECT','SETTINGS','STORIES','GAME_OVER','VICTORY'].includes(this.state)){this.saved=structuredClone(this.p);write('run',this.saved)}}
+ save(){write('meta',this.meta);if(this.p.seed&&!['MENU','ORIGIN_SELECT','SETTINGS','STORIES','GAME_OVER','VICTORY'].includes(this.state)){this.saved=structuredClone(this.p);write('run',this.saved)}return storageOK}
  go(s:State){this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.p.visited[this.zone]=true;this.panel='';this.save()}}
  start(origin:number){
  if(!Number.isInteger(origin)||origin<0||origin>=4)return
  this.accumulator=this.autosave=0
+ this.unreadable=false
  this.p=fresh(origin,1+Math.floor(Math.random()*99999))
  this.p.cash+=Math.min(50,this.meta.best*5)
  if(this.meta.wins)this.p.bag[2]++
- this.go('PLAYING');this.tell('Kapıya yaklaş veya soldaki kutudan hurda topla. Çantanda iki simit var.')
+ this.go('PLAYING');this.tell('İskele’de çiçekçi Lale kedisini arıyor. Kapıda Konuş’u seç.')
  }
  resume(){if(!this.canContinue)return;this.accumulator=this.autosave=0;this.p=structuredClone(this.saved);this.p.discovered[this.district]=true;this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':'PLAYING')}
  finish(win:boolean){
@@ -289,25 +300,43 @@ export class GameEngine{
  m.hits++;m.combo++;this.glow=.5;this.sound(m.type?'tap':'guitar')
  if(!m.type){const l=this.level(1),n=Math.floor((5+(l?2:0)+(l>=5?5:0)+m.combo)*(this.p.origin===1?1.5:1));this.money(n);this.stat(2,l>=3?2:1);this.tell('+₺'+n+'  ×'+m.combo,true)}
  }
- get site(){return Math.abs(this.offset)<1.55?'door':this.offset< -2.1?'bin':this.offset>2.1?['fire','bench','work'][this.zone%3]:''}
+ get floristX(){return this.p.catDecision===1?-4.6:1}
+ get markerX(){
+   if(this.floristHere)return this.floristX
+   if(this.site==='door')return this.zone*12
+   if(this.site==='bin'&&!this.p.searched[this.zone])return this.zone*12-3.4
+   if(['fire','work','bench'].includes(this.site))return this.zone*12+2.6
+   return null
+ }
+ get floristHere(){return this.zone===0 && (this.p.catDecision===1?this.site==='stop':this.site==='door')}
+ get catNote(){
+   return ['Çiçekçi Lale, Tekir’i arıyor. İskele’de ilk kapıya git.',
+     'Tekir’in yerini söyledim. Lale şimdi İskele’de ilk kapının solundaki durakta.',
+     'Tekir’in yerini söylemedim. Lale İskele’de ilk kapıda bekliyor.'][this.p.catDecision]
+ }
+ get site(){return this.p.catDecision===1&&this.p.x< -3.6?'stop': Math.abs(this.offset)<1.55?'door':this.offset< -2.1?'bin':this.offset>2.1?['fire','bench','work'][this.zone%3]:''}
+ companionActions():Action[]{
+   const p=this.p,a:Action[]=[]
+   if(p.bag[11])a.push(['Müzik yap',()=>{this.stat(4,this.level(1)>=4?-4:-10);this.launch(0)}])
+   if(p.dog)a.push(['Dostunu sev',()=>{
+     if(p.time>=p.pet){p.pet=p.time+90;this.stat(2,8);this.tell('♥ Dostun kuyruğunu salladı.',true);this.sound('guitar')}
+     else this.tell('Dostun yanında güvende.')
+     this.go('PLAYING')
+   }])
+   return a
+ }
  nearby():Action[]{
  const p=this.p,a:Action[]=[]
  const open=(id:string)=>{this.panel=id;this.go('BUILDING_MODAL')}
+ if(this.site==='stop')a.push(['Lale ile konuş',()=>open('cat')])
  if(this.site==='door')a.push([this.destination===this.building?'Teslim et':'Konuş',()=>open('door')])
- if(this.site==='door'&&this.weather&&p.time<1300)a.push(['Saçağın altında bekle · 20 dk',()=>{
-   if(!this.weather||p.time>=1300)return
-   this.stat(4,6)
-   this.advance(20,true)
-   if(this.state==='PLAYING')this.tell('Biraz soluklandın. Giysilerin kurumaya başladı.')
-   this.save()
- }])
+
  if(this.site==='bin'&&!p.searched[this.zone])a.push(['İNCELE',()=>{
  p.searched[this.zone]=true;const i=3+(this.zone+p.day)%4;p.bag[i]++;p.bag[5]++;p.bag[6]++;this.stat(1,-4);this.xp(2,3);this.tell('Elektronik hurda, ahşap ve '+items[i].toLocaleLowerCase('tr')+' buldun.');this.advance(12);this.save()}])
  if(this.site==='fire')a.push(['ISIN',()=>{p.wet.fill(0);this.stat(3,45);this.tell('Giysilerin kurudu.',true);this.advance(25,true);this.save()}])
  if(this.site==='bench')a.push(['DİNLEN',()=>open('bench')])
  if(this.site==='work')a.push(['TAMİR ET',()=>open('work')])
- if(p.bag[11])a.push(['MÜZİK YAP',()=>{this.stat(4,this.level(1)>=4?-4:-10);this.launch(0)}])
- if(p.dog)a.push(['SEV',()=>{if(p.time>=p.pet){p.pet=p.time+90;this.stat(2,8);this.tell('♥  Dostun kuyruğunu salladı.',true);this.sound('guitar')}else this.tell('Dostun yanında güvende.')}])
+ if(!a.length)a.push(...this.companionActions())
  const revision=this.revision,zone=this.zone,site=this.site
  return a.map(([name,act]):Action=>[name,()=>{
    if(this.state!=='PLAYING'||revision!==this.revision||p!==this.p||zone!==this.zone||site!==this.site)return
@@ -337,6 +366,17 @@ export class GameEngine{
  this.stat(2,hope);this.stat(3,heat);this.money(cash);p.docs=clamp(p.docs+docs);this.rest(false,name)
  },reason])
  });return a
+ }
+ if(this.panel==='cat'){
+   if(!p.catDecision&&this.floristHere){
+     for(const [i,label] of ['Tekir durağın altında. Gel, sana göstereyim.','Şimdilik yerini söylemeyeyim. Burada bekler misin?'].entries()){
+       add(label,0,()=>{
+         p.catDecision=i+1
+         this.tell('✓ Deftere eklendi. '+this.catNote,true)
+       })
+     }
+   }
+   return a
  }
  if(this.panel==='bench'){
  for(const n of [30,120,240])add('Dinlen',n,()=>this.stat(4,n/2+(this.level(2)>=2?10:0)))
@@ -404,6 +444,12 @@ export class GameEngine{
  if(!p.blanket)add('Destek battaniyesi al',10,()=>{p.blanket=true;p.worn[3]=true})
  break}
  case 6:add('Anahtarı teslim al · ₺1.500',0,()=>{this.money(-1500);this.finish(true)},price(1500)|| (p.docs<100?'100 evrak gerekli':!p.job&&this.level(0)<5?'Düzenli iş veya usta zanaatkârlık gerekli':''));break
+ }
+ if(this.panel==='door'&&this.weather&&p.time<1300){
+   add('Saçağın altında bekle',20,()=>{
+     this.stat(4,6)
+     this.tell('Biraz soluklandın. Giysilerin kurumaya başladı.')
+   })
  }
  return a
  }

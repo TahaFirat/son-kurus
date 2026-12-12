@@ -11,7 +11,7 @@ test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t
   const { chromium } = createRequire(import.meta.url)('playwright-core')
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
   t.after(() => browser.close())
-  for (const viewport of [{ width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
     await t.test(`${viewport.width} px`, async check => {
       const page = await browser.newPage({ viewport, serviceWorkers: 'block' })
       check.after(() => page.close())
@@ -67,6 +67,26 @@ test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t
       } else {
         await page.waitForFunction(() => window.__GAME_DEBUG__?.state === 'playing')
       }
+      await page.emulateMedia({reducedMotion:'reduce'})
+      await page.getByRole('button',{name:'Sesi kapat'}).click()
+      await page.keyboard.press('e')
+      await page.getByRole('button',{name:/Çiçekçi Lale/}).waitFor()
+      await page.keyboard.press('Enter')
+      await page.locator('.speech strong',{hasText:'Lale'}).waitFor()
+      const branch=viewport.width===390?1:0
+      const answer=page.locator('.answers button').nth(branch)
+      assert.ok(await page.locator('.panel').evaluate(el=>el.scrollWidth<=el.clientWidth))
+      if(branch)await answer.dblclick()
+      else await page.keyboard.press('Enter')
+      await page.locator('#notice',{hasText:'Deftere eklendi'}).waitFor()
+      await page.reload()
+      await page.getByRole('button',{name:/Devam Et/}).click()
+      await page.keyboard.press('j')
+      await page.getByRole('button',{name:/Tamamlandı.*Tekir/}).click()
+      await page.locator('.tasks article',{hasText:branch?'söylemedim':'söyledim'}).waitFor()
+      assert.ok(await page.locator('.panel').evaluate(el=>el.scrollWidth<=el.clientWidth))
+      if(branch)await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
       await page.getByRole('button',{name:'Mahalle haritası'}).click()
       assert.equal(await page.locator('.district').count(),6)
       assert.equal(await page.locator('.stop').count(),30)

@@ -33,6 +33,8 @@ export class PixelStreet {
   private screen?:PixelScreen
   private disposed=false
   get renderer(){return this.screen?.renderer}
+  still=false
+  reduced=false
   quality=1
   entityCount=1
   pedestrianCount=2
@@ -74,6 +76,7 @@ export class PixelStreet {
     this.c.fillRect(round(x),round(y),w,h)
   }
   private glow(x:number,y:number,r:number){
+    if(this.reduced&&r<30)return
     const c=this.c,g=c.createRadialGradient(x,y,0,x,y,r)
     g.addColorStop(0,'#ffb44861')
     g.addColorStop(1,'#ff853000')
@@ -328,9 +331,9 @@ export class PixelStreet {
     }
     c.restore()
   }
-  private cat(w:number,y:number){
+  private cat(w:number,y:number,at?:number){
     const b=this.rect.bind(this),t=this.time
-    const a=w-((t*10+w*.22)%(w+30)),z=y-13
+    const a=at??(w-((t*10+w*.22)%(w+30))),z=y-13
     b(a,z,11,5,ink)
     b(a-2,z-4,6,6,ink)
     b(a-2,z-6,2,2,ink)
@@ -340,12 +343,12 @@ export class PixelStreet {
     for(const i of [1,8])b(a+i+round(Math.sin(t*8+i*3)),z+4,2,3,ink)
   }
   update(dt:number,g:GameEngine){
-    if(g.state==='PAUSED'||g.state==='BAG'||g.state==='SKILLS')dt=0
+    if(g.state==='PAUSED'||g.state==='BAG'||g.state==='SKILLS'||this.still&&g.state!=='PLAYING')dt=0
     this.time+=dt
     const {width:w,height:h}=this.canvas,p=g.p,c=this.c,b=this.rect.bind(this)
     const menu=g.state==='MENU',night=!menu&&(p.time>=1170||p.time<360)
     const y=round(h*.73),target=p.x*14-(menu?(w>h?w*.21:0)+Math.sin(this.time*.22)*9:g.state==='NIGHT_EVENT'?w*.19:0)
-    if(!dt||Math.abs(this.camera-target)>90)this.camera=target
+    if(this.still||!dt||Math.abs(this.camera-target)>90)this.camera=target
     this.camera+=(target-this.camera)*Math.min(1,dt*10)
     const center=round(w/2-this.camera)
     const sky=c.createLinearGradient(0,0,0,y)
@@ -446,6 +449,18 @@ export class PixelStreet {
     }
     if(Math.abs(g.speed)>.1)this.axis=Math.sign(g.speed)
     this.phase+=Math.abs(g.speed)*dt*2.7
+    if(!camp&&!menu){
+      const x=center+round(g.floristX*14)
+      this.person(x,y+4,1,0,'#c58549',6)
+      this.cat(w,y+19,center-55)
+      if(g.markerX!==null){
+        const x=center+round(g.markerX*14)
+        for(let k=0;k<6;k++){
+          b(x-6+k,y-42+k,13-2*k,1,ink)
+          if(k>0&&k<5)b(x-5+k,y-42+k,11-2*k,1,'#ffd166')
+        }
+      }
+    }
     const px=center+p.x*14
     this.person(px,y+10,this.axis,Math.abs(g.speed)>.1?Math.sin(this.phase):0,'#36777c')
     if(p.dog){
@@ -460,7 +475,7 @@ export class PixelStreet {
       for(let i=0;i<5;i++)b(px-8-i*3,y-34+i*2,16+i*6,2,'#bc4857')
     }
     if(!camp){
-      this.cat(w,y+17)
+      if(menu||g.zone>0)this.cat(w,y+17)
       const road=h-y-16
       for(let i=-1;i<=w/52;i++)b(i*52+center%52,y+16+road*.5,24,1,'#c1a68177')
       this.traffic.step(dt,this.camera/14,w/28,p.time,g.weather,g.state==='PLAYING'?g.sound:silent)
@@ -480,7 +495,7 @@ export class PixelStreet {
     }
     if(menu||g.weather){
       const snow=!menu&&g.weather>=2
-      const count=Math.min(this.drops.length,Math.floor(w*h*(this.quality+1)/1100))
+      const count=Math.min(this.drops.length,Math.floor(w*h*(this.reduced?0.5:this.quality+1)/1100))
       for(let i=0;i<count;i++){
         const [u,v,z]=this.drops[i]
         b(((u*w-this.time*(10+z*14)-this.camera*(.18+z*.32))%w+w)%w,(v*h+this.time*(snow?14:86)*(1+z))%h,1,snow?1:5,snow?'#fff6dfba':'#b4d7ff66')

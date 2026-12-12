@@ -2,6 +2,21 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+const modelNames = new Set([
+  'bread', 'burger', 'cheese', 'chef_a', 'chef_b',
+  'counter', 'counter_corner', 'customer_a', 'customer_b', 'cutting_board',
+  'dining_chair', 'dining_table', 'fridge', 'fries', 'frying_pan',
+  'knife', 'meat_cooked', 'meat_raw', 'pizza', 'plate',
+  'pot_stew', 'range_hood', 'salad', 'service_bar', 'sink',
+  'soup', 'stove', 'table_cloth', 'tomato', 'tomato_slice',
+  'trashcan'
+]);
+
+export function modelPath(key: string): string {
+  if (!modelNames.has(key)) throw new Error('Bilinmeyen model.');
+  return './assets/models/' + key + '.glb';
+}
+
 const loader = new GLTFLoader();
 const templateCache = new Map<string, Promise<THREE.Group>>();
 let loadedGlbCount = 0;
@@ -62,9 +77,10 @@ export function buildStylizedFallbackProp(colorHex: number, targetHeight = 1.0):
 }
 
 export async function loadStudioModel(
-  url: string,
+  key: string,
   opts?: { targetHeight?: number; fallbackColor?: number },
 ): Promise<THREE.Group> {
+  const url = modelPath(key);
   const targetHeight = opts?.targetHeight ?? 1.05;
   let pending = templateCache.get(url);
   if (!pending) {
@@ -85,6 +101,7 @@ export async function loadStudioModel(
     const template = await pending;
     return prepareShadowsAndNormalize(template, targetHeight);
   } catch {
+    templateCache.delete(url);
     return buildStylizedFallbackProp(opts?.fallbackColor ?? 0xd97706, targetHeight);
   }
 }

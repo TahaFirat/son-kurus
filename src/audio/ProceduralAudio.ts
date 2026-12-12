@@ -10,6 +10,7 @@ interface Tone {
 }
 
 const TONES: Record<string, Tone[]> = {
+  voice: [190,245,210].map(freq=>({freq,type:'triangle',dur:.085,gain:.07})),
   ferry: [
     { freq: 147, type: 'triangle', dur: 1.85, gain: 0.085 },
     { freq: 220, type: 'sine', dur: 1.65, gain: 0.06 }
@@ -43,6 +44,12 @@ const TONES: Record<string, Tone[]> = {
 
 export class ProceduralAudio {
   private ctx: Ctx | null = null
+  private ambient:GainNode|null=null
+  private levels=[.8,.8,.8]
+  setMix(values:number[],conversation:boolean){
+    this.levels=values.map(v=>v/100)
+    if(this.ambient&&this.ctx)this.ambient.gain.setTargetAtTime(this.levels[0]*(conversation?.32:1),this.ctx.currentTime,.16)
+  }
   private master: GainNode | null = null
   private musicGain: GainNode | null = null
   private rainGain: GainNode | null = null
@@ -64,13 +71,15 @@ export class ProceduralAudio {
     this.master.gain.value = this.muted ? 0 : 0.9
     this.master.connect(this.ctx.destination)
 
+    this.ambient=this.ctx.createGain()
+    this.ambient.connect(this.master)
     this.musicGain = this.ctx.createGain()
     this.musicGain.gain.value = 0.0
-    this.musicGain.connect(this.master)
+    this.musicGain.connect(this.ambient)
 
     this.rainGain = this.ctx.createGain()
     this.rainGain.gain.value = 0.0
-    this.rainGain.connect(this.master)
+    this.rainGain.connect(this.ambient)
 
     this.startRain()
     this.startMusic()
@@ -174,7 +183,7 @@ export class ProceduralAudio {
     volume.gain.exponentialRampToValueAtTime(.0001,now+1.6)
     pan.pan.setValueAtTime(-direction*.8,now)
     pan.pan.linearRampToValueAtTime(direction*.8,now+1.2)
-    motor.connect(filter).connect(volume).connect(pan).connect(this.master)
+    motor.connect(filter).connect(volume).connect(pan).connect(this.ambient!)
     motor.start(now)
     motor.stop(now+1.65)
   }
@@ -182,6 +191,8 @@ export class ProceduralAudio {
   play(name: string) {
     if (!this.ctx || this.muted) return
     if(name==='driveLeft'||name==='driveRight')return this.passBy(name==='driveLeft'?-1:1)
+    const volume=this.levels[name==='voice'?1:2]
+    if(!volume)return
     const tones = TONES[name]
     if (!tones) return
     const ctx = this.ctx
@@ -194,7 +205,7 @@ export class ProceduralAudio {
       osc.frequency.setValueAtTime(tone.freq, start)
       if (tone.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, tone.freq * tone.slide), start + tone.dur)
       gain.gain.setValueAtTime(0, start)
-      gain.gain.linearRampToValueAtTime(tone.gain, start + 0.012)
+      gain.gain.linearRampToValueAtTime(tone.gain*volume, start + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0008, start + tone.dur)
       let node: AudioNode = osc
       if (tone.filter) {

@@ -1,5 +1,7 @@
 ﻿const prefix='sonkurus.1.'
 export let storageOK=true
+export let runStatus:'missing'|'invalid'|'loaded'='missing'
+const failed=new Map<string,unknown>()
 
 // Yalnızca şablonda tanımlı alanları yükle. Yeni içerikler dizilerin sonuna eklenir.
 function restore(value:unknown,base:unknown,key:string):unknown {
@@ -20,12 +22,15 @@ function restore(value:unknown,base:unknown,key:string):unknown {
 }
 
 export function read<T>(key:string,base:T):T{
+ if(key==='run')runStatus='invalid'
  let text:string|null
  try{ text=localStorage.getItem(prefix+key) }catch{storageOK=false;return base}
+ if(text===null&&key==='run')runStatus='missing'
  if(!text||text.length>262144)return base
  try{
    const raw=JSON.parse(text)
    if(key==='run' && raw && typeof raw==='object'){
+     if(raw.catDecision===undefined)raw.catDecision=0
      if(raw.delivery===undefined)raw.delivery=-1
      if(!Number.isInteger(raw.delivery)||raw.delivery < -2||raw.delivery>6)return base
      if(raw.version===undefined){
@@ -51,7 +56,9 @@ export function read<T>(key:string,base:T):T{
      }
      if(raw.version!==(base as Record<string,unknown>).version)return base
    }
-   return restore(raw,base,key) as T
+   const result=restore(raw,base,key) as T
+   if(key==='run')runStatus='loaded'
+   return result
  }catch{return base}
 }
 
@@ -59,5 +66,13 @@ export function write(key:string,data?:unknown){
  try{
    if(data===undefined)localStorage.removeItem(prefix+key)
    else localStorage.setItem(prefix+key,JSON.stringify(data))
- }catch{storageOK=false}
+   failed.delete(key)
+ }catch{failed.set(key,data)}
+ storageOK=failed.size===0
+ return storageOK
+}
+
+export function retryWrites(){
+ for(const [key,value] of [...failed])write(key,value)
+ return storageOK
 }

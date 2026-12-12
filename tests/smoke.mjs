@@ -8,7 +8,7 @@ registerHooks({
     return next(specifier, context)
   }
 })
-const { GameEngine } = await import('../src/core/GameEngine.ts')
+const { GameEngine,BLOCK_COUNT } = await import('../src/core/GameEngine.ts')
 const { UIManager } = await import('../src/ui/UIManager.ts')
 const elements = new Map()
 globalThis.window = new EventTarget()
@@ -106,7 +106,7 @@ document.createElement = () => {
 }
 const district = new District(new THREE.Texture())
 for(const seed of [1,2]){
-  for(let i=0;i<7;i++){
+  for(let i=0;i<BLOCK_COUNT;i++){
     const block = district.block(i,seed)
     assert.equal(block.position.x,i*12)
     const sign = block.children.find(o=>o.material?.map?.image?.label)
@@ -175,6 +175,10 @@ memory.set('sonkurus.1.run',JSON.stringify(legacy))
 const restored=new GameEngine()
 assert.ok(restored.canContinue)
 assert.equal(restored.saved.delivery,-1)
+game.go('BAG')
+ui.sync()
+assert.ok(ui.app.innerHTML.includes(game.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+game.capacity+' kg'))
+game.go('PLAYING')
 const { PixelStreet }=await import('../src/graphics/PixelStreet.ts')
 for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,1080]]){
   const labels=[]
@@ -189,6 +193,13 @@ for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,10
     game.p.dog=game.p.umbrella=true
     pixels.update(1/60,game)
     assert.ok(labels.includes(buildings[game.building]))
+  }
+  for(let i=0;i<BLOCK_COUNT;i++){
+    game.p.x=i*12
+    labels.length=0
+    pixels.update(0,game)
+    assert.ok(labels.includes(buildings[game.building]))
+    assert.ok(labels.includes(['İSKELE','ÇARŞI','HANLAR','ATÖLYELER','YOKUŞ','SON DURAK'][game.district]))
   }
   game.p.time=1200
   for(let frame=0;frame<140;frame++)pixels.update(.05,game)

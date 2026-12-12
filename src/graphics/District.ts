@@ -1,5 +1,5 @@
 ﻿import * as T from 'three'
-import { BLOCK_COUNT, place } from '../core/GameEngine.js'
+import { BLOCK_COUNT, isStop, place } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
 import { brickWall, plasterWall, makeTexture, signTexture, windowGlow } from './ProceduralTextures.js'
 
@@ -144,6 +144,13 @@ export class District {
         box(3.56,1.12,-.26,.65,.38,.41,0xb43929)
         box(3.56,1.3,-.26,.68,.075,.44,iron)
       }
+    }
+    if(isStop(index)){
+      box(-4.9,1.25,.7,.08,2.5,.08,iron)
+      box(-4.9,2.5,.7,.85,.84,.1,0x285892)
+      lamps.add(-4.9,2.5,.77,.56,.4,.04,ivory)
+      box(-4.9,2.55,.8,.45,.16,.04,iron)
+      for(let j=0;j<9;j++) box(-4.9,.01,4.1+j*.58,1.9,.035,.29,0xb8b6a9)
     }
     solid.flush(group,this.fittings)
     panes.flush(group,this.glass,false)

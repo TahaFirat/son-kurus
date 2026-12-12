@@ -1,4 +1,4 @@
-﻿export type VehicleType='car'|'taxi'|'van'|'bus'
+﻿export type VehicleType='car'|'taxi'|'van'|'bus'|'minibus'
 export interface Vehicle {
   active:boolean
   direction:number
@@ -42,8 +42,8 @@ export class Traffic {
       if(!slot)continue
       const x=center-dir*(radius+5)
       const roll=this.random()
-      const type=roll<.11?'bus':roll<.32?'taxi':roll<.48?'van':'car'
-      const length=type==='bus'?7.5:type==='van'?5.1:4.3
+      const type=roll<.11?'bus':roll<.24?'minibus':roll<.42?'taxi':roll<.58?'van':'car'
+      const length=type==='bus'?7.5:type==='minibus'?5.7:type==='van'?5.1:4.3
       let speed=(10+this.random()*5)*(type==='bus' ? 0.8:1)*(1-weather*.06)
       let clear=true
       for(const v of this.cars){
@@ -58,7 +58,7 @@ export class Traffic {
       slot.velocity=speed
       slot.length=length
       slot.type=type
-      slot.paint=type==='taxi'?'#ffc442':type==='bus'?'#319090':paints[Math.floor(this.random()*paints.length)]
+      slot.paint=type==='taxi'?'#ffc442':type==='bus'?'#319090':type==='minibus'?'#5688da':paints[Math.floor(this.random()*paints.length)]
       this.wait[lane]=(2.2+this.random()*5.4)*factor
     }
   }

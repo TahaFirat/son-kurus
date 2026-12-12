@@ -26,6 +26,8 @@ export interface SceneHost {
 }
 
 const BLOCK = 12
+const midStreet=(BLOCK_COUNT-1)*BLOCK/2
+const span=BLOCK_COUNT*BLOCK+64
 const VISIBLE = 2
 
 interface Chunk {
@@ -150,19 +152,19 @@ export class Scene25D {
   }
 
   private buildSky() {
-    const geo = this.track(new THREE.PlaneGeometry(220, 90))
+    const geo = this.track(new THREE.PlaneGeometry(span, 90))
     const mat = this.track(new THREE.MeshBasicMaterial({ color: 0x16283a, fog: false }))
     this.sky = new THREE.Mesh(geo, mat)
-    this.sky.position.set(0, 16, -34)
+    this.sky.position.set(midStreet, 16, -34)
     this.scene.add(this.sky)
   }
 
   private buildGround() {
-    const pavement = makeTexture(wetPavement(), 44, 2)
-    const asphalt = makeTexture(wetAsphalt(), 36, 2)
+    const pavement = makeTexture(wetPavement(), span/5, 2)
+    const asphalt = makeTexture(wetAsphalt(), span/6, 2)
     const bump = pavement
 
-    const walkGeo = this.track(new THREE.PlaneGeometry(220, 7))
+    const walkGeo = this.track(new THREE.PlaneGeometry(span, 7))
     const walkMat = this.track(
       new THREE.MeshStandardMaterial({
         map: pavement,
@@ -175,24 +177,24 @@ export class Scene25D {
     )
     const walk = new THREE.Mesh(walkGeo, walkMat)
     walk.rotation.x = -Math.PI / 2
-    walk.position.set(78, 0, 0)
+    walk.position.set(midStreet, 0, 0)
     walk.receiveShadow = true
     this.scene.add(walk)
 
-    const roadGeo = this.track(new THREE.PlaneGeometry(220, 9))
+    const roadGeo = this.track(new THREE.PlaneGeometry(span, 9))
     const roadMat = this.track(
       new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.14, metalness: 0.2, color: 0x8b949c })
     )
     const road = new THREE.Mesh(roadGeo, roadMat)
     road.rotation.x = -Math.PI / 2
-    road.position.set(78, -0.02, 7.6)
+    road.position.set(midStreet, -0.02, 7.6)
     road.receiveShadow = true
     this.scene.add(road)
 
-    const curbGeo = this.track(new THREE.BoxGeometry(220, 0.22, 0.5))
+    const curbGeo = this.track(new THREE.BoxGeometry(span, 0.22, 0.5))
     const curbMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6d757c, roughness: 0.5, metalness: 0.1 }))
     const curb = new THREE.Mesh(curbGeo, curbMat)
-    curb.position.set(78, 0.1, 3.6)
+    curb.position.set(midStreet, 0.1, 3.6)
     curb.castShadow = true
     curb.receiveShadow = true
     this.scene.add(curb)
@@ -489,7 +491,7 @@ export class Scene25D {
       if(!v.active)return
       const {body,cabin,roof,taxi,lights,wheels,paint}=group.userData
       if(group.userData.color!==v.paint||group.userData.kind!==v.type){
-        const tall=v.type==='van'||v.type==='bus'
+        const tall=v.type==='van'||v.type==='bus'||v.type==='minibus'
         group.userData.color=v.paint
         group.userData.kind=v.type
         paint.color.set(v.paint)

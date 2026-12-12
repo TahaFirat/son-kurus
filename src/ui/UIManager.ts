@@ -1,6 +1,6 @@
-﻿import {Notebook,weight} from './Notebook.js'
+﻿import {Notebook} from './Notebook.js'
 import {dialogue} from './Dialogue.js'
-import {BLOCK_COUNT,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
+import {BLOCK_COUNT,isStop,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
 import {storageOK,write} from '../core/SaveManager.js'
 import type {Scene25D} from '../graphics/Scene25D.js'
@@ -159,7 +159,7 @@ export class UIManager{
  case 'PAUSED':
  if(this.book.page==='map'){
    this.app.classList.add('atlas')
-   html=panel('Mahalle haritası',this.book.map(g,(label,click,cls)=>this.btn(label,()=>{click();g.go('PLAYING')},undefined,cls)))
+   html=panel('Mahalle haritası',this.book.map(g,(label,click,cls,reason)=>this.btn(label,click,undefined,cls,reason)))
    break
  }
  if(this.book.page==='journal'){
@@ -179,7 +179,7 @@ export class UIManager{
  case 'SKILLS':
  html=panel('Yetenekler ve Yaşam Gelişimi',skills.map(([n,...list],i)=>`<article><b>${n} · ${g.level(i)}/5</b><small>${sign(p.xp[i])} / 100 deneyim</small><meter max="100" value="${p.xp[i]}"></meter>${list.map((a,k)=>'<small class="'+(k<g.level(i)?'done':'')+'">'+(k<g.level(i)?'✓ ':k+1+' · ')+a+'</small>').join('')}</article>`).join(''),true);break
  case 'BAG':
- html=panel('Çanta ve Kıyafet',goal+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+weight(p.bag)+' kg</h3><small>Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
+ html=panel('Çanta ve Kıyafet',goal+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+g.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+g.capacity+' kg</h3><small>'+(g.weight>g.capacity?'Fazla yük yürüyüşünü yavaşlatıyor. ':'')+'Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
  case 'MINIGAME':
  html=`<section class="glass mini"><h2>${g.mini.type?items[g.mini.type]+' · 3 isabet gerekiyor':'Sokak Müziği'}</h2><p id="result"></p><button id="tap"><i style="width:${g.width*200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`;break
  case 'NIGHT_EVENT':
@@ -216,8 +216,8 @@ export class UIManager{
  const put=(id:string,t:string)=>{const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
  p.stats.forEach((v,i)=>{const n=Math.round(v),bar=$('m'+i) as HTMLMeterElement|null;if(!bar)return;if(bar.value!==n)bar.value=n;put('v'+i,String(n))})
  put('clock','GÜN '+p.day+'  •  '+clock(p.time)+'  •  '+g.temp+'°C')
- put('weather',weather[g.weather]+' · '+this.book.name(g.zone)+' · '+(g.zone+1)+'. blok')
- put('route',[this.book.route(g),g.route].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • '))
+ put('weather',weather[g.weather]+' · '+this.book.name(g.zone)+' · '+(g.zone+1)+'. blok'+(isStop(g.zone)?' · Durak':''))
+ put('route',[g.route,g.deliveryRoute].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • '))
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',g.exposed&&g.weather?'Rüzgâr · '+g.feelsLike+'°C':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }

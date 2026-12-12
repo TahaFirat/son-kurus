@@ -2,19 +2,24 @@
 import {read,write} from './SaveManager.js'
 export type State='MENU'|'ORIGIN_SELECT'|'PLAYING'|'BUILDING_MODAL'|'MINIGAME'|'NIGHT_EVENT'|'DAY_SUMMARY'|'GAME_OVER'|'VICTORY'|'PAUSED'|'BAG'|'SKILLS'|'STORIES'|'SETTINGS'
 export const clamp=(n:number,max=100)=>Math.min(max,Math.max(0,n))
-export const BLOCK_COUNT=7
+export const districts=['İskele','Çarşı','Hanlar','Atölyeler','Yokuş','Son Durak'] as const
+export const DISTRICT_SIZE=5
+export const BLOCK_COUNT=districts.length*DISTRICT_SIZE
+export const districtOf=(zone:number)=>Math.floor(zone/DISTRICT_SIZE)
+export const isStop=(zone:number)=>Number.isInteger(zone)&&zone>=0&&zone<BLOCK_COUNT&&(zone%DISTRICT_SIZE===0||zone%DISTRICT_SIZE===3)
+export const FARE=6
 export const STREET_END=(BLOCK_COUNT-1)*12+5
 export const block=(x:number)=>clamp(Math.round(x/12),BLOCK_COUNT-1)
 export function place(i:number,seed:number){return (i*(seed%2?3:5)+seed)%7}
 export function clock(t:number){return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':')}
 export const FIXED_DT=1/60
-export const districtAt=(x:number)=>Math.floor(block(x)*6/BLOCK_COUNT)
+export const districtAt=(x:number)=>districtOf(block(x))
 const fronts=[0,1,0,-1,0,1]
 const weights=[.12,.3,.4,.9,.15,.6,.8,.1,.1,.45,.5,2,3,1.5,2,.6]
 function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
- return {version:2,spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
+ return {version:3,visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
  journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
@@ -75,18 +80,38 @@ export class GameEngine{
    const text=items[i]+' kullanılamaz hâle geldi.'
    this.record(text);this.tell(text)
  }
+ travelTime(zone:number){return 4+Math.abs(this.zone-zone)*2}
+ ride(zone:number){
+   const p=this.p
+   if(this.state!=='PAUSED'||!isStop(this.zone)||!isStop(zone)||this.zone===zone)return false
+   const minutes=this.travelTime(zone)
+   if(p.ended||p.time+minutes>1320||!this.money(-FARE))return false
+   p.x=zone*12
+   p.visited[zone]=true
+   p.discovered[this.district]=true
+   const message=districts[this.district]+' · '+(zone+1)+'. blok'
+   this.record('Otobüs · '+message)
+   this.go('PLAYING')
+   this.advance(minutes,true)
+   if(this.p.time<1320&&this.p.stats[2]>0)this.tell(message+' · '+minutes+' dk')
+   this.save()
+   return true
+ }
  get offer(){return (this.building+1+(this.p.day+this.p.seed)%6)%7}
  get destination(){
    const from=this.p.delivery
    return from<0 ? -1 : (from+1+(this.p.day+this.p.seed)%6)%7
  }
  get route(){
+   const i=this.p.target
+   if(i<0)return this.deliveryRoute
+   const d=i*12-this.p.x
+   const label=this.p.visited[i]?buildings[place(i,this.p.seed)]:districts[districtOf(i)]
+   return (Math.abs(d)<1.55?'◆ Hedef':d<0?'← Hedef':'Hedef →')+' · '+(i+1)+'. blok · '+label
+ }
+ get deliveryRoute(){
    const target=this.destination
-   if(target<0){
-     if(this.p.target<0)return ''
-     const d=this.p.target*12-this.p.x
-     return (Math.abs(d)<1.55?'◆ Hedef':d<0?'← Hedef':'Hedef →')+' · '+buildings[place(this.p.target,this.p.seed)]
-   }
+   if(target<0)return ''
    let delta=Infinity
    for(let i=0;i<BLOCK_COUNT;i++){
      const d=i*12-this.p.x
@@ -126,7 +151,7 @@ export class GameEngine{
  }
  tell(s:string,warm=false){this.notice=s;this.noticeTime=4;if(warm)this.glow=2}
  save(){write('meta',this.meta);if(this.p.seed&&!['MENU','ORIGIN_SELECT','SETTINGS','STORIES','GAME_OVER','VICTORY'].includes(this.state)){this.saved=structuredClone(this.p);write('run',this.saved)}}
- go(s:State){this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.panel='';this.save()}}
+ go(s:State){this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.p.visited[this.zone]=true;this.panel='';this.save()}}
  start(origin:number){
  if(!Number.isInteger(origin)||origin<0||origin>=4)return
  this.accumulator=this.autosave=0
@@ -239,6 +264,7 @@ export class GameEngine{
  const previous=p.x
  p.x=clamp(p.x+5+this.speed*dt,STREET_END+5)-5
  if(p.x===previous && (p.x===-5||p.x===STREET_END))this.speed=0
+ p.visited[this.zone]=true
  if(!p.discovered[this.district]){
    p.discovered[this.district]=true
    this.record('Yeni bir mahalle keşfettin.');this.stat(2,3)
@@ -328,7 +354,7 @@ export class GameEngine{
    if(p.delivery===-1){
      add('Paketi al · Bugün 22.00’ye kadar',5,()=>{
        p.delivery=this.building
-       this.tell(this.route,true)
+       this.tell(this.deliveryRoute,true)
      },p.time>=1305?'Bugün artık çok geç':'')
    }else if(this.destination===this.building){
      const deliver=(reward:string,fn:()=>void)=>add(reward,10,()=>{

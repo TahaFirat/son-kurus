@@ -1,10 +1,17 @@
 import {Traffic,type Vehicle} from './Traffic.js'
 ﻿import type { PixelScreen } from './PixelScreen.js'
-import { BLOCK_COUNT, place, type GameEngine } from '../core/GameEngine.js'
+import { BLOCK_COUNT, districtOf, districts, isStop, place, type GameEngine } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
 
 const ink='#16172e', slate='#373453', cream='#ffe6ad', gold='#ffae57'
 const trim=['#478f88','#6375a7','#bd5444','#448073','#3d939e','#9c5878','#bd7746']
+const facades=[
+  ['#34465e','#46627a','#2c5366'],['#7f4448','#925638','#793c4d'],
+  ['#654758','#90614e','#725751'],['#34434f','#3f5054','#49566a'],
+  ['#4c536d','#57415d','#34635d'],['#374062','#3c4d6d','#534971']
+]
+const streetNames=districts.map(name=>name.toLocaleUpperCase('tr-TR'))
+const districtTrim=['#75dbd5','#ffbd6f','#f0ba8c','#e9984c','#95c88d','#a69adc']
 const hash=(n:number)=>Math.abs(Math.sin(n*315.79)*1738)%1
 const round=Math.round
 const silent=()=>{}
@@ -75,9 +82,27 @@ export class PixelStreet {
   }
   private shop(x:number,y:number,i:number,kind:number,night:boolean){
     const b=this.rect.bind(this),accent=trim[kind],c=this.c
+    const area=districtOf(i)
     const top=y-105-Math.floor(hash(i)*21)
+    const detail=districtTrim[area]
+    if(area===0){
+      b(x+44,top-25,1,25,ink)
+      b(x+33,top-19,23,1,ink)
+      b(x+45,top-24,10,5,'#c2524e')
+    }else if(area===1||area===2){
+      for(let j=0;j<9;j++)b(x-78+j*8,top-j*2-2,156-j*16,2,j%2?'#7f3d46':'#a85945')
+    }else if(area===3){
+      for(let j=0;j<3;j++)for(let k=0;k<13;k++)b(x-77+j*52+k*4,top-k-1,4,k+1,slate)
+      for(let j=0;j<6;j++)b(x+49,top-36+j*6,9,6,j%2?'#733849':'#c49981')
+    }else if(area===4){
+      for(let j=0;j<5;j++)b(x+28+j*7,top-6-j%3*3,9,10,'#305449')
+    }else{
+      b(x-38,top-9,76,9,ink)
+      for(let j=0;j<9;j++)b(x-33+j*8,top-7,5,5,j%3?slate:gold)
+    }
     b(x-78,top,156,y-top,ink)
-    b(x-76,top+4,152,y-top-4,['#51425b','#473854','#794552','#384659','#3d6375','#493454','#594462'][kind])
+    b(x-76,top+4,152,y-top-4,facades[area][i%3])
+    b(x-76,top+3,152,2,detail)
     b(x-59,top-11,12,12,ink)
     b(x-61,top-12,16,3,'#554059')
     for(let j=0;j<115;j++) b(x-75+hash(j+31)*142,top+4+hash(j+11)*(y-top-6),7,2,'#473957')
@@ -90,7 +115,7 @@ export class PixelStreet {
       b(a-9,y-90,19,2,ink)
       b(a-12,y-73,25,4,ink)
       b(a-12,y-73,25,1,'#977083')
-      if(kind===6||kind===0){
+      if(area===2||area===4||kind===0){
         b(a-12,y-83,25,2,ink)
         for(let k=0;k<7;k++)b(a-12+k*4,y-82,1,10,ink)
         b(a-6,y-76,9,4,'#aa5946')
@@ -154,6 +179,27 @@ export class PixelStreet {
     b(x+63,y-64,7,8,cream)
     b(x+59,y-68,15,3,ink)
     this.glow(x+66,y-60,24)
+    if(isStop(i)){
+      // Durak tabelası, bank ve geçit aynı dünya koordinatında.
+      b(x-74,y-32,2,39,ink)
+      b(x-82,y-36,21,17,ink)
+      b(x-81,y-35,19,15,'#33619c')
+      b(x-78,y-33,13,10,cream)
+      b(x-76,y-31,9,4,slate)
+      for(const k of [0,8])b(x-77+k,y-24,3,3,ink)
+      b(x-69,y-5,13,3,detail)
+      b(x-67,y-2,2,7,ink)
+      b(x-59,y-2,2,7,ink)
+      const height=this.canvas.height-y-17
+      for(let k=0;k<8;k++)b(x-70-k,y+18+k*height/8,25+k*2,Math.max(2,Math.floor(height/14)),'#e2dfce77')
+    }
+    const street=streetNames[area]
+    const plaque=street.length*5+9
+    b(x+66-plaque,y-49,plaque,11,ink)
+    b(x+67-plaque,y-48,plaque-2,9,detail)
+    c.font='bold 7px monospace'
+    c.fillStyle=ink
+    c.fillText(street,x+66-round(plaque/2),y-41,plaque-4)
     b(x-56,y-12,18,17,ink)
     b(x-54,y-8,14,11,'#357079')
     b(x-57,y-13,20,3,'#568a86')
@@ -233,8 +279,8 @@ export class PixelStreet {
   }
   private vehicle(v:Vehicle,center:number,ground:number,night:boolean,wet:boolean){
     const b=this.rect.bind(this),c=this.c
-    const bus=v.type==='bus',van=v.type==='van',taxi=v.type==='taxi'
-    const l=round(v.length*7), roof=bus?29:van?24:19
+    const minibus=v.type==='minibus',bus=v.type==='bus'||minibus,van=v.type==='van',taxi=v.type==='taxi'
+    const l=round(v.length*7), roof=minibus?23:bus?29:van?24:19
     c.save()
     c.translate(round(center+v.x*14),ground)
     c.scale(v.direction,1)
@@ -251,7 +297,7 @@ export class PixelStreet {
     if(!bus){
       for(let k=0;k<5;k++)b(front-2+k,-roof+2+k*2,4,roof-8-k*2,ink)
     }
-    const windows=bus?9:van?1:2
+    const windows=minibus?5:bus?9:van?1:2
     const start=van?0:-rear+4
     const pane=Math.floor((front-start-1)/windows)
     for(let j=0;j<windows;j++){
@@ -260,6 +306,7 @@ export class PixelStreet {
       b(x+1,-roof+3,pane-4,2,'#91b4c5')
       if(j%2===0||j===windows-1)b(x+2,-15,4,5,ink)
     }
+    if(minibus){b(-10,-roof-3,20,4,ink);b(-8,-roof-2,16,2,gold)}
     if(taxi){b(-6,-roof-4,12,4,ink);b(-5,-roof-3,10,3,cream)}
     b(-l,-11,l*2,9,ink)
     b(-l+1,-12,l*2-3,8,v.paint)
@@ -310,12 +357,15 @@ export class PixelStreet {
     c.fillRect(0,0,w,h)
     if(night)for(let j=0;j<61;j++) b(hash(j)*w,hash(j+90)*y*.58,1,1,'#ffdfaa88')
     const progress=menu ? 0.77:Math.min(1,Math.max(0,(p.time-360)/810))
-    const sun=round(w*(night ? 0.77:.1+.8*progress)),sunY=h*(night ? 0.14:.24-.16*Math.sin(progress*Math.PI))
-    for(let j=-13;j<=13;j++){
-      const r=round(Math.sqrt(169-j*j))
+    const portraitMenu=menu&&w<h
+    const sun=round(w*(portraitMenu ? .24 : night ? .77 : .1+.8*progress))
+    const sunY=portraitMenu ? h*.052 : h*(night ? .14 : .24-.16*Math.sin(progress*Math.PI))
+    const radius=portraitMenu ? Math.min(10,Math.floor(h*.032)) : 13
+    for(let j=-radius;j<=radius;j++){
+      const r=round(Math.sqrt(radius*radius-j*j))
       b(sun-r,sunY+j,r*2,1,night?'#d4e3fc':cream)
     }
-    this.glow(sun,sunY,36)
+    this.glow(sun,sunY,portraitMenu?19:36)
     for(let j=0;j<6;j++){
       const x=((hash(j+3)*w+this.time*(2+g.weather*2)-this.camera*.08+w)%(w+100))-50
       const top=y*(.06+.26*hash(j+12))
@@ -330,7 +380,7 @@ export class PixelStreet {
         for(let k=0;k<16;k++)if(hash(k+i)>.4)b(x+3+k%4*6,top+5+Math.floor(k/4)*7,3,3,'#ffab6855')
       }
     }
-    this.harbour(w,y-54)
+    if(menu||g.district===0||g.state==='NIGHT_EVENT'||g.state==='DAY_SUMMARY')this.harbour(w,y-54)
     if(g.state==='NIGHT_EVENT'||g.state==='DAY_SUMMARY'){
       // Köprü altındaki kampın arkasından son vapur geçer.
       for(let i=0;i<w;i+=94){

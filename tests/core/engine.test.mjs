@@ -63,8 +63,8 @@ test('Bozuk kayıtlar oyun durumunu değiştirmez',()=>{
 test('Sabit adım, takılma sınırı ve mahalle keşfi',()=>{
   const a=game(),b=game()
   a.axis=b.axis=1
-  for(let i=0;i<300;i++)a.tick(1/30)
-  for(let i=0;i<1200;i++)b.tick(1/120)
+  for(let i=0;i<600;i++)a.tick(1/30)
+  for(let i=0;i<2400;i++)b.tick(1/120)
   assert.deepEqual(a.p,b.p)
   assert.ok(a.p.discovered[1])
   a.tick(10)
@@ -183,9 +183,11 @@ test('Gitar son kullanımdan sonra tamir edilebilir hâle gelir',()=>{
   assert.equal(g.p.bag[14],1)
 })
 
-test('Kısa caddede tüm adresler tekil ve eski kayıt aynı kapıya taşınır',()=>{
+test('Eski 14 bloklu kayıtta koordinat, arama ve hedef korunur',()=>{
   const g=game()
   const old=structuredClone(g.p)
+  old.version=2
+  delete old.visited
   old.x=12*12+.75
   old.target=13
   old.searched=Array(14).fill(false)
@@ -194,10 +196,11 @@ test('Kısa caddede tüm adresler tekil ve eski kayıt aynı kapıya taşınır'
   const h=new GameEngine()
   h.resume()
   assert.equal(h.building,place(12,old.seed))
-  assert.equal(h.p.x,60.75)
-  assert.equal(h.p.target,6)
-  assert.equal(h.p.searched[5],true)
+  assert.equal(h.p.x,old.x)
+  assert.equal(h.p.target,13)
+  assert.equal(h.p.searched[12],true)
   assert.equal(new Set(h.p.searched.map((_,i)=>place(i,h.p.seed))).size,7)
+  h.p.x=STREET_END-5
   h.axis=1
   for(let i=0;i<600;i++)h.tick(FIXED_DT)
   assert.equal(h.p.x,STREET_END)
@@ -232,8 +235,65 @@ test('İki yönlü trafikte araçlar çakışmaz, yoğun saatte daha fazla araç
       }
     }
     assert.equal(new Set(passes).size,2)
-    assert.equal(types.size,4)
+    assert.deepEqual(types,new Set(['car','taxi','van','bus','minibus']))
     return passes.length
   }
   assert.ok(simulate(8)>simulate(21))
+})
+
+test('Altı mahallede beşer blok ve ikişer durak var',async()=>{
+  const {districts,districtOf,isStop}=await import('../../src/core/GameEngine.ts')
+  assert.equal(BLOCK_COUNT,30)
+  assert.equal(districts.length,6)
+  const zones=Array.from({length:BLOCK_COUNT},(_,i)=>i)
+  districts.forEach((_,j)=>{
+    const area=zones.filter(i=>districtOf(i)===j)
+    assert.equal(area.length,5)
+    assert.equal(area.filter(isStop).length,2)
+    assert.equal(new Set(area.map(i=>place(i,12))).size,5)
+  })
+})
+
+test('Otobüs ücreti ve süre bir kez işlenir, harita hedefi kayıtta kalır',async()=>{
+  const {Notebook}=await import('../../src/ui/Notebook.ts')
+  const g=game()
+  const book=new Notebook()
+  const buttons=[]
+  const add=(label,click)=>{buttons.push({label,click});return label}
+  g.go('PAUSED')
+  book.map(g,add)
+  buttons.find(b=>b.label.startsWith('30 ·')).click()
+  assert.equal(g.p.target,29)
+  assert.match(g.route,/30. blok/)
+  g.go('PAUSED')
+  const before=g.p.cash
+  assert.equal(g.ride(29),false)
+  assert.equal(g.ride(28),true)
+  assert.equal(g.ride(0),false)
+  assert.equal(g.p.cash,before-6)
+  assert.equal(g.p.time,420)
+  const h=new GameEngine()
+  h.resume()
+  assert.equal(h.zone,28)
+  assert.equal(h.p.target,29)
+  assert.equal(h.p.visited[28],true)
+  h.go('PAUSED')
+  h.p.cash=0
+  assert.equal(h.ride(0),false)
+  assert.equal(h.zone,28)
+})
+
+test('Eski defterin işareti ve keşifleri bir kez taşınır',()=>{
+  const old=structuredClone(game().p)
+  old.version=2
+  old.searched=Array(7).fill(false)
+  delete old.visited
+  storage.set('sonkurus.1.run',JSON.stringify(old))
+  storage.set('sonkurus.1.notebook',JSON.stringify({seed:old.seed,target:6,seen:65,cash:0,day:1,rep:0}))
+  const g=new GameEngine()
+  g.resume()
+  assert.equal(g.p.target,6)
+  assert.ok(g.p.visited[6])
+  g.markTarget(-1)
+  assert.equal(new GameEngine().saved.target,-1)
 })

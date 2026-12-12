@@ -34,13 +34,20 @@ export function read<T>(key:string,base:T):T{
          raw[field]=defaults[field]
        }
      }
-     // Eski cadde aynı yedi adresi iki kez içeriyordu.
-     if(Array.isArray(raw.searched)&&raw.searched.length===14){
+     const schema=base as {version:number,visited:boolean[]}
+     if(raw.version===2 || raw.visited===undefined && raw.version===schema.version){
+       const n=schema.visited.length
+       const before=raw.searched?.length
+       if(!Array.isArray(raw.searched)||![7,14,n].includes(before))return base
+       const book=read('notebook',{seed:0,seen:0,target:-1,day:0,cash:0,rep:0})
+       const legacy=book.seed===raw.seed
+       raw.visited=schema.visited.map((_,i)=>legacy && i<before && !!(book.seen & (1<<i)))
+       if(legacy && raw.target===-1 && Number.isInteger(book.target) && book.target>=0 && book.target<before)raw.target=book.target
+       raw.version=schema.version
+     }
+     if(Array.isArray(raw.searched)&&[7,14].includes(raw.searched.length)){
        if(!raw.searched.every((v:unknown)=>typeof v==='boolean'))return base
-       raw.searched=raw.searched.slice(0,7).map((v:boolean,i:number)=>v||raw.searched[i+7])
-       if(typeof raw.x==='number'&&raw.x>=78&&raw.x<=161)raw.x=Math.max(-5,raw.x-84)
-       else if(typeof raw.x==='number'&&raw.x>77&&raw.x<78)raw.x=77
-       if(Number.isInteger(raw.target)&&raw.target>=7&&raw.target<14)raw.target-=7
+       raw.searched=Array.from({length:schema.visited.length},(_,i)=>raw.searched[i]??false)
      }
      if(raw.version!==(base as Record<string,unknown>).version)return base
    }

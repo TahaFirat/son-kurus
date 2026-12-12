@@ -49,6 +49,11 @@ test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t
       }
 
       const newGame = page.getByRole('button', { name: /Yeni Oyun/i })
+      const shortcut=page.locator('.shortcut')
+      assert.equal(await shortcut.isVisible(),viewport.width>579)
+      const wordmark=await page.locator('.wordmark').boundingBox()
+      const sound=await page.locator('.menu .corner').boundingBox()
+      assert.ok(wordmark.y>sound.y+sound.height || wordmark.x+wordmark.width<sound.x)
       const start = page.locator('#start-game-btn')
       if (await newGame.isVisible()) {
         await newGame.click()
@@ -63,6 +68,8 @@ test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t
         await page.waitForFunction(() => window.__GAME_DEBUG__?.state === 'playing')
       }
       await page.getByRole('button',{name:'Mahalle haritası'}).click()
+      assert.equal(await page.locator('.district').count(),6)
+      assert.equal(await page.locator('.stop').count(),30)
       await page.locator('.district button').nth(1).click()
       await page.locator('#route',{hasText:'2. blok'}).waitFor()
       await page.keyboard.press('j')

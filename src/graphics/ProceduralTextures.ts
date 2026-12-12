@@ -1,70 +1,315 @@
-﻿import * as T from 'three'
-const mats=new Map<string,T.Material>()
-export function rng(seed:number){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
-function canvas(w=512,h=512){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')!}
-function map(ctx:CanvasRenderingContext2D,color=true){
- const t=new T.CanvasTexture(ctx.canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
- if(color)t.colorSpace=T.SRGBColorSpace
- return t
+import * as THREE from 'three'
+
+export type Quality = 0 | 1 | 2
+
+type Ctx = CanvasRenderingContext2D
+
+function canvas(size: number): [HTMLCanvasElement, Ctx] {
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const ctx = c.getContext('2d') as Ctx
+  return [c, ctx]
 }
-export function paint(color:string,kind=''){
- const key=color+kind
- if(!mats.has(key)){
- const wet=kind==='taş'||kind==='asfalt'
- const m=new T.MeshStandardMaterial({color,roughness:wet?.16:.76,metalness:wet?.15:kind==='pas'?.48:0})
- if(kind){
- const c=canvas(),r=rng(79),gray=(n:number)=>'hsl(0,0%,'+n+'%)'
- c.fillStyle='#717171';c.fillRect(0,0,512,512)
- const w=kind==='tuğla'?64:kind==='taş'?128:512,h=kind==='tuğla'?26:kind==='taş'||kind==='ahşap'?64:512
- for(let y=0;y<512;y+=h)for(let x=(y/h%2&&w<512?-w/2:0);x<512;x+=w){
- c.fillStyle=gray(74+r()*24);c.fillRect(x+1,y+1,w-2,h-2)
- c.fillStyle='#ffffff50';c.fillRect(x+2,y+2,w-4,2)
- }
- for(let i=0;i<23000;i++){
- c.fillStyle=r()>.45?'#ffffff34':'#12182030'
- c.fillRect(r()*512,r()*512,kind==='ahşap'?r()*65:kind==='karton'?7:2,r()*2)
- }
- m.bumpMap=map(c,false);m.roughnessMap=m.bumpMap;m.bumpScale=wet?.035:.055
- if(kind==='pas'){c.fillStyle='#ab482d55';for(let i=0;i<520;i++)c.fillRect(r()*512,r()*512,r()*12,r()*5)}
- m.map=map(c)
- if(wet){m.map.repeat.set(3,2);m.bumpMap.repeat.copy(m.map.repeat)}
- }
- mats.set(key,m)
- }
- return mats.get(key)!
+
+function noise(ctx: Ctx, size: number, amount: number, alpha: number) {
+  const img = ctx.getImageData(0, 0, size, size)
+  const d = img.data
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (Math.random() - 0.5) * amount
+    d[i] = Math.max(0, Math.min(255, d[i] + n))
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n))
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n))
+    d[i + 3] = Math.max(d[i + 3], alpha)
+  }
+  ctx.putImageData(img, 0, 0)
 }
-export function lit(color:string){
- if(!mats.has('!'+color))mats.set('!'+color,new T.MeshBasicMaterial({color,toneMapped:false}))
- return mats.get('!'+color)!
+
+function finish(c: HTMLCanvasElement, repeat = 1): HTMLCanvasElement {
+  void repeat
+  return c
 }
-export function sign(text:string,bg:string){
- if(!mats.has(text)){
- const c=canvas(1024,128)
- c.fillStyle=bg;c.fillRect(0,0,1024,128);c.strokeStyle='#f4be70';c.lineWidth=3;c.strokeRect(7,7,1010,114)
- c.fillStyle='#fff1c9';c.shadowColor='#ffb048';c.shadowBlur=9;c.textAlign='center';c.font='bold 78px Arial';c.fillText(text,512,91,960)
- const t=map(c);mats.set(text,new T.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:.95}))
- }
- return mats.get(text)!
+
+/** Islak kaldırım taşı: koyu gri bloklar, derz çizgileri, su lekeleri. */
+export function wetPavement(size = 512): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  ctx.fillStyle = '#2b3138'
+  ctx.fillRect(0, 0, size, size)
+  const rows = 4
+  const cols = 4
+  const h = size / rows
+  const w = size / cols
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const off = y % 2 ? w * 0.5 : 0
+      const px = (x * w + off) % size
+      const shade = 42 + Math.random() * 22
+      ctx.fillStyle = `rgb(${shade},${shade + 4},${shade + 9})`
+      ctx.fillRect(px + 2, y * h + 2, w - 4, h - 4)
+      ctx.fillRect(px + 2 - size, y * h + 2, w - 4, h - 4)
+    }
+  }
+  ctx.strokeStyle = 'rgba(12,16,20,.85)'
+  ctx.lineWidth = 3
+  for (let y = 0; y <= rows; y++) {
+    ctx.beginPath()
+    ctx.moveTo(0, y * h)
+    ctx.lineTo(size, y * h)
+    ctx.stroke()
+  }
+  for (let i = 0; i < 26; i++) {
+    const r = 12 + Math.random() * 46
+    const g = ctx.createRadialGradient(Math.random() * size, Math.random() * size, 0, Math.random() * size, Math.random() * size, r)
+    g.addColorStop(0, 'rgba(120,150,175,.16)')
+    g.addColorStop(1, 'rgba(120,150,175,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, size, size)
+  }
+  noise(ctx, size, 26, 255)
+  return finish(c)
 }
-export function halo(){
- const c=canvas(128,128),g=c.createRadialGradient(64,64,0,64,64,64)
- g.addColorStop(0,'#fff8dc');g.addColorStop(.3,'#ff991b60');g.addColorStop(1,'#ffac3800');c.fillStyle=g;c.fillRect(0,0,128,128)
- return map(c)
+
+/** Islak asfalt: ince taneli, yağ lekesi ve çatlak detaylı. */
+export function wetAsphalt(size = 512): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  ctx.fillStyle = '#1b2026'
+  ctx.fillRect(0, 0, size, size)
+  for (let i = 0; i < 900; i++) {
+    const s = Math.random() * 2.4
+    ctx.fillStyle = `rgba(${90 + Math.random() * 60},${95 + Math.random() * 60},${105 + Math.random() * 60},.22)`
+    ctx.fillRect(Math.random() * size, Math.random() * size, s, s)
+  }
+  ctx.strokeStyle = 'rgba(8,10,13,.7)'
+  for (let i = 0; i < 7; i++) {
+    ctx.lineWidth = 1 + Math.random() * 2
+    ctx.beginPath()
+    let x = Math.random() * size
+    let y = 0
+    ctx.moveTo(x, y)
+    while (y < size) {
+      x += (Math.random() - 0.5) * 34
+      y += 18 + Math.random() * 26
+      ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+  }
+  noise(ctx, size, 20, 255)
+  return finish(c)
 }
-export const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,16,12),tube=new T.CylinderGeometry(.5,.5,1,16)
-export function part(parent:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,geo:T.BufferGeometry=cube){
- const mesh=new T.Mesh(geo,m);mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.receiveShadow=true;parent.add(mesh);return mesh
+
+/** Eski tuğla duvar: harç araları ve düzensiz tuğla tonları. */
+export function brickWall(size = 512): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  ctx.fillStyle = '#3a2b25'
+  ctx.fillRect(0, 0, size, size)
+  const bh = size / 10
+  const bw = size / 5
+  for (let row = 0; row < 10; row++) {
+    const off = row % 2 ? bw / 2 : 0
+    for (let col = -1; col < 6; col++) {
+      const x = col * bw + off + 3
+      const y = row * bh + 3
+      const r = 96 + Math.random() * 46
+      ctx.fillStyle = `rgb(${r},${r * 0.55},${r * 0.44})`
+      ctx.fillRect(x, y, bw - 6, bh - 6)
+      ctx.fillStyle = 'rgba(0,0,0,.16)'
+      ctx.fillRect(x, y + bh - 9, bw - 6, 3)
+    }
+  }
+  noise(ctx, size, 30, 255)
+  return finish(c)
 }
-export function batch(group:T.Group){
- const buckets=new Map<string,T.Mesh[]>()
- for(const child of group.children)if(child instanceof T.Mesh&&!child.material.transparent){
- const k=child.geometry.id+'_'+child.material.id
- if(!buckets.has(k))buckets.set(k,[])
- buckets.get(k)!.push(child)
- }
- for(const list of buckets.values())if(list.length>1){
- const m=new T.InstancedMesh(list[0].geometry,list[0].material,list.length)
- list.forEach((o,i)=>{o.updateMatrix();m.setMatrixAt(i,o.matrix);group.remove(o)})
- m.receiveShadow=true;group.add(m)
- }
+
+/** Dökülmüş sıva: gri-bej, çatlaklı ve rutubet lekeli. */
+export function plasterWall(size = 512): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  ctx.fillStyle = '#5a5a58'
+  ctx.fillRect(0, 0, size, size)
+  for (let i = 0; i < 40; i++) {
+    const g = ctx.createRadialGradient(Math.random() * size, Math.random() * size, 0, Math.random() * size, Math.random() * size, 40 + Math.random() * 90)
+    g.addColorStop(0, 'rgba(30,34,32,.28)')
+    g.addColorStop(1, 'rgba(30,34,32,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, size, size)
+  }
+  ctx.strokeStyle = 'rgba(24,26,26,.55)'
+  for (let i = 0; i < 12; i++) {
+    ctx.lineWidth = 0.8 + Math.random() * 1.6
+    ctx.beginPath()
+    let x = Math.random() * size
+    let y = Math.random() * size
+    ctx.moveTo(x, y)
+    for (let s = 0; s < 6; s++) {
+      x += (Math.random() - 0.5) * 60
+      y += (Math.random() - 0.5) * 60
+      ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+  }
+  noise(ctx, size, 22, 255)
+  return finish(c)
+}
+
+/** Islak ahşap: damar çizgileri ve koyu su izleri. */
+export function wetWood(size = 512): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  ctx.fillStyle = '#4a3524'
+  ctx.fillRect(0, 0, size, size)
+  for (let i = 0; i < 90; i++) {
+    const y = Math.random() * size
+    ctx.strokeStyle = `rgba(${30 + Math.random() * 40},${20 + Math.random() * 26},${12 + Math.random() * 18},.5)`
+    ctx.lineWidth = 0.6 + Math.random() * 2.6
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    for (let x = 0; x <= size; x += 32) {
+      ctx.lineTo(x, y + Math.sin(x * 0.02 + i) * 4)
+    }
+    ctx.stroke()
+  }
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = 'rgba(14,10,7,.35)'
+    ctx.fillRect(0, Math.random() * size, size, 2 + Math.random() * 5)
+  }
+  noise(ctx, size, 18, 255)
+  return finish(c)
+}
+
+/** Paslı metal: turuncu-kahve oksit lekeleri. */
+export function rustyMetal(size = 512): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  ctx.fillStyle = '#4a4a4c'
+  ctx.fillRect(0, 0, size, size)
+  for (let i = 0; i < 120; i++) {
+    const r = 6 + Math.random() * 40
+    const g = ctx.createRadialGradient(Math.random() * size, Math.random() * size, 0, Math.random() * size, Math.random() * size, r)
+    g.addColorStop(0, `rgba(${150 + Math.random() * 60},${70 + Math.random() * 40},${24},.55)`)
+    g.addColorStop(1, 'rgba(120,60,20,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, size, size)
+  }
+  ctx.strokeStyle = 'rgba(20,20,22,.6)'
+  for (let i = 0; i < 20; i++) {
+    ctx.lineWidth = 1 + Math.random() * 2
+    ctx.beginPath()
+    ctx.moveTo(Math.random() * size, 0)
+    ctx.lineTo(Math.random() * size, size)
+    ctx.stroke()
+  }
+  noise(ctx, size, 34, 255)
+  return finish(c)
+}
+
+/** Islak karton: oluklu çizgiler ve bant izleri. */
+export function wetCardboard(size = 512): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  ctx.fillStyle = '#6b5236'
+  ctx.fillRect(0, 0, size, size)
+  for (let y = 0; y < size; y += 8) {
+    ctx.fillStyle = y % 16 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.05)'
+    ctx.fillRect(0, y, size, 4)
+  }
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = 'rgba(30,22,14,.35)'
+    ctx.fillRect(Math.random() * size, Math.random() * size, 40 + Math.random() * 120, 20 + Math.random() * 60)
+  }
+  noise(ctx, size, 24, 255)
+  return finish(c)
+}
+
+/** Türkçe tabela dokusu: koyu zemin + sıcak harfler. */
+export function signTexture(text: string, accent = '#f0a94b', bg = '#141c24'): HTMLCanvasElement {
+  const w = 1024
+  const h = 256
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d') as Ctx
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, w, h)
+  ctx.strokeStyle = accent
+  ctx.lineWidth = 8
+  ctx.strokeRect(10, 10, w - 20, h - 20)
+  ctx.font = 'bold 96px "Segoe UI", system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.shadowColor = accent
+  ctx.shadowBlur = 34
+  ctx.fillStyle = accent
+  ctx.fillText(text, w / 2, h / 2 + 4, w - 90)
+  ctx.shadowBlur = 0
+  noise(ctx, 256, 12, 255)
+  return c
+}
+
+/** Emissive pencere dokusu: sıcak iç mekân ışığı. */
+export function windowGlow(size = 256): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  const g = ctx.createLinearGradient(0, 0, 0, size)
+  g.addColorStop(0, '#ffd79a')
+  g.addColorStop(0.55, '#f0a94b')
+  g.addColorStop(1, '#8a5a1e')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  ctx.fillStyle = 'rgba(20,14,8,.55)'
+  ctx.fillRect(size * 0.46, 0, size * 0.08, size)
+  ctx.fillRect(0, size * 0.46, size, size * 0.08)
+  return finish(c)
+}
+
+/** Yumuşak radyal parıltı (sokak lambası halesi). */
+export function glowSprite(size = 128): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(255,226,178,1)')
+  g.addColorStop(0.35, 'rgba(240,169,75,.55)')
+  g.addColorStop(1, 'rgba(240,169,75,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  return finish(c)
+}
+
+/** Yağmur damlası çizgisi. */
+export function rainStreak(size = 64): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  const g = ctx.createLinearGradient(0, 0, 0, size)
+  g.addColorStop(0, 'rgba(190,220,255,0)')
+  g.addColorStop(0.5, 'rgba(190,220,255,.85)')
+  g.addColorStop(1, 'rgba(190,220,255,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(size / 2 - 2, 0, 4, size)
+  return finish(c)
+}
+
+/** Kar tanesi. */
+export function snowFlake(size = 64): HTMLCanvasElement {
+  const [c, ctx] = canvas(size)
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(255,255,255,1)')
+  g.addColorStop(0.5, 'rgba(230,244,255,.6)')
+  g.addColorStop(1, 'rgba(230,244,255,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  return finish(c)
+}
+
+export function toTexture(c: HTMLCanvasElement, repeatX = 1, repeatY = 1): THREE.Texture {
+  return makeTexture(c, repeatX, repeatY)
+}
+
+export function makeTexture(c: HTMLCanvasElement, repeatX = 1, repeatY = 1): THREE.Texture {
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(repeatX, repeatY)
+  t.anisotropy = 8
+  t.colorSpace = THREE.SRGBColorSpace
+  t.needsUpdate = true
+  return t
+}
+
+export function makeDataTexture(c: HTMLCanvasElement, repeatX = 1, repeatY = 1): THREE.Texture {
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(repeatX, repeatY)
+  t.anisotropy = 4
+  t.needsUpdate = true
+  return t
 }

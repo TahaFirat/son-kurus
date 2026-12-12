@@ -1,55 +1,198 @@
-﻿export class ProceduralAudio{
- ctx?:AudioContext
- master!:GainNode
- rain!:GainNode
- wind!:GainNode
- fire!:GainNode
- buffer!:AudioBuffer
- beat=0;step=0;next=0;crackle=0
- unlock(){
- if(this.ctx){if(this.ctx.state==='suspended')void this.ctx.resume();return}
- const c=this.ctx=new AudioContext()
- this.master=c.createGain();this.master.gain.value=0;this.master.connect(c.destination)
- this.buffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
- const samples=this.buffer.getChannelData(0)
- for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
- this.rain=this.noise(2300);this.wind=this.noise(240);this.fire=this.noise(820)
- }
- noise(freq:number,duration=0){
- const c=this.ctx!,n=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain()
- n.buffer=this.buffer;n.loop=!duration;f.frequency.value=freq;f.type='bandpass'
- n.connect(f).connect(g).connect(this.master);n.start(0,Math.random())
- g.gain.value=0
- if(duration){g.gain.setValueAtTime(.17,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+duration);n.stop(c.currentTime+duration)}
- return g
- }
- note(f:number,d:number,v:number,delay=0,kind:OscillatorType='sine'){
- if(!this.ctx)return
- const c=this.ctx,o=c.createOscillator(),g=c.createGain(),t=c.currentTime+delay
- o.type=kind;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.016);g.gain.exponentialRampToValueAtTime(.0001,t+d)
- o.connect(g).connect(this.master);o.start(t);o.stop(t+d)
- }
- play(name:string){
- if(!this.ctx)return
- if(name==='guitar')[196,247,294,392].forEach((f,i)=>this.note(f,1.5,.055,i*.043,'triangle'))
- else if(name==='coin'){this.note(1175,.28,.05);this.note(1760,.45,.04,.09)}
- else if(name==='miss')this.note(92,.25,.06,0,'triangle')
- else this.note(440,.12,.04)
- }
- update(mute:boolean,music:boolean,rain:number,fire:number,speed:number){
- if(!this.ctx)return
- const now=this.ctx.currentTime
- this.master.gain.setTargetAtTime(mute?0:.65,now,.04)
- this.wind.gain.value=.08+.04*Math.sin(now)
- this.rain.gain.value=rain*.055;this.fire.gain.value=fire*.065
- if(mute)return
- if(now>this.crackle&&fire>.3){this.noise(3300,.043);this.crackle=now+.15+Math.random()*.55}
- if(Math.abs(speed)>.4&&now>this.step){this.noise(1050,.14);this.note(90,.12,.06);this.step=now+.47-.045*Math.abs(speed)}
- if(music&&now>this.next){
- const f=[294,349,440,523,262,330,392,494,233,294,349,440,220,262,330,392][this.beat%16]
- if(!(this.beat%4)){this.note(f/2,5,.065);this.note(f*.75,4,.032)}
- this.note(f,2.8,.055);this.note(f*2,1.1,.012)
- this.beat++;this.next=now+.92
- }
- }
+type Ctx = AudioContext
+
+interface Tone {
+  freq: number
+  type: OscillatorType
+  dur: number
+  gain: number
+  slide?: number
+  filter?: number
+}
+
+const TONES: Record<string, Tone[]> = {
+  coin: [
+    { freq: 1180, type: 'triangle', dur: 0.09, gain: 0.16 },
+    { freq: 1560, type: 'triangle', dur: 0.14, gain: 0.13, slide: 1.2 }
+  ],
+  tap: [{ freq: 520, type: 'square', dur: 0.06, gain: 0.1, slide: 1.4 }],
+  miss: [{ freq: 180, type: 'sawtooth', dur: 0.16, gain: 0.12, slide: 0.6, filter: 900 }],
+  guitar: [
+    { freq: 196, type: 'triangle', dur: 0.5, gain: 0.14 },
+    { freq: 294, type: 'triangle', dur: 0.45, gain: 0.1 },
+    { freq: 392, type: 'sine', dur: 0.6, gain: 0.08 }
+  ],
+  step: [{ freq: 120, type: 'sine', dur: 0.07, gain: 0.05, slide: 0.7 }],
+  door: [{ freq: 240, type: 'sine', dur: 0.22, gain: 0.1, slide: 0.55 }],
+  fire: [{ freq: 90, type: 'sawtooth', dur: 0.3, gain: 0.06, filter: 420 }],
+  warn: [{ freq: 640, type: 'square', dur: 0.12, gain: 0.1, slide: 1.5 }],
+  win: [
+    { freq: 392, type: 'triangle', dur: 0.3, gain: 0.14 },
+    { freq: 523, type: 'triangle', dur: 0.3, gain: 0.13 },
+    { freq: 659, type: 'triangle', dur: 0.5, gain: 0.12 },
+    { freq: 784, type: 'sine', dur: 0.7, gain: 0.1 }
+  ],
+  lose: [
+    { freq: 330, type: 'sine', dur: 0.4, gain: 0.12, slide: 0.7 },
+    { freq: 220, type: 'sine', dur: 0.7, gain: 0.1, slide: 0.6 }
+  ]
+}
+
+export class ProceduralAudio {
+  private ctx: Ctx | null = null
+  private master: GainNode | null = null
+  private musicGain: GainNode | null = null
+  private rainGain: GainNode | null = null
+  private rainSource: AudioBufferSourceNode | null = null
+  private musicTimer: number | null = null
+  private step = 0
+  muted = false
+  music = true
+  private started = false
+
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume()
+      return
+    }
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    if (!AC) return
+    this.ctx = new AC()
+    this.master = this.ctx.createGain()
+    this.master.gain.value = this.muted ? 0 : 0.9
+    this.master.connect(this.ctx.destination)
+
+    this.musicGain = this.ctx.createGain()
+    this.musicGain.gain.value = 0.0
+    this.musicGain.connect(this.master)
+
+    this.rainGain = this.ctx.createGain()
+    this.rainGain.gain.value = 0.0
+    this.rainGain.connect(this.master)
+
+    this.startRain()
+    this.startMusic()
+  }
+
+  private noiseBuffer(seconds = 2): AudioBuffer {
+    const ctx = this.ctx as Ctx
+    const len = Math.floor(ctx.sampleRate * seconds)
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const data = buf.getChannelData(0)
+    let last = 0
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1
+      last = (last + 0.02 * white) / 1.02
+      data[i] = last * 3.2
+    }
+    return buf
+  }
+
+  private startRain() {
+    const ctx = this.ctx as Ctx
+    const src = ctx.createBufferSource()
+    src.buffer = this.noiseBuffer(3)
+    src.loop = true
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = 1400
+    filter.Q.value = 0.6
+    src.connect(filter)
+    filter.connect(this.rainGain as GainNode)
+    src.start()
+    this.rainSource = src
+  }
+
+  setRain(level: number) {
+    if (!this.ctx || !this.rainGain) return
+    const target = this.muted ? 0 : Math.max(0, Math.min(0.16, level * 0.16))
+    this.rainGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.6)
+  }
+
+  private startMusic() {
+    if (this.musicTimer !== null) return
+    const chords = [
+      [196.0, 246.94, 293.66],
+      [174.61, 220.0, 261.63],
+      [146.83, 185.0, 220.0],
+      [164.81, 207.65, 246.94]
+    ]
+    const tick = () => {
+      if (!this.ctx || !this.musicGain) return
+      if (this.music && !this.muted) {
+        const chord = chords[this.step % chords.length]
+        const t = this.ctx.currentTime
+        chord.forEach((f, i) => {
+          const osc = this.ctx!.createOscillator()
+          const g = this.ctx!.createGain()
+          osc.type = i === 0 ? 'sine' : 'triangle'
+          osc.frequency.value = f
+          g.gain.setValueAtTime(0, t)
+          g.gain.linearRampToValueAtTime(0.05, t + 0.6)
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 3.4)
+          osc.connect(g)
+          g.connect(this.musicGain as GainNode)
+          osc.start(t)
+          osc.stop(t + 3.6)
+        })
+        this.step++
+      }
+      this.musicTimer = window.setTimeout(tick, 3200)
+    }
+    this.musicTimer = window.setTimeout(tick, 400)
+  }
+
+  setMusic(on: boolean) {
+    this.music = on
+    if (!this.ctx || !this.musicGain) return
+    this.musicGain.gain.setTargetAtTime(on && !this.muted ? 0.5 : 0, this.ctx.currentTime, 0.5)
+  }
+
+  setMuted(m: boolean) {
+    this.muted = m
+    if (!this.ctx || !this.master) return
+    this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.15)
+  }
+
+  play(name: string) {
+    if (!this.ctx || this.muted) return
+    const tones = TONES[name]
+    if (!tones) return
+    const ctx = this.ctx
+    const t0 = ctx.currentTime
+    tones.forEach((tone, i) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = tone.type
+      const start = t0 + i * 0.055
+      osc.frequency.setValueAtTime(tone.freq, start)
+      if (tone.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, tone.freq * tone.slide), start + tone.dur)
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(tone.gain, start + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0008, start + tone.dur)
+      let node: AudioNode = osc
+      if (tone.filter) {
+        const f = ctx.createBiquadFilter()
+        f.type = 'lowpass'
+        f.frequency.value = tone.filter
+        osc.connect(f)
+        node = f
+      }
+      node.connect(gain)
+      gain.connect(this.master as GainNode)
+      osc.start(start)
+      osc.stop(start + tone.dur + 0.05)
+    })
+  }
+
+  dispose() {
+    if (this.musicTimer !== null) window.clearTimeout(this.musicTimer)
+    this.musicTimer = null
+    try {
+      this.rainSource?.stop()
+    } catch {
+      /* zaten durmuş */
+    }
+    void this.ctx?.close()
+    this.ctx = null
+  }
 }

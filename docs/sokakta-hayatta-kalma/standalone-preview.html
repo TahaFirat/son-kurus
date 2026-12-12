@@ -1,0 +1,4468 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sokakta Hayatta Kalma · Three.js Pixel-Art Simülasyonu</title>
+  <style>
+    :root {
+      --ui-bg: rgba(16, 24, 32, 0.94);
+      --ui-panel: #1C2935;
+      --ui-border: #314659;
+      --ui-text: #FFF4DA;
+      --ui-muted: #A9BAC6;
+      --ui-action: #FFD166;
+      --ui-focus: #73E6DD;
+      --ui-cold: #6CD4FF;
+      --ui-good: #8CE99A;
+      --ui-danger: #FF6B6B;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1016;
+      color: var(--ui-text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #viewport-wrap {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #0b1016;
+    }
+
+    #pixel-canvas-container {
+      position: absolute;
+      inset: -8px;
+      will-change: transform;
+    }
+
+    #pixel-canvas-container canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px;
+      z-index: 10;
+    }
+
+    .hud-bar {
+      pointer-events: auto;
+      background: var(--ui-bg);
+      border: 2px solid var(--ui-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .place-badge {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-right: 10px;
+      border-right: 1px solid var(--ui-border);
+    }
+
+    .place-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--ui-action);
+    }
+
+    .place-sub {
+      font-size: 12px;
+      color: var(--ui-muted);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tag-pill {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--ui-panel);
+      border: 1px solid var(--ui-border);
+    }
+
+    .stat-chip {
+      background: var(--ui-panel);
+      border: 1px solid var(--ui-border);
+      border-radius: 6px;
+      padding: 5px 9px;
+      min-width: 94px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .stat-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ui-muted);
+      font-weight: 600;
+    }
+
+    .stat-val {
+      color: var(--ui-text);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-track {
+      height: 5px;
+      background: #0e161d;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .btn {
+      pointer-events: auto;
+      background: var(--ui-panel);
+      color: var(--ui-text);
+      border: 2px solid var(--ui-border);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.12s ease, transform 0.08s ease, background 0.12s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--ui-focus);
+      background: #233443;
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--ui-focus);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--ui-action);
+      color: #101820;
+      border-color: #ffe294;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      background: #ffdc85;
+    }
+
+    .btn-active {
+      border-color: var(--ui-good);
+      box-shadow: 0 0 0 1px var(--ui-good);
+    }
+
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      color: inherit;
+    }
+
+    #toast-stack {
+      position: fixed;
+      right: 18px;
+      top: 92px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 15;
+      pointer-events: none;
+      max-width: 340px;
+    }
+
+    .toast-item {
+      background: var(--ui-bg);
+      border-left: 4px solid var(--ui-action);
+      border-top: 1px solid var(--ui-border);
+      border-right: 1px solid var(--ui-border);
+      border-bottom: 1px solid var(--ui-border);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.4;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      animation: slideIn 0.16s ease-out;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 12, 17, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #101820;
+      border: 2px solid var(--ui-border);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--ui-border);
+    }
+
+    .speaker-name {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ui-action);
+    }
+
+    .dialogue-body {
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--ui-text);
+      margin-bottom: 16px;
+      white-space: pre-line;
+    }
+
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      justify-content: space-between;
+      padding: 11px 14px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .choice-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #floating-labels {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    .world-pop {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(16, 24, 32, 0.9);
+      border: 1px solid var(--ui-border);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+      #ui-root { padding: 8px; }
+      .stat-chip { min-width: 78px; padding: 4px 6px; }
+      .hud-bar { padding: 8px 10px; gap: 8px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport-wrap">
+    <div id="pixel-canvas-container"></div>
+  </div>
+  <div id="floating-labels"></div>
+  <div id="toast-stack"></div>
+  <div id="ui-root"></div>
+  <div id="dialogue-backdrop" class="modal-backdrop" role="dialog" aria-modal="true"></div>
+  <div id="notebook-backdrop" class="modal-backdrop" role="dialog" aria-modal="true"></div>
+
+  <script type="module">
+import * as THREE from 'three';
+
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+
+import { RenderPixelatedPass } from 'three/addons/postprocessing/RenderPixelatedPass.js';
+
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+
+
+// --- src/data/WorldData.ts ---
+/**
+ * Aralık 2026 Türkiye gerçek sokak ekonomisi fiyatları, mahalle profilleri,
+ * fizyolojik eşikler ve etkileşim noktaları.
+ */
+
+
+
+
+
+
+const REAL_WORLD_ECONOMY = {
+  SCRAP_CARDBOARD_TL_PER_KG: 4.40,
+  SCRAP_WHITE_PAPER_TL_PER_KG: 4.80,
+  SCRAP_MIXED_PAPER_TL_PER_KG: 3.90,
+  SCRAP_CAN_PET_TL_PER_KG: 8.50,
+  TISSUE_PACK_WHOLESALE_TL: 45.0, // 10 adet mendil
+  TISSUE_SINGLE_SALE_TL: 15.0,
+  DISHWASHER_DAILY_WAGE_TL: 650.0,
+  ROOM_DEPOSIT_GOAL_TL: 4500.0,
+  MAX_HIDDEN_STASH_TL: 150.0,
+  BASE_PANHANDLING_CONVERSION: 1 / 59, // ~0.01695 (Spears ampirik saha verisi)
+  BMR_KCAL_PER_HOUR: 68.75 // 1650 kcal / 24 saat (Mifflin-St Jeor 70kg yetişkin)
+};
+
+const ITEMS = {
+  halk_ekmek: {
+    id: 'halk_ekmek',
+    name: 'Halk Ekmek (250 g)',
+    priceTL: 12.5,
+    category: 'food',
+    caloriesKcal: 640,
+    hydrationDelta: -3,
+    moraleDelta: 1,
+    description: 'En yüksek kalori/fiyat verimliliği (51.2 kcal/TL). Büfeler akşam erken kapanır.'
+  },
+  halk_simit: {
+    id: 'halk_simit',
+    name: 'Halk Ekmek Simidi (90 g)',
+    priceTL: 14.0,
+    category: 'food',
+    caloriesKcal: 290,
+    hydrationDelta: -2,
+    moraleDelta: 2,
+    description: 'Uygun fiyatlı sabah simidi.'
+  },
+  firin_ekmek: {
+    id: 'firin_ekmek',
+    name: 'Sıcak Fırın Ekmeği (200 g)',
+    priceTL: 17.5,
+    category: 'food',
+    caloriesKcal: 510,
+    hydrationDelta: -2,
+    tempBonusC: 0.1,
+    moraleDelta: 3,
+    description: 'Halk Ekmek kapalıyken her mahalle fırınında bulunur.'
+  },
+  sokak_simidi: {
+    id: 'sokak_simidi',
+    name: 'Taze Sokak Simidi (100 g)',
+    priceTL: 30.0,
+    category: 'food',
+    caloriesKcal: 320,
+    moraleDelta: 4,
+    description: 'Kavrulmuş susamlı simit; bazen yayalar para yerine doğrudan ikram eder.'
+  },
+  sicak_cay: {
+    id: 'sicak_cay',
+    name: 'İnce Belli Sıcak Çay',
+    priceTL: 30.0,
+    category: 'drink',
+    caloriesKcal: 25,
+    hydrationDelta: 12,
+    tempBonusC: 0.38,
+    moraleDelta: 6,
+    description: 'Soğuk stresi ve hafif hipotermide çekirdek vücut ısısını hızla destekler.'
+  },
+  pet_su: {
+    id: 'pet_su',
+    name: 'Pet Su (0,5 L)',
+    priceTL: 12.0,
+    category: 'drink',
+    hydrationDelta: 28,
+    grantsEmptyBottle: true,
+    description: 'İçtikten sonra boş şişeyi saklayıp Cami Şadırvanından ücretsiz doldurabilirsin.'
+  },
+  mercimek_corbasi: {
+    id: 'mercimek_corbasi',
+    name: 'Esnaf Mercimek Çorbası (Az + Ekmek)',
+    priceTL: 100.0,
+    category: 'food',
+    caloriesKcal: 580,
+    hydrationDelta: 18,
+    tempBonusC: 0.75,
+    moraleDelta: 12,
+    description: 'Dondurucu gecede hem kalori açığını kapatır hem de iç ısıyı toparlar.'
+  },
+  hurda_cuvali: {
+    id: 'hurda_cuvali',
+    name: 'Büyük Boy Hurda Çuvalı',
+    priceTL: 35.0,
+    category: 'tool',
+    carryBonusKg: 14,
+    description: 'Hurda ve karton taşıma kapasitesini 8 kg’dan 22 kg’a çıkarır.'
+  },
+  el_arabasi: {
+    id: 'el_arabasi',
+    name: 'İkinci El Çekçekli Hurda Arabası',
+    priceTL: 420.0,
+    category: 'tool',
+    carryBonusKg: 43,
+    description: 'Profesyonel geri dönüşüm toplama aracı; kapasiteyi 65 kg seviyesine taşır.'
+  },
+  ikinci_el_kazak: {
+    id: 'ikinci_el_kazak',
+    name: 'İkinci El Yün Kazak',
+    priceTL: 140.0,
+    category: 'clothing',
+    cloBonus: 0.38,
+    moraleDelta: 5,
+    description: 'Kıyafet yalıtımını (+0.38 clo) artırarak titreme ve kalori kaybını azaltır.'
+  },
+  kislik_mont: {
+    id: 'kislik_mont',
+    name: 'Kalın Su İtici Kışlık Mont',
+    priceTL: 550.0,
+    category: 'clothing',
+    cloBonus: 0.85,
+    moraleDelta: 15,
+    description: 'Sıfırın altındaki kış gecelerinde hayatta kalmanın temel güvencesi (+0.85 clo).'
+  },
+  mendil_paketi_10lu: {
+    id: 'mendil_paketi_10lu',
+    name: '10’lu Toptan Kağıt Mendil Paketi',
+    priceTL: 45.0,
+    category: 'trade',
+    description: 'Dilencilikten yarı-seyyar satıcılığa geçiş sermayesi. Tanesi 15 TL’den satılır.'
+  }
+};
+
+const NEIGHBORHOODS = {
+  meydan_cami: {
+    id: 'meydan_cami',
+    index: 1,
+    name: 'Cumhuriyet Meydanı ve Cami Önü',
+    subtitle: 'Yüksek yaya akışı ve ücretsiz şadırvan; ancak zabıta devriyesi çok sık.',
+    zabitaHourlyRisk: 0.28,
+    nightRobberyRisk: 0.10,
+    windExposure: 0.85,
+    baseFootTrafficPerHour: 230,
+    wealthMultiplier: 1.15,
+    skyTintHex: 0x1b2838,
+    groundHex: 0x3a4048,
+    spots: [
+      {
+        id: 'spot_halk_ekmek',
+        name: 'Halk Ekmek Büfesi',
+        kind: 'halk_ekmek',
+        x: -11,
+        z: -1.8,
+        openHour: 7,
+        closeHour: 18,
+        shelteredRoof: true,
+        heatAuraC: 0.5,
+        signText: 'HALK EKMEK',
+        accentHex: 0xe09f3e
+      },
+      {
+        id: 'spot_sadirvan',
+        name: 'Merkez Cami Şadırvanı',
+        kind: 'fountain',
+        x: 0,
+        z: -2.0,
+        openHour: 5,
+        closeHour: 23,
+        shelteredRoof: true,
+        heatAuraC: 0.0,
+        signText: 'ŞADIRVAN',
+        accentHex: 0x4ea8de
+      },
+      {
+        id: 'spot_meydan_cop',
+        name: 'Meydan Atık Konteyneri',
+        kind: 'dumpster',
+        x: 11.5,
+        z: -1.6,
+        openHour: 0,
+        closeHour: 24,
+        shelteredRoof: false,
+        heatAuraC: 0,
+        signText: 'ATIK',
+        accentHex: 0x5c677d
+      }
+    ]
+  },
+  esnaf_carsisi: {
+    id: 'esnaf_carsisi',
+    index: 2,
+    name: 'Esnaf Çarşısı ve Fırınlar Sokağı',
+    subtitle: 'Sıcak fırın havası, akşam kuru karton bolluğu ve esnaf güveniyle yevmiye şansı.',
+    zabitaHourlyRisk: 0.13,
+    nightRobberyRisk: 0.07,
+    windExposure: 0.40,
+    baseFootTrafficPerHour: 165,
+    wealthMultiplier: 1.05,
+    skyTintHex: 0x202634,
+    groundHex: 0x423d38,
+    spots: [
+      {
+        id: 'spot_firin',
+        name: 'Bereket Odun Fırını',
+        kind: 'bakery',
+        x: -10.5,
+        z: -1.9,
+        openHour: 6,
+        closeHour: 22,
+        shelteredRoof: true,
+        heatAuraC: 2.8,
+        signText: 'ODUN FIRINI',
+        accentHex: 0xf4a261
+      },
+      {
+        id: 'spot_corbaci',
+        name: 'Kanaat Esnaf Çorbacısı',
+        kind: 'soup_shop',
+        x: 0.5,
+        z: -1.9,
+        openHour: 6,
+        closeHour: 23,
+        shelteredRoof: true,
+        heatAuraC: 2.2,
+        signText: 'ÇORBACI',
+        accentHex: 0xe76f51
+      },
+      {
+        id: 'spot_cay_ocagi',
+        name: 'Çınar Çay Ocağı',
+        kind: 'tea_stall',
+        x: 9.5,
+        z: -1.8,
+        openHour: 7,
+        closeHour: 21,
+        shelteredRoof: true,
+        heatAuraC: 1.8,
+        signText: 'ÇAY OCAĞI',
+        accentHex: 0xd62828
+      },
+      {
+        id: 'spot_carsi_karton',
+        name: 'Dükkan Arkası Karton İstifi',
+        kind: 'dumpster',
+        x: 15.0,
+        z: -1.5,
+        openHour: 0,
+        closeHour: 24,
+        shelteredRoof: true,
+        heatAuraC: 0,
+        signText: 'KARTON',
+        accentHex: 0xb08968
+      }
+    ]
+  },
+  sanayi_hurda: {
+    id: 'sanayi_hurda',
+    index: 3,
+    name: 'Eski Sanayi ve Hurdacılar Sitesi',
+    subtitle: 'Dilencilik işlemez; topladığın karton, kağıt ve kutuları nakde çevirme merkezi.',
+    zabitaHourlyRisk: 0.04,
+    nightRobberyRisk: 0.14,
+    windExposure: 0.75,
+    baseFootTrafficPerHour: 48,
+    wealthMultiplier: 0.8,
+    skyTintHex: 0x1b2226,
+    groundHex: 0x353738,
+    spots: [
+      {
+        id: 'spot_hurdaci',
+        name: 'Özdemir Hurda & Kağıt Kantar',
+        kind: 'scrap_yard',
+        x: -7.5,
+        z: -1.9,
+        openHour: 8,
+        closeHour: 20,
+        shelteredRoof: true,
+        heatAuraC: 1.0,
+        signText: 'HURDA TARTIM',
+        accentHex: 0x90be6d
+      },
+      {
+        id: 'spot_hirdavat',
+        name: 'Spotçu & Hırdavat (Çuval / Kıyafet / Mendil)',
+        kind: 'hardware',
+        x: 4.5,
+        z: -1.9,
+        openHour: 8,
+        closeHour: 20,
+        shelteredRoof: true,
+        heatAuraC: 1.2,
+        signText: 'SPOT & TOPTAN',
+        accentHex: 0xf9c74f
+      },
+      {
+        id: 'spot_sanayi_konteyner',
+        name: 'Matbaa ve Sanayi Atık Konteyneri',
+        kind: 'dumpster',
+        x: 13.5,
+        z: -1.5,
+        openHour: 0,
+        closeHour: 24,
+        shelteredRoof: false,
+        heatAuraC: 0,
+        signText: 'MATBAA ATIK',
+        accentHex: 0x6d597a
+      }
+    ]
+  },
+  altgecit_barinak: {
+    id: 'altgecit_barinak',
+    index: 4,
+    name: 'Yaya Altgeçidi ve Belediye Kış Barınağı',
+    subtitle: 'Yağmurdan tam koruma ve saat 19:30–21:00 arası sıcak belediye barınağı.',
+    zabitaHourlyRisk: 0.06,
+    nightRobberyRisk: 0.18,
+    windExposure: 0.95,
+    baseFootTrafficPerHour: 95,
+    wealthMultiplier: 0.9,
+    skyTintHex: 0x141b24,
+    groundHex: 0x2f353d,
+    spots: [
+      {
+        id: 'spot_barinak',
+        name: 'Belediye Geçici Kış Barınağı',
+        kind: 'shelter',
+        x: -6.0,
+        z: -1.9,
+        openHour: 19,
+        closeHour: 21,
+        shelteredRoof: true,
+        heatAuraC: 3.5,
+        signText: 'KIŞ BARINAĞI',
+        accentHex: 0x43aa8b
+      },
+      {
+        id: 'spot_altgecit_kose',
+        name: 'Altgeçit Kuytu Köşe',
+        kind: 'dumpster',
+        x: 8.5,
+        z: -1.6,
+        openHour: 0,
+        closeHour: 24,
+        shelteredRoof: true,
+        heatAuraC: 0.4,
+        signText: 'ALTGEÇİT',
+        accentHex: 0x577590
+      }
+    ]
+  }
+};
+
+/**
+ * Günün saatine (0..23) göre gerçekçi şehir yaya yoğunluğu çarpanı.
+ * Sabah işe gidiş (08:00), öğle/cuma (12:00-13:30) ve akşam iş çıkışı (17:00-19:00) zirve yapar.
+ */
+function getHourlyFootTrafficMultiplier(hourFloat) {
+  const h = ((hourFloat % 24) + 24) % 24;
+  if (h < 5.5) return 0.06;
+  if (h < 7.0) return 0.30;
+  if (h < 9.5) return 1.25;  // Sabah işe gidiş
+  if (h < 12.0) return 0.85;
+  if (h < 14.0) return 1.35; // Öğle molası & cami yoğunluğu
+  if (h < 16.5) return 0.95;
+  if (h < 19.5) return 1.45; // Akşam iş çıkışı zirvesi
+  if (h < 22.0) return 0.55;
+  return 0.15;
+}
+
+/**
+ * Aralık ayı Türkiye iç kesim / büyükşehir gerçekçi saatlik hava sıcaklığı (°C).
+ */
+function getAmbientTemperatureC(hourFloat, weather) {
+  const h = ((hourFloat % 24) + 24) % 24;
+  // En soğuk saat 05:00 (-1.5°C baz), en sıcak saat 14:30 (+8.5°C baz)
+  const diurnal = Math.sin(((h - 9.0) / 24) * Math.PI * 2);
+  let baseC = 3.5 + diurnal * 4.8;
+  if (weather === 'rain') baseC -= 1.2;
+  if (weather === 'snow') baseC -= 4.2;
+  if (weather === 'overcast') baseC -= 0.6;
+  return Math.round(baseC * 10) / 10;
+}
+
+// --- src/core/GameEngine.ts ---
+
+
+
+
+
+
+
+
+
+class GameEngine {
+  state;
+  eventQueue = [];
+  zabitaAccumulator = 0;
+
+  constructor(initial) {
+    this.state = initial ? structuredClone(initial) : GameEngine.createFreshState();
+  }
+
+  static createFreshState() {
+    return {
+      day: 1,
+      hourFloat: 8.25, // 08:15 Sabah soğuğu
+      neighborhoodId: 'meydan_cami',
+      weather: 'overcast',
+      windKmh: 12,
+      playerX: -3.5,
+      playerZ: -0.4,
+      isBegging: false,
+      beggingPosture: 'cardboard_sign',
+      isShelteredUnderRoof: false,
+      localHeatBonusC: 0,
+      isShivering: false,
+      gameOverReason: null,
+      escapedStreets: false,
+      physiology: {
+        coreTempC: 36.6,
+        caloriesKcal: 960,
+        hydrationPct: 68,
+        fatiguePct: 24,
+        hygienePct: 48,
+        wetnessPct: 8,
+        moralePct: 55
+      },
+      economy: {
+        pocketCashTL: 15.0,
+        hiddenCashTL: 0.0,
+        cardboardKg: 0.5,
+        scrapPaperKg: 0.0,
+        recyclableKg: 0.0,
+        maxCarryKg: 8.0
+      },
+      inventory: {
+        clothingClo: 0.55, // İnce yıpranmış ceket + gömlek
+        hasEmptyBottle: false,
+        filledWaterBottles: 0,
+        tissueUnits: 0,
+        hasSack: false,
+        hasCart: false,
+        hasSweater: false,
+        hasWinterCoat: false
+      },
+      social: {
+        artisanTrust: 15,
+        zabitaHeat: 10,
+        totalDonationsCount: 0
+      },
+      flags: {
+        askedBakeryToday: false,
+        askedSoupToday: false,
+        workedShiftToday: false,
+        helpedTeaStallToday: false
+      },
+      notebook: [
+        {
+          id: 'init_1',
+          day: 1,
+          timeStr: '08:15',
+          category: 'survival',
+          text: 'Cebimde 15 TL ile kış sabahındayım. Halk Ekmek 12,50 TL (640 kcal). Cami şadırvanından ücretsiz su içebilirim.'
+        },
+        {
+          id: 'init_2',
+          day: 1,
+          timeStr: '08:15',
+          category: 'warning',
+          text: 'Gece beton üstünde donmamak için en az 2.0 kg kuru karton ayırmalı veya 19:00–21:00 arası Belediye Kış Barınağına yetişmeliyim.'
+        }
+      ]
+    };
+  }
+
+  getState() {
+    return this.state;
+  }
+
+  setState(next) {
+    this.state = structuredClone(next);
+  }
+
+  drainEvents() {
+    const out = this.eventQueue.slice();
+    this.eventQueue.length = 0;
+    return out;
+  }
+
+  pushEvent(ev) {
+    this.eventQueue.push(ev);
+  }
+
+  addNotebookEntry(text, category) {
+    const exists = this.state.notebook.some((n) => n.text === text && n.day === this.state.day);
+    if (exists) return;
+    this.state.notebook.unshift({
+      id: `nb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      day: this.state.day,
+      timeStr: this.formatClock(),
+      category,
+      text
+    });
+    if (this.state.notebook.length > 40) {
+      this.state.notebook.length = 40;
+    }
+  }
+
+  formatClock() {
+    const totalMinutes = Math.floor(((this.state.hourFloat % 24) + 24) % 24 * 60);
+    const hh = Math.floor(totalMinutes / 60);
+    const mm = totalMinutes % 60;
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+
+  getCurrentNeighborhood() {
+    return NEIGHBORHOODS[this.state.neighborhoodId];
+  }
+
+  getCurrentCarryKg() {
+    const e = this.state.economy;
+    return +(e.cardboardKg + e.scrapPaperKg + e.recyclableKg).toFixed(2);
+  }
+
+  getSpendableCash() {
+    return +(this.state.economy.pocketCashTL + this.state.economy.hiddenCashTL).toFixed(2);
+  }
+
+  spendCash(amountTL) {
+    if (this.getSpendableCash() + 1e-6 < amountTL) return false;
+    if (this.state.economy.pocketCashTL >= amountTL) {
+      this.state.economy.pocketCashTL = +(this.state.economy.pocketCashTL - amountTL).toFixed(2);
+    } else {
+      const rem = amountTL - this.state.economy.pocketCashTL;
+      this.state.economy.pocketCashTL = 0;
+      this.state.economy.hiddenCashTL = Math.max(0, +(this.state.economy.hiddenCashTL - rem).toFixed(2));
+    }
+    return true;
+  }
+
+  /**
+   * Hissedilen ortam sıcaklığı (Wind-Chill + saçak/rüzgar koruması + vitrin/fırın ısı halesi).
+   */
+  getEffectiveAmbientTempC() {
+    const nb = this.getCurrentNeighborhood();
+    const airC = getAmbientTemperatureC(this.state.hourFloat, this.state.weather);
+    const shelterFactor = this.state.isShelteredUnderRoof ? 0.65 : 0.0;
+    const effectiveWind = this.state.windKmh * nb.windExposure * (1 - shelterFactor);
+    const windChillDrop = 0.22 * Math.sqrt(Math.max(0, effectiveWind));
+    return +(airC - windChillDrop + this.state.localHeatBonusC).toFixed(1);
+  }
+
+  /**
+   * Hareket hızı çarpanı: hafif/orta hipotermi, aşırı yorgunluk ve ağır hurda yükü hızı düşürür.
+   */
+  getMovementSpeedMultiplier() {
+    let mult = 1.0;
+    const p = this.state.physiology;
+    if (p.coreTempC < 32.0) mult *= 0.45;
+    else if (p.coreTempC < 35.0) mult *= 0.75;
+    if (p.fatiguePct > 85) mult *= 0.72;
+    const loadRatio = this.getCurrentCarryKg() / Math.max(1, this.state.economy.maxCarryKg);
+    if (loadRatio > 0.8) mult *= 0.85;
+    return mult;
+  }
+
+  /**
+   * Gerçek zamanlı simülasyon adımı.
+   * Varsayılan ölçek: 1 gerçek saniye = 1 oyun dakikası (1/60 oyun saati).
+   */
+  stepSimulation(gameHoursDelta, isWalking) {
+    if (this.state.gameOverReason || this.state.escapedStreets || gameHoursDelta <= 0) return;
+
+    const prevHour = this.state.hourFloat;
+    this.state.hourFloat += gameHoursDelta;
+    if (this.state.hourFloat >= 24) {
+      const daysPassed = Math.floor(this.state.hourFloat / 24);
+      this.state.hourFloat %= 24;
+      this.state.day += daysPassed;
+      this.onNewDay();
+    }
+
+    // Hava durumu dinamik geçişi (her 4 saatlik dilim sınırında kontrol)
+    if (Math.floor(prevHour / 4) !== Math.floor(this.state.hourFloat / 4)) {
+      this.rollWeatherShift();
+    }
+
+    const p = this.state.physiology;
+    const inv = this.state.inventory;
+
+    // 1. Islaklık değişimi (Yağmur/kar altında saçaksız kalmak ıslatır; kuru/sıcak yerde kurur)
+    if ((this.state.weather === 'rain' || this.state.weather === 'snow') && !this.state.isShelteredUnderRoof) {
+      const wetRate = this.state.weather === 'rain' ? 42 : 24; // % / saat
+      const coatResist = inv.hasWinterCoat ? 0.45 : 1.0;
+      p.wetnessPct = clamp(p.wetnessPct + wetRate * coatResist * gameHoursDelta, 0, 100);
+    } else {
+      const dryRate = 12 + Math.max(0, this.state.localHeatBonusC * 6);
+      p.wetnessPct = clamp(p.wetnessPct - dryRate * gameHoursDelta, 0, 100);
+    }
+
+    // 2. Kalori yakımı (Mifflin-St Jeor BMR * MET + yük maliyeti)
+    let met = 1.35;
+    if (this.state.isBegging) met = 1.25;
+    else if (isWalking) {
+      const loadPenalty = 1 + 0.008 * this.getCurrentCarryKg();
+      met = 2.75 * loadPenalty;
+    }
+
+    // 3. Termal denge ve Titreme Termogenezi (PMC11486477 & StatPearls Hipotermi Modeli)
+    const tEff = this.getEffectiveAmbientTempC();
+    const wetness01 = p.wetnessPct / 100;
+    const groundCardboardBonus = (this.state.isBegging && this.state.economy.cardboardKg >= 1.5) ? 0.25 : 0;
+    // Islak kıyafet 5°C'de ısı kaybını 2 katına çıkarır -> yalıtımı 1 / (1 + wetness) oranında böler
+    const effectiveClo = (inv.clothingClo + groundCardboardBonus) / (1 + 1.0 * wetness01);
+    const thermoneutralC = 26.5 - 14.2 * effectiveClo;
+
+    let shiveringExtraKcalPerHour = 0;
+    this.state.isShivering = false;
+
+    if (tEff < thermoneutralC) {
+      let hourlyHeatLossC = (thermoneutralC - tEff) / (17.5 * (0.42 + effectiveClo));
+      if (isWalking) {
+        // Yürüyüş kas ısısı ısı kaybını kısmen dengeler
+        hourlyHeatLossC *= 0.62;
+      }
+
+      // Titreme savunması: 32°C <= T_core < 35.8°C ve yeterli kalori (>250 kcal) varsa
+      if (p.coreTempC < 35.8 && p.coreTempC >= 31.8 && p.caloriesKcal > 250) {
+        this.state.isShivering = true;
+        const intensity = clamp((35.8 - p.coreTempC) / 3.5, 0.25, 1.0);
+        shiveringExtraKcalPerHour = 135 + 140 * intensity;
+        hourlyHeatLossC *= 0.28; // Titreme ısı düşüşünü %72 frenler ama kaloriyi eritir
+      }
+
+      p.coreTempC = clamp(p.coreTempC - hourlyHeatLossC * gameHoursDelta, 28.0, 37.2);
+    } else {
+      // Sıcak ortamda normal 36.8°C'ye toparlanma
+      const warmRate = 0.85 + this.state.localHeatBonusC * 0.25;
+      p.coreTempC = clamp(p.coreTempC + warmRate * gameHoursDelta, 28.0, 36.9);
+    }
+
+    const hourlyKcal = REAL_WORLD_ECONOMY.BMR_KCAL_PER_HOUR * met + shiveringExtraKcalPerHour;
+    p.caloriesKcal = clamp(p.caloriesKcal - hourlyKcal * gameHoursDelta, 0, 2800);
+
+    // 4. Su, Yorgunluk, Hijyen ve Moral
+    const waterDrain = isWalking ? 5.2 : 3.6;
+    p.hydrationPct = clamp(p.hydrationPct - waterDrain * gameHoursDelta, 0, 100);
+    p.fatiguePct = clamp(p.fatiguePct + (isWalking ? 4.8 : 3.2) * gameHoursDelta, 0, 100);
+    p.hygienePct = clamp(p.hygienePct - 1.15 * gameHoursDelta, 0, 100);
+
+    if (this.state.isBegging && this.state.beggingPosture === 'verbal_plea') {
+      p.moralePct = clamp(p.moralePct - 2.6 * gameHoursDelta, 0, 100);
+    } else if (p.coreTempC < 34.5 || p.caloriesKcal < 300) {
+      p.moralePct = clamp(p.moralePct - 3.0 * gameHoursDelta, 0, 100);
+    }
+
+    // 5. Zabıta Devriyesi Kontrolü (Yalnızca aktif dilenirken veya tezgah açmışken)
+    if (this.state.isBegging) {
+      this.zabitaAccumulator += gameHoursDelta;
+      if (this.zabitaAccumulator >= 0.12) { // Her ~7 oyun dakikasında bir devriye zar atışı
+        const dtChunk = this.zabitaAccumulator;
+        this.zabitaAccumulator = 0;
+        this.checkZabitaPatrol(dtChunk);
+      }
+    }
+
+    // 6. Kritik Hayati Çöküş Kontrolü
+    if (p.coreTempC <= 29.0) {
+      this.handleMedicalCollapse('Ağır hipotermi (vücut sıcaklığı 29°C altına düştü). Sokakta bilincini kaybettin ve ambulansla acil servise kaldırıldın.');
+    } else if (p.hydrationPct <= 0) {
+      this.handleMedicalCollapse('Ağır dehidrasyon nedeniyle sokakta bayıldın. Acil serviste serum takılarak hayata döndürüldün.');
+    } else if (p.caloriesKcal <= 0 && p.fatiguePct >= 98) {
+      this.handleMedicalCollapse('Tam enerji tükenmesi ve açlık baygınlığı geçirdin.');
+    }
+  }
+
+  handleMedicalCollapse(reason) {
+    // Gerçekçi kurtarma: ölmezsin ama o anki açık paran/hurdan sokakta kaybolur ve ertesi sabah taburcu edilirsin
+    this.state.isBegging = false;
+    this.state.economy.pocketCashTL = 0;
+    this.state.economy.cardboardKg = 0;
+    this.state.economy.scrapPaperKg = 0;
+    this.state.physiology.coreTempC = 36.4;
+    this.state.physiology.caloriesKcal = 650;
+    this.state.physiology.hydrationPct = 70;
+    this.state.physiology.fatiguePct = 35;
+    this.state.physiology.wetnessPct = 0;
+    this.state.physiology.moralePct = Math.max(15, this.state.physiology.moralePct - 20);
+    this.state.hourFloat = 8.0;
+    this.state.day += 1;
+    this.onNewDay();
+
+    this.pushEvent({
+      type: 'warning',
+      text: `${reason} Sabah acil servisten taburcu edildin; açıktaki paran ve hurdan sokakta kaldı.`
+    });
+    this.addNotebookEntry(
+      'Acil servise kaldırıldım. Gizli zulamdaki para kurtuldu ama sokakta kalan malzemelerim gitti.',
+      'warning'
+    );
+  }
+
+  onNewDay() {
+    this.state.flags.askedBakeryToday = false;
+    this.state.flags.askedSoupToday = false;
+    this.state.flags.workedShiftToday = false;
+    this.state.flags.helpedTeaStallToday = false;
+    this.state.social.zabitaHeat = Math.max(0, this.state.social.zabitaHeat - 25);
+  }
+
+  rollWeatherShift() {
+    const r = Math.random();
+    if (r < 0.34) this.state.weather = 'clear_cold';
+    else if (r < 0.66) this.state.weather = 'overcast';
+    else if (r < 0.88) this.state.weather = 'rain';
+    else this.state.weather = 'snow';
+    this.state.windKmh = Math.round(6 + Math.random() * 18);
+  }
+
+  /**
+   * Sahneden oyuncunun yanından geçen her gerçek 3B yaya ajanı (Passerby) için
+   * akademik saha verilerine (1/59 baz dönüşüm) dayalı bağış/satış değerlendirmesi.
+   */
+  evaluatePasserbyInteraction(demographic) {
+    if (!this.state.isBegging) return { donated: false, amountTL: 0 };
+
+    const nb = this.getCurrentNeighborhood();
+    const p = this.state.physiology;
+
+    // Mendil satışı seçili ama mendil kalmadıysa otomatik karton dövize düşer
+    if (this.state.beggingPosture === 'sell_tissues' && this.state.inventory.tissueUnits <= 0) {
+      this.state.beggingPosture = 'cardboard_sign';
+    }
+
+    let prob = REAL_WORLD_ECONOMY.BASE_PANHANDLING_CONVERSION * nb.wealthMultiplier;
+
+    // 1. Demografi çarpanı (Spears çalışması: 25-49 yaş çalışan yetişkinler ana bağışçı grubudur)
+    if (demographic === 'working_adult') prob *= 1.55;
+    else if (demographic === 'youth') prob *= 0.58;
+    else if (demographic === 'elder') {
+      prob *= this.state.neighborhoodId === 'meydan_cami' ? 1.38 : 0.85;
+    }
+
+    // 2. Hijyen çan eğrisi (Aşırı koku kaçırır; aşırı şıklık şüphe uyandırır)
+    if (p.hygienePct < 20) prob *= 0.45;
+    else if (p.hygienePct < 35) prob *= 0.95;
+    else if (p.hygienePct <= 68) prob *= 1.18;
+    else if (p.hygienePct > 82 && this.state.beggingPosture !== 'sell_tissues') prob *= 0.58;
+
+    // 3. Duruş / yaklaşım çarpanı
+    switch (this.state.beggingPosture) {
+      case 'silent_sit':
+        prob *= 0.90;
+        break;
+      case 'cardboard_sign':
+        prob *= this.state.economy.cardboardKg >= 0.2 ? 1.18 : 0.95;
+        break;
+      case 'verbal_plea':
+        prob *= p.coreTempC < 34.5 ? 1.25 : 1.45;
+        break;
+      case 'sell_tissues':
+        prob *= 1.90;
+        break;
+    }
+
+    // 4. Hava durumu empatisi
+    if (this.state.weather === 'rain') prob *= 1.28;
+    else if (this.state.weather === 'snow') prob *= 1.42;
+
+    // Sahnede görsel olarak temsil edilen yaya sayısı gerçek saatlik akışın örneklemi olduğundan
+    // örnekleme ölçek katsayısı (her görsel yaya ~4 gerçek şehir yayasını temsil eder)
+    const visualSamplingScale = 3.8;
+    const finalProb = clamp(prob * visualSamplingScale, 0.005, 0.42);
+
+    if (Math.random() > finalProb) {
+      if (p.hygienePct < 18 && Math.random() < 0.25) {
+        return { donated: false, amountTL: 0, reactionText: 'Yüzünü buruşturup uzaklaştı' };
+      }
+      return { donated: false, amountTL: 0 };
+    }
+
+    // Mendil satışı gerçekleştiyse
+    if (this.state.beggingPosture === 'sell_tissues' && this.state.inventory.tissueUnits > 0) {
+      this.state.inventory.tissueUnits -= 1;
+      const saleTL = REAL_WORLD_ECONOMY.TISSUE_SINGLE_SALE_TL;
+      this.state.economy.pocketCashTL = +(this.state.economy.pocketCashTL + saleTL).toFixed(2);
+      this.state.physiology.moralePct = clamp(this.state.physiology.moralePct + 1.5, 0, 100);
+      this.state.social.totalDonationsCount += 1;
+      this.pushEvent({
+        type: 'donation',
+        amountTL: saleTL,
+        text: `Bir yaya kağıt mendil aldı (+${saleTL} TL · Kalan mendil: ${this.state.inventory.tissueUnits})`
+      });
+      return { donated: true, amountTL: saleTL, reactionText: `+${saleTL} TL (Mendil)` };
+    }
+
+    // Ayni yardım (%12 ihtimalle nakit yerine doğrudan sıcak simit ikramı)
+    const roll = Math.random();
+    if (roll < 0.12) {
+      this.state.physiology.caloriesKcal = clamp(this.state.physiology.caloriesKcal + 320, 0, 2800);
+      this.state.physiology.moralePct = clamp(this.state.physiology.moralePct + 5, 0, 100);
+      this.pushEvent({
+        type: 'good',
+        text: 'Merhametli bir yaya kese kağıdında taze simit bıraktı (+320 kcal).'
+      });
+      return { donated: true, amountTL: 0, giftedItemName: 'Simit', reactionText: 'Simit verdi!' };
+    }
+
+    // 2026 TL bağış dağılımı
+    let amount = 5;
+    if (roll < 0.50) amount = 5;
+    else if (roll < 0.74) amount = 10;
+    else if (roll < 0.91) amount = 20;
+    else if (roll < 0.98) amount = 50;
+    else amount = 100;
+
+    this.state.economy.pocketCashTL = +(this.state.economy.pocketCashTL + amount).toFixed(2);
+    this.state.social.totalDonationsCount += 1;
+    this.pushEvent({
+      type: 'donation',
+      amountTL: amount,
+      text: `Karton kutuya ${amount} TL bırakıldı.`
+    });
+    return { donated: true, amountTL: amount, reactionText: `+${amount} TL` };
+  }
+
+  checkZabitaPatrol(hoursElapsed) {
+    const nb = this.getCurrentNeighborhood();
+    let postureRisk = 1.0;
+    if (this.state.beggingPosture === 'silent_sit') postureRisk = 0.65;
+    if (this.state.beggingPosture === 'verbal_plea') postureRisk = 2.15;
+    if (this.state.beggingPosture === 'sell_tissues') postureRisk = 1.25;
+
+    // Gece 23:00 - 06:30 arası zabıta devriyesi çok düşüktür
+    const nightFactor = (this.state.hourFloat >= 23 || this.state.hourFloat < 6.5) ? 0.2 : 1.0;
+    const chance = nb.zabitaHourlyRisk * postureRisk * nightFactor * hoursElapsed;
+
+    if (Math.random() < chance) {
+      const confiscated = this.state.economy.pocketCashTL;
+      this.state.economy.pocketCashTL = 0;
+      this.state.isBegging = false;
+      this.state.physiology.moralePct = clamp(this.state.physiology.moralePct - 10, 0, 100);
+      this.state.social.zabitaHeat = clamp(this.state.social.zabitaHeat + 20, 0, 100);
+
+      if (confiscated > 0) {
+        this.pushEvent({
+          type: 'zabita',
+          text: `Zabıta devriyesi! Kabahatler Kanunu Md. 33 tutanağıyla açıktaki ${confiscated.toFixed(2)} TL parana el konuldu. (Zuladaki ${this.state.economy.hiddenCashTL.toFixed(2)} TL güvende kaldı!)`
+        });
+        this.addNotebookEntry(
+          `Zabıta açıktaki ${confiscated.toFixed(0)} TL hasılata el koydu. Parayı biriktirmeden [Z] tuşuyla zulaya aktarmalıyım.`,
+          'warning'
+        );
+      } else {
+        this.pushEvent({
+          type: 'zabita',
+          text: 'Zabıta memuru kaldırımdan kalkman için uyardı; önünde para olmadığı için işlem yapmadan uzaklaştırdı.'
+        });
+      }
+    }
+  }
+
+  toggleBegging() {
+    this.state.isBegging = !this.state.isBegging;
+    if (this.state.isBegging) {
+      return `Kaldırıma oturdun (${this.getPostureLabel()}). Hareket tuşuna basarsan güvenle ayağa kalkarsın.`;
+    }
+    return 'Ayağa kalktın.';
+  }
+
+  cycleBeggingPosture() {
+    const order = ['silent_sit', 'cardboard_sign', 'verbal_plea', 'sell_tissues'];
+    const idx = order.indexOf(this.state.beggingPosture);
+    let next = order[(idx + 1) % order.length];
+    if (next === 'sell_tissues' && this.state.inventory.tissueUnits <= 0) {
+      next = 'silent_sit';
+    }
+    this.state.beggingPosture = next;
+    return `Yaklaşım değiştirildi: ${this.getPostureLabel()}`;
+  }
+
+  getPostureLabel() {
+    switch (this.state.beggingPosture) {
+      case 'silent_sit':
+        return 'Sessiz Oturuş (Düşük zabıta riski)';
+      case 'cardboard_sign':
+        return 'Karton Döviz: "İş & Ekmek" (Dengeli)';
+      case 'verbal_plea':
+        return 'Sözlü İsteme (Yüksek gelir, 2.2x Zabıta riski)';
+      case 'sell_tissues':
+        return `Mendil Satışı (${this.state.inventory.tissueUnits} adet kaldı)`;
+    }
+  }
+
+  stashPocketCash() {
+    const room = REAL_WORLD_ECONOMY.MAX_HIDDEN_STASH_TL - this.state.economy.hiddenCashTL;
+    if (room <= 0.01) {
+      return `Gizli zula dolu (Maks. ${REAL_WORLD_ECONOMY.MAX_HIDDEN_STASH_TL} TL). Fazlasını gıda veya ekipmana yatırmalısın.`;
+    }
+    if (this.state.economy.pocketCashTL <= 0.01) {
+      return 'Açıkta zulaya aktarılacak nakit yok.';
+    }
+    const move = Math.min(room, this.state.economy.pocketCashTL);
+    this.state.economy.pocketCashTL = +(this.state.economy.pocketCashTL - move).toFixed(2);
+    this.state.economy.hiddenCashTL = +(this.state.economy.hiddenCashTL + move).toFixed(2);
+    return `${move.toFixed(2)} TL ayakkabı içindeki gizli zulaya saklandı (Zabıta el koyamaz).`;
+  }
+
+  drinkCarriedWater() {
+    if (this.state.inventory.filledWaterBottles <= 0) {
+      return 'Çantanda dolu su şişesi yok. Cami şadırvanından doldurabilir veya Pet Su alabilirsin.';
+    }
+    this.state.inventory.filledWaterBottles -= 1;
+    this.state.inventory.hasEmptyBottle = true;
+    this.state.physiology.hydrationPct = clamp(this.state.physiology.hydrationPct + 32, 0, 100);
+    return 'Çantandaki şişeden su içtin (+%32 Su). Boş şişeyi şadırvanda tekrar doldurabilirsin.';
+  }
+
+  buyAndConsume(itemId) {
+    const item = ITEMS[itemId];
+    if (!item) return;
+    if (!this.spendCash(item.priceTL)) {
+      this.pushEvent({ type: 'warning', text: `Yetersiz nakit (${item.priceTL.toFixed(2)} TL gerekiyor).` });
+      return;
+    }
+    const p = this.state.physiology;
+    if (item.caloriesKcal) p.caloriesKcal = clamp(p.caloriesKcal + item.caloriesKcal, 0, 2800);
+    if (item.hydrationDelta) p.hydrationPct = clamp(p.hydrationPct + item.hydrationDelta, 0, 100);
+    if (item.tempBonusC) p.coreTempC = clamp(p.coreTempC + item.tempBonusC, 28, 37.0);
+    if (item.moraleDelta) p.moralePct = clamp(p.moralePct + item.moraleDelta, 0, 100);
+    if (item.grantsEmptyBottle) this.state.inventory.hasEmptyBottle = true;
+
+    this.pushEvent({
+      type: 'good',
+      text: `${item.name} tüketildi (-${item.priceTL.toFixed(2)} TL).`
+    });
+  }
+
+  useFountain(mode) {
+    const p = this.state.physiology;
+    if (mode === 'drink') {
+      p.hydrationPct = clamp(p.hydrationPct + 35, 0, 100);
+      this.pushEvent({ type: 'good', text: 'Şadırvandan soğuk su içtin (+%35 Su).' });
+    } else if (mode === 'refill') {
+      if (this.state.inventory.hasEmptyBottle && this.state.inventory.filledWaterBottles < 2) {
+        this.state.inventory.filledWaterBottles += 1;
+        this.pushEvent({ type: 'good', text: 'Pet şişeni ücretsiz doldurdun ([F] tuşuyla istediğin an içebilirsin).' });
+      }
+    } else if (mode === 'wash') {
+      p.hygienePct = Math.max(p.hygienePct, Math.min(58, p.hygienePct + 22));
+      p.wetnessPct = clamp(p.wetnessPct + 8, 0, 100);
+      this.pushEvent({ type: 'info', text: 'Elini yüzünü yıkadın. Hijyen toparlandı (Şadırvan tavanı %58).' });
+    }
+    this.stepSimulation(0.08, false);
+  }
+
+  scavengeSpot(spotId) {
+    const freeKg = this.state.economy.maxCarryKg - this.getCurrentCarryKg();
+    if (freeKg <= 0.15) {
+      return 'Taşıma kapasiten dolu! Hurdacıya gidip satmalı veya çuval almalısın.';
+    }
+
+    this.stepSimulation(0.25, true); // 15 oyun dakikası fiziksel arama
+    this.state.physiology.hygienePct = clamp(this.state.physiology.hygienePct - 6, 0, 100);
+
+    const isRichCardboard = spotId.includes('karton') || (this.state.hourFloat >= 19.5 && this.state.hourFloat <= 23);
+    const isPrintShop = spotId.includes('sanayi');
+
+    let foundCardboard = +(0.6 + Math.random() * (isRichCardboard ? 2.1 : 1.1)).toFixed(1);
+    let foundPaper = +(Math.random() * (isPrintShop ? 1.6 : 0.7)).toFixed(1);
+    let foundCan = +(Math.random() * 0.45).toFixed(1);
+
+    const totalFound = foundCardboard + foundPaper + foundCan;
+    if (totalFound > freeKg) {
+      const ratio = freeKg / totalFound;
+      foundCardboard = +(foundCardboard * ratio).toFixed(1);
+      foundPaper = +(foundPaper * ratio).toFixed(1);
+      foundCan = +(foundCan * ratio).toFixed(1);
+    }
+
+    this.state.economy.cardboardKg = +(this.state.economy.cardboardKg + foundCardboard).toFixed(2);
+    this.state.economy.scrapPaperKg = +(this.state.economy.scrapPaperKg + foundPaper).toFixed(2);
+    this.state.economy.recyclableKg = +(this.state.economy.recyclableKg + foundCan).toFixed(2);
+
+    // %15 ihtimalle çöpte sağlam boş pet şişe bulma
+    let extraNote = '';
+    if (!this.state.inventory.hasEmptyBottle && Math.random() < 0.22) {
+      this.state.inventory.hasEmptyBottle = true;
+      extraNote = ' Ayrıca temizlenebilir bir boş pet şişe buldun!';
+    }
+
+    const msg = `15 dk arama sonucu: +${foundCardboard} kg karton, +${foundPaper} kg kağıt, +${foundCan} kg kutu/pet topladın.${extraNote}`;
+    this.pushEvent({ type: 'info', text: msg });
+    return msg;
+  }
+
+  calculateScrapSaleValue(keep2KgCardboardForBed) {
+    const e = this.state.economy;
+    const sellableCardboard = keep2KgCardboardForBed ? Math.max(0, e.cardboardKg - 2.0) : e.cardboardKg;
+    const val =
+      sellableCardboard * REAL_WORLD_ECONOMY.SCRAP_CARDBOARD_TL_PER_KG +
+      e.scrapPaperKg * REAL_WORLD_ECONOMY.SCRAP_WHITE_PAPER_TL_PER_KG +
+      e.recyclableKg * REAL_WORLD_ECONOMY.SCRAP_CAN_PET_TL_PER_KG;
+    return +val.toFixed(2);
+  }
+
+  sellScrap(keep2KgCardboardForBed) {
+    const earned = this.calculateScrapSaleValue(keep2KgCardboardForBed);
+    if (earned <= 0.1) return 'Satılacak yeterli hurda yok.';
+
+    this.state.economy.cardboardKg = keep2KgCardboardForBed
+      ? Math.min(this.state.economy.cardboardKg, 2.0)
+      : 0;
+    this.state.economy.scrapPaperKg = 0;
+    this.state.economy.recyclableKg = 0;
+    this.state.economy.pocketCashTL = +(this.state.economy.pocketCashTL + earned).toFixed(2);
+    this.state.physiology.moralePct = clamp(this.state.physiology.moralePct + 4, 0, 100);
+
+    const msg = `Kantar tartımı tamamlandı: +${earned.toFixed(2)} TL nakit aldın.`;
+    this.pushEvent({ type: 'good', text: msg });
+    return msg;
+  }
+
+  buyEquipment(itemId) {
+    const item = ITEMS[itemId];
+    if (!item || !this.spendCash(item.priceTL)) {
+      return 'Nakit yeterli değil.';
+    }
+    const inv = this.state.inventory;
+    if (itemId === 'mendil_paketi_10lu') {
+      inv.tissueUnits += 10;
+      this.state.beggingPosture = 'sell_tissues';
+      this.addNotebookEntry('Toptan mendil aldım. Artık dilenmek yerine mendil satarak daha yüksek gelir ve moral kazanabilirim.', 'economy');
+      return `10 adet kağıt mendil aldın. Yaklaşımın otomatik olarak 'Mendil Satışı' moduna geçti!`;
+    }
+    if (itemId === 'hurda_cuvali' && !inv.hasSack) {
+      inv.hasSack = true;
+      this.state.economy.maxCarryKg += item.carryBonusKg ?? 14;
+      return `Hurda çuvalı aldın! Taşıma kapasiten ${this.state.economy.maxCarryKg} kg oldu.`;
+    }
+    if (itemId === 'el_arabasi' && !inv.hasCart) {
+      inv.hasCart = true;
+      this.state.economy.maxCarryKg += item.carryBonusKg ?? 43;
+      return `Çekçekli hurda arabası aldın! Artık tek seferde ${this.state.economy.maxCarryKg} kg geri dönüşüm taşıyabilirsin.`;
+    }
+    if (itemId === 'ikinci_el_kazak' && !inv.hasSweater) {
+      inv.hasSweater = true;
+      inv.clothingClo = +(inv.clothingClo + (item.cloBonus ?? 0.38)).toFixed(2);
+      return `Yün kazak giydin. Kıyafet yalıtımın ${inv.clothingClo} clo seviyesine yükseldi.`;
+    }
+    if (itemId === 'kislik_mont' && !inv.hasWinterCoat) {
+      inv.hasWinterCoat = true;
+      inv.clothingClo = +(inv.clothingClo + (item.cloBonus ?? 0.85)).toFixed(2);
+      return `Kalın kışlık montu giydin! Dondurucu soğuğa karşı güçlü yalıtım (${inv.clothingClo} clo) kazandın.`;
+    }
+    return `${item.name} alındı.`;
+  }
+
+  askBakeryForStaleBread() {
+    this.state.flags.askedBakeryToday = true;
+    const chance = 0.45 + this.state.social.artisanTrust * 0.005;
+    if (Math.random() < chance) {
+      this.state.physiology.caloriesKcal = clamp(this.state.physiology.caloriesKcal + 460, 0, 2800);
+      this.state.physiology.moralePct = clamp(this.state.physiology.moralePct + 5, 0, 100);
+      return 'Mahmut Usta rafta kalan akşam ekmeklerinden birini kağıda sarıp uzattı (+460 kcal, Ücretsiz).';
+    }
+    return 'Mahmut Usta: "Bugün hiç artmadı kardeşim, yarın akşam uğra."';
+  }
+
+  askSoupShopBackdoor() {
+    this.state.flags.askedSoupToday = true;
+    const chance = 0.40 + this.state.social.artisanTrust * 0.006;
+    if (Math.random() < chance) {
+      const p = this.state.physiology;
+      p.caloriesKcal = clamp(p.caloriesKcal + 500, 0, 2800);
+      p.coreTempC = clamp(p.coreTempC + 0.65, 28, 36.9);
+      p.hydrationPct = clamp(p.hydrationPct + 16, 0, 100);
+      return 'Salih Usta kazanın dibinde kalan sıcak mercimek çorbasını plastik kaseyle verdi (+500 kcal, +0.65°C Isı).';
+    }
+    return 'Salih Usta: "Kazan bu akşam erken bitti, kusura bakma."';
+  }
+
+  helpCleanTeaStall() {
+    this.state.flags.helpedTeaStallToday = true;
+    this.stepSimulation(0.5, true);
+    this.state.social.artisanTrust = clamp(this.state.social.artisanTrust + 7, 0, 100);
+    const freeKg = Math.max(0, this.state.economy.maxCarryKg - this.getCurrentCarryKg());
+    const addedCardboard = Math.min(1.2, freeKg);
+    this.state.economy.cardboardKg = +(this.state.economy.cardboardKg + addedCardboard).toFixed(2);
+    this.state.physiology.coreTempC = clamp(this.state.physiology.coreTempC + 0.25, 28, 36.9);
+    this.addNotebookEntry(
+      `Çarşı esnafına yardım ettim (Esnaf Güveni: ${this.state.social.artisanTrust}/100). Güven 35 ve Hijyen %50 olduğunda Çorbacıda akşam bulaşık yevmiyesi alabilirim.`,
+      'social'
+    );
+    return `Çay ocağının önünü süpürdün. Çaycı ikram olarak sıcak çay verdi, +${addedCardboard.toFixed(1)} kg kuru karton ve +7 Esnaf Güveni kazandın!`;
+  }
+
+  workDishwasherShift() {
+    this.state.flags.workedShiftToday = true;
+    this.state.isBegging = false;
+    // 3 saat sıcak mutfakta çalışma
+    this.state.hourFloat = (this.state.hourFloat + 3) % 24;
+    const p = this.state.physiology;
+    p.coreTempC = 36.8;
+    p.wetnessPct = 5;
+    p.caloriesKcal = clamp(p.caloriesKcal + 380, 0, 2800); // İş sonrası personel çorbası net kazancı
+    p.hydrationPct = clamp(p.hydrationPct + 20, 0, 100);
+    p.fatiguePct = clamp(p.fatiguePct + 22, 0, 100);
+    p.moralePct = clamp(p.moralePct + 14, 0, 100);
+    this.state.social.artisanTrust = clamp(this.state.social.artisanTrust + 8, 0, 100);
+    this.state.economy.pocketCashTL = +(this.state.economy.pocketCashTL + REAL_WORLD_ECONOMY.DISHWASHER_DAILY_WAGE_TL).toFixed(2);
+
+    const msg = `3 saat bulaşık yıkadın. Salih Usta yevmiyeni (${REAL_WORLD_ECONOMY.DISHWASHER_DAILY_WAGE_TL} TL) ve sıcak akşam yemeğini verdi!`;
+    this.pushEvent({ type: 'good', text: msg });
+    return msg;
+  }
+
+  /**
+   * Sokakta (kaldırım / saçak altı / altgeçit) 2 saatlik kontrollü uyku.
+   * Hipotermi tehlikesi (< 33.0°C) oluşursa uyku otomatik bölünür.
+   */
+  restOnStreet(hoursToSleep = 2.0) {
+    this.state.isBegging = false;
+    const hasCardboardBed = this.state.economy.cardboardKg >= 2.0;
+    const step = 0.25; // 15'er dakikalık güvenlik dilimleri
+    let slept = 0;
+
+    while (slept < hoursToSleep) {
+      if (hasCardboardBed) {
+        this.state.localHeatBonusC += 1.6;
+      }
+      this.stepSimulation(step, false);
+      if (hasCardboardBed) {
+        this.state.localHeatBonusC -= 1.6;
+      }
+      this.state.physiology.fatiguePct = clamp(this.state.physiology.fatiguePct - 11.5 * step * 4, 0, 100);
+      slept += step;
+
+      if (this.state.physiology.coreTempC < 33.2) {
+        return `Şiddetli soğuk ve titreme yüzünden ${slept.toFixed(1)} saat sonra uyandın! (Vücut ısısı: ${this.state.physiology.coreTempC.toFixed(1)}°C — Acil sıcak çay/çorba veya saçak altı + 2 kg karton bul!)`;
+      }
+    }
+
+    // Gece dışarıda uyurken hırsızlık riski kontrolü
+    const nb = this.getCurrentNeighborhood();
+    if ((this.state.hourFloat >= 23 || this.state.hourFloat <= 5.5) && this.state.economy.pocketCashTL > 20) {
+      if (Math.random() < nb.nightRobberyRisk * 0.5) {
+        const stolen = +(this.state.economy.pocketCashTL * 0.6).toFixed(2);
+        this.state.economy.pocketCashTL = +(this.state.economy.pocketCashTL - stolen).toFixed(2);
+        return `${slept.toFixed(0)} saat uyudun ama gece cebindeki açıktaki paranın ${stolen} TL’si çalındı! (Zuladaki para güvende).`;
+      }
+    }
+
+    return hasCardboardBed
+      ? `Altına 2 kg kuru karton sererek ${slept.toFixed(0)} saat dinlendin. Yorgunluğun azaldı.`
+      : `Kartonsuz soğuk zeminde ${slept.toFixed(0)} saat kestirdin. Beton ısı çekti ama biraz dinlendin.`;
+  }
+
+  sleepInMunicipalShelter() {
+    this.state.isBegging = false;
+    // Sabah 07:00'ye kadar güvenli uyku
+    const hoursUntilMorning = this.state.hourFloat <= 24 ? (24 - this.state.hourFloat + 7) : 8;
+    this.state.day += 1;
+    this.state.hourFloat = 7.0;
+    this.onNewDay();
+
+    const p = this.state.physiology;
+    p.coreTempC = 36.8;
+    p.wetnessPct = 0;
+    p.hygienePct = 92; // Sıcak duş
+    p.fatiguePct = 8;
+    p.caloriesKcal = clamp(p.caloriesKcal + 420 - hoursUntilMorning * 52, 350, 2800); // Akşam çorbası - gece BMR
+    p.hydrationPct = Math.max(p.hydrationPct, 82);
+    p.moralePct = clamp(p.moralePct + 12, 0, 100);
+
+    // Dışarıda bırakılan hurda için %35 çalınma riski
+    let scrapNote = '';
+    if (this.getCurrentCarryKg() > 0.5 && Math.random() < 0.35) {
+      this.state.economy.cardboardKg = 0;
+      this.state.economy.scrapPaperKg = 0;
+      this.state.economy.recyclableKg = 0;
+      scrapNote = ' Ancak kapı dışına bıraktığın hurda yığını gece başkaları tarafından alınmış.';
+    }
+
+    const msg = `Belediye Kış Barınağında sıcak duş aldın, çorba içtin ve sabah 07:00'ye kadar güvende uyudun.${scrapNote}`;
+    this.pushEvent({ type: 'good', text: msg });
+    return msg;
+  }
+
+  travelToNeighborhood(targetId) {
+    if (targetId === this.state.neighborhoodId) {
+      return `Zaten ${NEIGHBORHOODS[targetId].name} bölgesindesin.`;
+    }
+    this.state.isBegging = false;
+    // Mahalleler arası yürüyüş 20 oyun dakikası sürer
+    this.stepSimulation(20 / 60, true);
+    this.state.neighborhoodId = targetId;
+    this.state.playerX = -2;
+    this.state.playerZ = -0.3;
+    const nb = NEIGHBORHOODS[targetId];
+    this.pushEvent({ type: 'info', text: `${nb.name} bölgesine yürüdün (20 dk).` });
+    return `${nb.name} bölgesine ulaştın.`;
+  }
+
+  completeEscapeFromStreets() {
+    if (!this.spendCash(REAL_WORLD_ECONOMY.ROOM_DEPOSIT_GOAL_TL)) {
+      return 'Depozito için yeterli birikimin yok.';
+    }
+    this.state.escapedStreets = true;
+    this.addNotebookEntry(
+      `${this.state.day}. günde bekar odası depozitosunu ödeyip sıcak bir çatıya ve düzenli hayata kavuştum!`,
+      'survival'
+    );
+    return `Tebrikler! ${this.state.day}. günde sokaktan kurtulup kendi odanın anahtarını aldın. Artık başının üstünde sıcak bir çatı ve kayıtlı bir işin var.`;
+  }
+
+  /**
+   * Mevcut mahalle ve saat için beklenen saatlik yaya akışı.
+   */
+  getExpectedPedestriansPerHour() {
+    const nb = this.getCurrentNeighborhood();
+    const hourMult = getHourlyFootTrafficMultiplier(this.state.hourFloat);
+    let weatherMult = 1.0;
+    if (this.state.weather === 'rain') weatherMult = 0.60;
+    if (this.state.weather === 'snow') weatherMult = 0.48;
+    return Math.round(nb.baseFootTrafficPerHour * hourMult * weatherMult);
+  }
+
+  findNearestSpot(maxDist = 3.2) {
+    const nb = this.getCurrentNeighborhood();
+    let best = null;
+    let bestDist = maxDist;
+    for (const s of nb.spots) {
+      const dx = s.x - this.state.playerX;
+      const dz = s.z - this.state.playerZ;
+      const d = Math.hypot(dx, dz);
+      if (d < bestDist) {
+        bestDist = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+// --- src/core/SaveManager.ts ---
+
+
+const STORAGE_MAIN_KEY = 'sokakta_hayatta_kalma_save_v2';
+const STORAGE_BACKUP_KEY = 'sokakta_hayatta_kalma_save_v2_backup';
+const SCHEMA_VERSION = 2;
+
+
+class SaveManager {
+  static computeChecksum(jsonPayload) {
+    let hash = 2166136261;
+    for (let i = 0; i < jsonPayload.length; i++) {
+      hash ^= jsonPayload.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  static isValidState(candidate) {
+    if (!candidate || typeof candidate !== 'object') return false;
+    const s = candidate;
+
+    if (typeof s.day !== 'number' || !Number.isFinite(s.day) || s.day < 1) return false;
+    if (typeof s.hourFloat !== 'number' || !Number.isFinite(s.hourFloat)) return false;
+    if (!s.neighborhoodId || !(s.neighborhoodId in NEIGHBORHOODS)) return false;
+    if (!s.physiology || !s.economy || !s.inventory) return false;
+
+    const p = s.physiology;
+    if (!Number.isFinite(p.coreTempC) || p.coreTempC < 20 || p.coreTempC > 43) return false;
+    if (!Number.isFinite(p.caloriesKcal) || p.caloriesKcal < 0) return false;
+    if (!Number.isFinite(s.economy.pocketCashTL) || s.economy.pocketCashTL < 0) return false;
+    if (!Number.isFinite(s.economy.hiddenCashTL) || s.economy.hiddenCashTL < 0) return false;
+
+    return true;
+  }
+
+  static write(state) {
+    try {
+      if (!this.isValidState(state)) {
+        return { ok: false, error: 'Geçersiz oyun durumu kaydedilemedi.' };
+      }
+      const existing = localStorage.getItem(STORAGE_MAIN_KEY);
+      if (existing) {
+        localStorage.setItem(STORAGE_BACKUP_KEY, existing);
+      }
+
+      const serializedState = JSON.stringify(state);
+      const envelope = {
+        version: SCHEMA_VERSION,
+        savedAtISO: new Date().toISOString(),
+        checksum: this.computeChecksum(serializedState),
+        state
+      };
+      localStorage.setItem(STORAGE_MAIN_KEY, JSON.stringify(envelope));
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Kayıt yazma hatası.'
+      };
+    }
+  }
+
+  static read() {
+    const primary = this.tryParseKey(STORAGE_MAIN_KEY);
+    if (primary.ok && primary.state) {
+      return { state: primary.state, usedBackup: false };
+    }
+
+    const backup = this.tryParseKey(STORAGE_BACKUP_KEY);
+    if (backup.ok && backup.state) {
+      return {
+        state: backup.state,
+        usedBackup: true,
+        warning: 'Ana kayıt okunamadı; son sağlam yedek kayıt geri yüklendi.'
+      };
+    }
+
+    if (primary.hadRawData) {
+      return {
+        state: null,
+        usedBackup: false,
+        warning: 'Kayıt verisi bozulmuş. Yeni oyun başlatılıyor.'
+      };
+    }
+
+    return { state: null, usedBackup: false };
+  }
+
+  static clearAll() {
+    try {
+      localStorage.removeItem(STORAGE_MAIN_KEY);
+      localStorage.removeItem(STORAGE_BACKUP_KEY);
+    } catch {
+      // Yoksay
+    }
+  }
+
+  static restoreOrFresh() {
+    const res = this.read();
+    if (res.state) {
+      return {
+        engine: new GameEngine(res.state),
+        notice: res.warning ?? `Kayıt yüklendi (Gün ${res.state.day}).`
+      };
+    }
+    return {
+      engine: new GameEngine(),
+      notice: res.warning
+    };
+  }
+
+  static tryParseKey(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return { ok: false, hadRawData: false };
+      const env = JSON.parse(raw);
+      if (!env || env.version !== SCHEMA_VERSION || !env.state) {
+        return { ok: false, hadRawData: true };
+      }
+      const stateJson = JSON.stringify(env.state);
+      if (this.computeChecksum(stateJson) !== env.checksum) {
+        return { ok: false, hadRawData: true };
+      }
+      if (!this.isValidState(env.state)) {
+        return { ok: false, hadRawData: true };
+      }
+      return { ok: true, hadRawData: true, state: env.state };
+    } catch {
+      return { ok: false, hadRawData: true };
+    }
+  }
+}
+
+// --- src/data/GameContent.ts ---
+
+
+
+
+/**
+ * Her etkileşim noktası (StreetSpot) için oyuncunun anlık fizyolojik,
+ * ekonomik ve saat durumuna duyarlı gerçekçi etkileşim menüsü üretir.
+ */
+function buildSpotDialogue(engine, spot) {
+  const s = engine.getState();
+  const hour = Math.floor(s.hourFloat);
+  const isOpen = spot.openHour === 0 && spot.closeHour === 24
+    ? true
+    : hour >= spot.openHour && hour < spot.closeHour;
+  const totalCash = engine.getSpendableCash();
+
+  switch (spot.kind) {
+    case 'halk_ekmek': {
+      if (!isOpen) {
+        return {
+          speaker: spot.name,
+          subtitle: 'Kepenkler Kapalı · Açılış 07:00 – 18:00',
+          body: 'Büfenin kepenkleri inmiş, kasalar toplanmış. Sabah 07:00’de yeniden taze Halk Ekmek gelecek.',
+          choices: [{ id: 'leave', label: 'Geri dön', onSelect: () => ({ close: true }) }]
+        };
+      }
+      return {
+        speaker: spot.name,
+        subtitle: `Büfe Açık · Cebindeki Nakit: ${totalCash.toFixed(2)} TL`,
+        body: 'Camın arkasında buğusu üstünde kasalar dizili. Büfeci sıradakilere hızlıca poşet uzatıyor. Sokakta kalori başına en ucuz gıda burada.',
+        choices: [
+          {
+            id: 'buy_he',
+            label: `Halk Ekmek al (12,50 TL · +640 kcal)`,
+            disabled: totalCash < ITEMS.halk_ekmek.priceTL,
+            onSelect: (eng) => {
+              eng.buyAndConsume('halk_ekmek');
+              return { close: true };
+            }
+          },
+          {
+            id: 'buy_hsimit',
+            label: `Halk Simidi al (14,00 TL · +290 kcal)`,
+            disabled: totalCash < ITEMS.halk_simit.priceTL,
+            onSelect: (eng) => {
+              eng.buyAndConsume('halk_simit');
+              return { close: true };
+            }
+          },
+          { id: 'close', label: 'Sıradan çık', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'fountain': {
+      return {
+        speaker: spot.name,
+        subtitle: 'Ücretsiz Temiz Su · Hijyen Tavanı %58',
+        body: 'Mermer musluklardan buz gibi şebeke suyu akıyor. Soğuk suyla elini yüzünü yıkamak sokak kirini alır ama üstünü hafif nemlendirebilir.',
+        choices: [
+          {
+            id: 'drink_water',
+            label: 'Kana kana su iç (Ücretsiz · +%35 Su)',
+            onSelect: (eng) => {
+              eng.useFountain('drink');
+              return { close: true };
+            }
+          },
+          {
+            id: 'refill_bottle',
+            label: s.inventory.hasEmptyBottle
+              ? 'Boş pet şişeyi doldur (Ücretsiz · Çantada yedek su)'
+              : 'Boş pet şişeyi doldur (Önce 1 kez Pet Su alıp şişesini saklamalısın)',
+            disabled: !s.inventory.hasEmptyBottle || s.inventory.filledWaterBottles >= 2,
+            onSelect: (eng) => {
+              eng.useFountain('refill');
+              return { close: true };
+            }
+          },
+          {
+            id: 'wash_face',
+            label: 'Elini yüzünü ve boynunu yıka (+Hijyen, +%8 hafif ıslaklık)',
+            onSelect: (eng) => {
+              eng.useFountain('wash');
+              return { close: true };
+            }
+          },
+          { id: 'close', label: 'Uzaklaş', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'bakery': {
+      if (!isOpen) {
+        return {
+          speaker: spot.name,
+          subtitle: 'Kapalı · 06:00 – 22:00',
+          body: 'Fırının ışıkları sönmüş ancak duvar dibinde hâlâ hafif bir ılıklık hissediliyor.',
+          choices: [{ id: 'leave', label: 'Ayrıl', onSelect: () => ({ close: true }) }]
+        };
+      }
+      return {
+        speaker: 'Fırıncı Mahmut Usta',
+        subtitle: `Esnaf Güveni: ${s.social.artisanTrust}/100 · Nakit: ${totalCash.toFixed(2)} TL`,
+        body: 'Kapıdan yüzüne sıcacık hamur ve odun ateşi buharı vuruyor. "Buyur kardeşim, ne vereyim?"',
+        choices: [
+          {
+            id: 'buy_bread',
+            label: 'Sıcak fırın ekmeği al (17,50 TL · +510 kcal)',
+            disabled: totalCash < ITEMS.firin_ekmek.priceTL,
+            onSelect: (eng) => {
+              eng.buyAndConsume('firin_ekmek');
+              return { close: true };
+            }
+          },
+          {
+            id: 'buy_simit',
+            label: 'Sıcak simit al (30,00 TL · +320 kcal)',
+            disabled: totalCash < ITEMS.sokak_simidi.priceTL,
+            onSelect: (eng) => {
+              eng.buyAndConsume('sokak_simidi');
+              return { close: true };
+            }
+          },
+          {
+            id: 'buy_water',
+            label: 'Pet Su al (12,00 TL · +%28 Su + Boş Şişe kazandırır)',
+            disabled: totalCash < ITEMS.pet_su.priceTL,
+            onSelect: (eng) => {
+              eng.buyAndConsume('pet_su');
+              return { close: true };
+            }
+          },
+          {
+            id: 'ask_stale',
+            label: 'Bayat / kırık ekmek var mı diye kibarca sor (Saat 20:00 sonrası)',
+            disabled: hour < 20 || s.flags.askedBakeryToday,
+            onSelect: (eng) => {
+              const msg = eng.askBakeryForStaleBread();
+              return { nextMessage: msg };
+            }
+          },
+          { id: 'close', label: 'Hayırlı işler de ve çık', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'soup_shop': {
+      if (!isOpen) {
+        return {
+          speaker: spot.name,
+          subtitle: 'Kapalı · 06:00 – 23:00',
+          body: 'Kazanlar yıkanmış, kepenk indirilmiş.',
+          choices: [{ id: 'leave', label: 'Geri dön', onSelect: () => ({ close: true }) }]
+        };
+      }
+      const canWorkDishwasher = s.social.artisanTrust >= 35 && s.physiology.hygienePct >= 50 && hour >= 18 && hour <= 21 && !s.flags.workedShiftToday;
+      return {
+        speaker: 'Kanaat Çorbacısı · Salih Usta',
+        subtitle: `Esnaf Güveni: ${s.social.artisanTrust}/100 · Hijyen: %${Math.round(s.physiology.hygienePct)}`,
+        body: 'Buharı tüten mercimek kazanının kokusu sokağa taşıyor. İçerideki buhar soğuktan uyuşmuş parmaklarını gevşetiyor.',
+        choices: [
+          {
+            id: 'buy_soup',
+            label: 'Az Mercimek Çorbası + Ekmek iç (100,00 TL · +580 kcal, +0.75°C Isı)',
+            disabled: totalCash < ITEMS.mercimek_corbasi.priceTL,
+            onSelect: (eng) => {
+              eng.buyAndConsume('mercimek_corbasi');
+              return { close: true };
+            }
+          },
+          {
+            id: 'ask_backdoor',
+            label: 'Kapanışta (21:30–22:55) artan çorba rica et (Hijyen >= %30 gerekir)',
+            disabled: hour < 21 || s.physiology.hygienePct < 30 || s.flags.askedSoupToday,
+            onSelect: (eng) => {
+              const msg = eng.askSoupShopBackdoor();
+              return { nextMessage: msg };
+            }
+          },
+          {
+            id: 'work_dishes',
+            label: `Akşam bulaşık vardiyasına gir (+${REAL_WORLD_ECONOMY.DISHWASHER_DAILY_WAGE_TL} TL + Sıcak Çorba · 3 saat, Güven>=35 & Hijyen>=50)`,
+            disabled: !canWorkDishwasher,
+            onSelect: (eng) => {
+              const msg = eng.workDishwasherShift();
+              return { nextMessage: msg };
+            }
+          },
+          { id: 'close', label: 'Çık', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'tea_stall': {
+      if (!isOpen) {
+        return {
+          speaker: spot.name,
+          subtitle: 'Kapalı · 07:00 – 21:00',
+          body: 'Semaver söndürülmüş, tabureler üst üste toplanmış.',
+          choices: [{ id: 'leave', label: 'Ayrıl', onSelect: () => ({ close: true }) }]
+        };
+      }
+      return {
+        speaker: 'Çınar Çay Ocağı',
+        subtitle: `Nakit: ${totalCash.toFixed(2)} TL`,
+        body: 'Bakır semaverden sıcak buhar yükseliyor. Esnafa çay dağıtan çırak seni süzüyor.',
+        choices: [
+          {
+            id: 'buy_tea',
+            label: 'İnce belli sıcak çay iç (30,00 TL · +0.38°C Isı, +6 Moral)',
+            disabled: totalCash < ITEMS.sicak_cay.priceTL,
+            onSelect: (eng) => {
+              eng.buyAndConsume('sicak_cay');
+              return { close: true };
+            }
+          },
+          {
+            id: 'help_clean_street',
+            label: 'Ocağın önünü süpürüp boş kartonları topla (30 dk · +6 Esnaf Güveni, +1.2 kg Karton)',
+            disabled: s.flags.helpedTeaStallToday,
+            onSelect: (eng) => {
+              const msg = eng.helpCleanTeaStall();
+              return { nextMessage: msg };
+            }
+          },
+          { id: 'close', label: 'Ayrıl', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'dumpster': {
+      const load = engine.getCurrentCarryKg();
+      return {
+        speaker: spot.name,
+        subtitle: `Taşıma Yükü: ${load.toFixed(1)} / ${s.economy.maxCarryKg.toFixed(1)} kg`,
+        body: 'Konteynerin ve dükkan kenarının içinde ezilmiş oluklu kartonlar, ofis kağıtları ve pet şişeler olabilir. Çöp karıştırmak kalori harcatır ve hijyeni düşürür.',
+        choices: [
+          {
+            id: 'scavenge_now',
+            label: '15 dakika geri dönüşüm ve kuru karton ara (-6 Hijyen, ~70 kcal)',
+            disabled: load >= s.economy.maxCarryKg,
+            onSelect: (eng) => {
+              const msg = eng.scavengeSpot(spot.id);
+              return { nextMessage: msg };
+            }
+          },
+          { id: 'close', label: 'Bırak', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'scrap_yard': {
+      if (!isOpen) {
+        return {
+          speaker: spot.name,
+          subtitle: 'Kapalı · 08:00 – 20:00',
+          body: 'Demir kapı asma kilitli. Kantar sabah 08:00’de açılıyor.',
+          choices: [{ id: 'leave', label: 'Geri dön', onSelect: () => ({ close: true }) }]
+        };
+      }
+      const keep2kgValue = engine.calculateScrapSaleValue(true);
+      const sellAllValue = engine.calculateScrapSaleValue(false);
+      return {
+        speaker: 'Özdemir Hurda Kantar',
+        subtitle: `2026 Alım Tarifesi: Karton 4,40 TL/kg · Beyaz Kağıt 4,80 TL/kg · Metal/Pet 8,50 TL/kg`,
+        body: `Üzerindeki tartılabilir malzeme:\n• Karton: ${s.economy.cardboardKg.toFixed(1)} kg (Not: Gece beton üstünde donmamak için 2.0 kg kuru karton ayırman önerilir)\n• Kağıt: ${s.economy.scrapPaperKg.toFixed(1)} kg\n• Kutu/Pet: ${s.economy.recyclableKg.toFixed(1)} kg`,
+        choices: [
+          {
+            id: 'sell_keep_bed',
+            label: `2 kg yataklık kartonu ayırıp kalanını sat (+${keep2kgValue.toFixed(2)} TL)`,
+            disabled: keep2kgValue <= 0.1,
+            onSelect: (eng) => {
+              const msg = eng.sellScrap(true);
+              return { nextMessage: msg };
+            }
+          },
+          {
+            id: 'sell_all',
+            label: `Elimdeki her şeyi kantarla sat (+${sellAllValue.toFixed(2)} TL · Gece kartonsuz kalırsın!)`,
+            disabled: sellAllValue <= 0.1,
+            onSelect: (eng) => {
+              const msg = eng.sellScrap(false);
+              return { nextMessage: msg };
+            }
+          },
+          { id: 'close', label: 'Kantardan in', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'hardware': {
+      if (!isOpen) {
+        return {
+          speaker: spot.name,
+          subtitle: 'Kapalı · 08:00 – 20:00',
+          body: 'Dükkan kapalı.',
+          choices: [{ id: 'leave', label: 'Geri dön', onSelect: () => ({ close: true }) }]
+        };
+      }
+      return {
+        speaker: 'Spotçu & Toptan Malzeme',
+        subtitle: `Toplam Nakit (Açık + Zula): ${totalCash.toFixed(2)} TL`,
+        body: 'Raflarda hurda çuvalları, ikinci el kışlık kıyafetler ve seyyar satıcıların aldığı toptan kağıt mendil paketleri dizili.',
+        choices: [
+          {
+            id: 'buy_tissues',
+            label: `10’lu Kağıt Mendil Paketi al (45,00 TL · Tanesi 15 TL’den satılır, onurlu gelir)`,
+            disabled: totalCash < ITEMS.mendil_paketi_10lu.priceTL,
+            onSelect: (eng) => {
+              const msg = eng.buyEquipment('mendil_paketi_10lu');
+              return { nextMessage: msg };
+            }
+          },
+          {
+            id: 'buy_sack',
+            label: s.inventory.hasSack ? 'Büyük Hurda Çuvalı (Zaten alındı)' : 'Büyük Boy Hurda Çuvalı al (35,00 TL · +14 kg kapasite)',
+            disabled: s.inventory.hasSack || totalCash < ITEMS.hurda_cuvali.priceTL,
+            onSelect: (eng) => {
+              const msg = eng.buyEquipment('hurda_cuvali');
+              return { nextMessage: msg };
+            }
+          },
+          {
+            id: 'buy_sweater',
+            label: s.inventory.hasSweater ? 'İkinci El Yün Kazak (Giyiliyor)' : 'İkinci El Yün Kazak al (140,00 TL · +0.38 clo yalıtım)',
+            disabled: s.inventory.hasSweater || totalCash < ITEMS.ikinci_el_kazak.priceTL,
+            onSelect: (eng) => {
+              const msg = eng.buyEquipment('ikinci_el_kazak');
+              return { nextMessage: msg };
+            }
+          },
+          {
+            id: 'buy_cart',
+            label: s.inventory.hasCart ? 'Çekçekli Hurda Arabası (Alındı)' : 'İkinci El Hurda Arabası al (420,00 TL · 65 kg kapasite)',
+            disabled: s.inventory.hasCart || totalCash < ITEMS.el_arabasi.priceTL,
+            onSelect: (eng) => {
+              const msg = eng.buyEquipment('el_arabasi');
+              return { nextMessage: msg };
+            }
+          },
+          {
+            id: 'buy_coat',
+            label: s.inventory.hasWinterCoat ? 'Kalın Kışlık Mont (Giyiliyor)' : 'Kalın Su İtici Kışlık Mont al (550,00 TL · +0.85 clo)',
+            disabled: s.inventory.hasWinterCoat || totalCash < ITEMS.kislik_mont.priceTL,
+            onSelect: (eng) => {
+              const msg = eng.buyEquipment('kislik_mont');
+              return { nextMessage: msg };
+            }
+          },
+          {
+            id: 'rent_room_win',
+            label: `Bekar Odası Depozitosunu Öde ve Kayıtlı Hayata Geç (${REAL_WORLD_ECONOMY.ROOM_DEPOSIT_GOAL_TL} TL)`,
+            disabled: totalCash < REAL_WORLD_ECONOMY.ROOM_DEPOSIT_GOAL_TL,
+            onSelect: (eng) => {
+              const msg = eng.completeEscapeFromStreets();
+              return { nextMessage: msg };
+            }
+          },
+          { id: 'close', label: 'Dükkandan çık', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+
+    case 'shelter': {
+      const canEnter = s.hourFloat >= 19.0 && s.hourFloat < 21.25;
+      const carryKg = engine.getCurrentCarryKg();
+      return {
+        speaker: 'Belediye Geçici Kış Barınağı Görevlisi',
+        subtitle: 'Kabul Saatleri: 19:00 – 21:00 · Sıcak Yatak + Akşam Çorbası + Duş',
+        body: canEnter
+          ? `Kayıt masası açık. İçerisi 21°C, sıcak çorba, temiz duş ve sabah 07:00’ye kadar güvenli uyku var.\nUyarı: Barınak kuralları gereği içeriye hurda yükü (${carryKg.toFixed(1)} kg) alınmaz; dışarı bırakılan hurdanın gece çalınma ihtimali vardır.`
+          : 'Demir kapı kilitli. Görevli pencereden sesleniyor: "Akşam kabulümüz 19:00 ile 21:00 arası kardeşim. Saati kaçırdıysan saçak altına kuru karton ser, rüzgarda kalma."',
+        choices: [
+          {
+            id: 'enter_shelter',
+            label: 'Kaydını yaptır, duş al, sıcak çorba iç ve sabaha kadar uyu (07:00)',
+            disabled: !canEnter,
+            onSelect: (eng) => {
+              const msg = eng.sleepInMunicipalShelter();
+              return { nextMessage: msg };
+            }
+          },
+          { id: 'close', label: 'Kapıdan ayrıl', onSelect: () => ({ close: true }) }
+        ]
+      };
+    }
+  }
+}
+
+// --- src/audio/ProceduralAudio.ts ---
+
+/**
+ * Harici ses dosyasına ihtiyaç duymayan Web Audio API prosedürel ses motoru:
+ * - Yağmur / Rüzgar filtrelenmiş gürültü katmanı
+ * - Karton kutuya düşen metal bozuk para sesi
+ * - Zabıta düdüğü
+ * - Hipotermi (< 34.5°C) boğuk kalp atışı
+ * - Araç geçişi düşük frekanslı motor uğultusu
+ */
+class ProceduralAudio {
+  ctx = null;
+  muted = false;
+  ambientGain = null;
+  weatherFilter = null;
+  heartbeatTimer = 0;
+
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+      return;
+    }
+
+    const AudioCtx = window.AudioContext || (window).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    this.ctx = new AudioCtx();
+    this.setupAmbientNoise();
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.ambientGain && this.ctx) {
+      this.ambientGain.gain.setTargetAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime, 0.1);
+    }
+    return this.muted;
+  }
+
+  isMuted() {
+    return this.muted;
+  }
+
+  setupAmbientNoise() {
+    if (!this.ctx) return;
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    // Pembe gürültü (Pink noise) üretimi - rüzgar ve yağmur için doğal doku
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
+      b6 = white * 0.115926;
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    this.weatherFilter = this.ctx.createBiquadFilter();
+    this.weatherFilter.type = 'bandpass';
+    this.weatherFilter.frequency.value = 550;
+    this.weatherFilter.Q.value = 0.7;
+
+    this.ambientGain = this.ctx.createGain();
+    this.ambientGain.gain.value = this.muted ? 0 : 0.03;
+
+    noise.connect(this.weatherFilter);
+    this.weatherFilter.connect(this.ambientGain);
+    this.ambientGain.connect(this.ctx.destination);
+    noise.start();
+  }
+
+  updateFrame(dt, weather, coreTempC, sheltered) {
+    if (!this.ctx || this.muted) return;
+
+    if (this.weatherFilter && this.ambientGain) {
+      let targetFreq = 380;
+      let targetVol = 0.022;
+      if (weather === 'rain') {
+        targetFreq = sheltered ? 620 : 1250;
+        targetVol = sheltered ? 0.038 : 0.065;
+      } else if (weather === 'snow') {
+        targetFreq = 320;
+        targetVol = 0.032;
+      }
+      this.weatherFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.25);
+      this.ambientGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.25);
+    }
+
+    // Hipotermi kalp atışı uyarısı
+    if (coreTempC < 34.5) {
+      this.heartbeatTimer -= dt;
+      if (this.heartbeatTimer <= 0) {
+        this.heartbeatTimer = coreTempC < 32.0 ? 1.35 : 0.95; // Orta hipotermide bradikardi (yavaşlama)
+        this.playHeartbeat();
+      }
+    }
+  }
+
+  playCoinClink() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const freqs = [2450, 3280];
+    freqs.forEach((f, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + idx * 0.055);
+      gain.gain.setValueAtTime(0.08, now + idx * 0.055);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.18);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + idx * 0.055);
+      osc.stop(now + idx * 0.055 + 0.19);
+    });
+  }
+
+  playZabitaWhistle() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(2850, now);
+
+    lfo.frequency.setValueAtTime(38, now); // Düdük bilyesi trili
+    lfoGain.gain.setValueAtTime(160, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    lfo.start(now);
+    osc.start(now);
+    lfo.stop(now + 0.43);
+    osc.stop(now + 0.43);
+  }
+
+  playCarPassby() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(92, now);
+    osc.frequency.linearRampToValueAtTime(64, now + 0.7);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 190;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.03, now + 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.76);
+  }
+
+  playHeartbeat() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [0, 0.18].forEach((offset, i) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(i === 0 ? 62 : 52, now + offset);
+      gain.gain.setValueAtTime(0.12, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.15);
+    });
+  }
+}
+
+// --- src/graphics/ProceduralTextures.ts ---
+
+/**
+ * Tüm sahne dokularını keskin piksel ızgarasında (NearestFilter, mipmap kapalı)
+ * üreten prosedürel piksel-art doku fabrikası.
+ */
+class ProceduralTextures {
+  static cache = new Map();
+  static toonGradient = null;
+
+  static getToonGradient() {
+    if (this.toonGradient) return this.toonGradient;
+    // 4 basamaklı keskin piksel ışık geçişi
+    const colors = new Uint8Array([52, 118, 192, 255]);
+    const tex = new THREE.DataTexture(colors, colors.length, 1, THREE.RedFormat);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    this.toonGradient = tex;
+    return tex;
+  }
+
+  static finalizePixelTexture(canvas, repeatX = 1, repeatY = 1) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (repeatX > 1 || repeatY > 1) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+    }
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  static getSidewalkTexture(repeatX = 24, repeatY = 4) {
+    const key = `sidewalk_${repeatX}_${repeatY}`;
+    const hit = this.cache.get(key);
+    if (hit) return hit;
+
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 16;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#565e68';
+    ctx.fillRect(0, 0, 16, 16);
+
+    // Kaldırım karo derzleri
+    ctx.fillStyle = '#3b424a';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(8, 0, 1, 16);
+    ctx.fillRect(0, 8, 16, 1);
+
+    // Piksel taş dokusu varyasyonu
+    ctx.fillStyle = '#656e7a';
+    ctx.fillRect(2, 2, 2, 1);
+    ctx.fillRect(11, 10, 2, 1);
+    ctx.fillStyle = '#484f58';
+    ctx.fillRect(5, 12, 1, 2);
+    ctx.fillRect(13, 4, 1, 1);
+
+    const tex = this.finalizePixelTexture(c, repeatX, repeatY);
+    this.cache.set(key, tex);
+    return tex;
+  }
+
+  static getAsphaltTexture(repeatX = 20, repeatY = 2) {
+    const key = `asphalt_${repeatX}_${repeatY}`;
+    const hit = this.cache.get(key);
+    if (hit) return hit;
+
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 32;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#252930';
+    ctx.fillRect(0, 0, 32, 32);
+
+    // Piksel çakıl gürültüsü
+    const tones = ['#1e2228', '#2d323b', '#333944'];
+    for (let i = 0; i < 42; i++) {
+      ctx.fillStyle = tones[i % tones.length];
+      const px = (i * 13) % 32;
+      const py = (i * 19) % 32;
+      ctx.fillRect(px, py, 1, 1);
+    }
+
+    // Orta kesikli şerit çizgisi
+    ctx.fillStyle = '#c9b458';
+    ctx.fillRect(4, 15, 14, 2);
+
+    const tex = this.finalizePixelTexture(c, repeatX, repeatY);
+    this.cache.set(key, tex);
+    return tex;
+  }
+
+  static getBuildingFacadeTexture(baseHex, nightLit) {
+    const key = `facade_${baseHex}_${nightLit ? 'n' : 'd'}`;
+    const hit = this.cache.get(key);
+    if (hit) return hit;
+
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 48;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 32, 48);
+
+    // Yatay kat silmeleri ve tuğla piksel izleri
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, 16, 32, 2);
+    ctx.fillRect(0, 32, 32, 2);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let y = 2; y < 46; y += 4) {
+      for (let x = (y % 8 === 0 ? 0 : 3); x < 30; x += 6) {
+        ctx.fillRect(x, y, 3, 1);
+      }
+    }
+
+    // Üst kat pencereleri (2x2 kat penceresi)
+    const winPositions = [
+      [5, 4], [19, 4],
+      [5, 20], [19, 20]
+    ];
+    winPositions.forEach(([wx, wy], idx) => {
+      ctx.fillStyle = '#1b222c';
+      ctx.fillRect(wx - 1, wy - 1, 10, 10);
+      const warmWindow = nightLit && idx % 2 === 0;
+      ctx.fillStyle = warmWindow ? '#ffcf70' : '#35485c';
+      ctx.fillRect(wx, wy, 8, 8);
+      // Pencere doğrama artısı
+      ctx.fillStyle = '#1b222c';
+      ctx.fillRect(wx + 3, wy, 2, 8);
+      ctx.fillRect(wx, wy + 3, 8, 2);
+    });
+
+    const tex = this.finalizePixelTexture(c, 1, 1);
+    this.cache.set(key, tex);
+    return tex;
+  }
+
+  static getCardboardTexture() {
+    const key = 'cardboard_tex';
+    const hit = this.cache.get(key);
+    if (hit) return hit;
+
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 16;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#9c734b';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = '#7f5a36';
+    for (let y = 0; y < 16; y += 2) {
+      ctx.fillRect(0, y, 16, 1);
+    }
+    ctx.fillStyle = '#b5895d';
+    ctx.fillRect(2, 3, 4, 2);
+    const tex = this.finalizePixelTexture(c, 1, 1);
+    this.cache.set(key, tex);
+    return tex;
+  }
+
+  static createPixelSignTexture(label, accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 96;
+    c.height = 24;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    const hexStr = `#${accentHex.toString(16).padStart(6, '0')}`;
+    ctx.fillStyle = '#121921';
+    ctx.fillRect(0, 0, 96, 24);
+
+    ctx.fillStyle = hexStr;
+    ctx.fillRect(2, 2, 92, 20);
+
+    ctx.fillStyle = '#141b22';
+    ctx.fillRect(4, 4, 88, 16);
+
+    ctx.fillStyle = '#fff3d6';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label.slice(0, 13), 48, 12);
+
+    return this.finalizePixelTexture(c, 1, 1);
+  }
+}
+
+// --- src/graphics/HopePostShader.ts ---
+
+/**
+ * RenderPixelatedPass sonrasında çalışan özel Pixel-Art Post-Processing Shader:
+ * 1. Düşük çözünürlüklü sanal piksel ızgarasında 4x4 Bayer sıralı dithering uygular.
+ * 2. Renk geçişlerini kısıtlı sokak paletine kuantize ederek gerçek 16-bit piksel dokusu korur.
+ * 3. Fizyolojik duruma göre (hipotermi uColdFactor ve açlık uStarvingFactor) dithered buz/solma geri bildirimi verir.
+ */
+const HopePostShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    uPixelSize: { value: 4.0 },
+    uColdFactor: { value: 0.0 },     // 0..1 (T_core < 35.5°C olduğunda yükselir)
+    uStarvingFactor: { value: 0.0 }, // 0..1 (kcal < 400 olduğunda yükselir)
+    uColorLevels: { value: 20.0 }    // Kanal başına piksel renk basamağı
+  },
+
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uPixelSize;
+    uniform float uColdFactor;
+    uniform float uStarvingFactor;
+    uniform float uColorLevels;
+    varying vec2 vUv;
+
+    // Standart 4x4 Bayer sıralı dithering eşik fonksiyonu (-0.5 .. +0.5)
+    float bayer4x4(vec2 cell) {
+      int x = int(mod(cell.x, 4.0));
+      int y = int(mod(cell.y, 4.0));
+      int idx = x + y * 4;
+      float val = 0.0;
+      if (idx == 0) val = 0.0;
+      else if (idx == 1) val = 8.0;
+      else if (idx == 2) val = 2.0;
+      else if (idx == 3) val = 10.0;
+      else if (idx == 4) val = 12.0;
+      else if (idx == 5) val = 4.0;
+      else if (idx == 6) val = 14.0;
+      else if (idx == 7) val = 6.0;
+      else if (idx == 8) val = 3.0;
+      else if (idx == 9) val = 11.0;
+      else if (idx == 10) val = 1.0;
+      else if (idx == 11) val = 9.0;
+      else if (idx == 12) val = 15.0;
+      else if (idx == 13) val = 7.0;
+      else if (idx == 14) val = 13.0;
+      else val = 5.0;
+      return (val / 16.0) - 0.5;
+    }
+
+    void main() {
+      vec4 texel = texture2D(tDiffuse, vUv);
+      vec3 col = texel.rgb;
+
+      // Sanal düşük çözünürlüklü piksel koordinatı
+      vec2 pixelCoord = floor((vUv * uResolution) / max(1.0, uPixelSize));
+      float dither = bayer4x4(pixelCoord);
+
+      // Açlık ve tükenmişlik durumunda hafif desatürasyon
+      if (uStarvingFactor > 0.01) {
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(luma) * 0.92, uStarvingFactor * 0.55);
+      }
+
+      // Hipotermi: ekran kenarlarında Bayer-dithered buz mavisi kırağı vinyeti
+      if (uColdFactor > 0.01) {
+        vec2 centered = vUv - 0.5;
+        float edgeDist = length(centered * vec2(1.15, 1.35));
+        float frostMask = smoothstep(0.32, 0.78, edgeDist + dither * 0.12) * uColdFactor;
+        vec3 frostColor = vec3(0.36, 0.68, 0.88);
+        col = mix(col, frostColor, clamp(frostMask * 0.65, 0.0, 0.72));
+      }
+
+      // Bayer dithering + renk paleti kuantizasyonu (yumuşak gradyanları piksel noktalamaya çevirir)
+      col += dither * (1.0 / uColorLevels);
+      col = floor(clamp(col, 0.0, 1.0) * uColorLevels + 0.5) / uColorLevels;
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+};
+
+// --- src/graphics/PixelRenderer.ts ---
+
+
+
+
+
+
+/**
+ * Three.js Orthographic Pixel-Art Görüntüleme Motoru.
+ * Perspektif yüzmesini (pixel creep) tamamen ortadan kaldırmak için:
+ * 1. Dimetrik OrthographicCamera kullanır.
+ * 2. Kamera hedefini kameranın görüntü uzayında (right, up) tam texel adımlarına kilitler.
+ * 3. Kesirli alt-piksel farkını kapsayıcı DOM katmanına uygular (sıfır piksel titremesi + 60 FPS akıcı takip).
+ * 4. RenderPixelatedPass (derinlik/normal 1px konturları) + HopePostShader (4x4 Bayer dither) zincirini çalıştırır.
+ */
+class PixelRenderer {
+  scene;
+  camera;
+  renderer;
+
+  container;
+  composer;
+  pixelatedPass;
+  hopePass;
+
+  pixelSize = 4;
+  frustumHeight = 13.5;
+  smoothedTarget = new THREE.Vector3(0, 1.1, 0);
+  camOffsetDir = new THREE.Vector3(0.32, 0.52, 0.79).normalize();
+  camDistance = 28;
+
+  basisRight = new THREE.Vector3();
+  basisUp = new THREE.Vector3();
+  basisForward = new THREE.Vector3();
+
+  constructor(container) {
+    this.container = container;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x16202c);
+
+    const width = Math.max(320, window.innerWidth + 16);
+    const height = Math.max(240, window.innerHeight + 16);
+    const aspect = width / height;
+
+    this.pixelSize = window.innerWidth < 700 ? 3 : 4;
+
+    this.camera = new THREE.OrthographicCamera(
+      (-this.frustumHeight * aspect) / 2,
+      (this.frustumHeight * aspect) / 2,
+      this.frustumHeight / 2,
+      -this.frustumHeight / 2,
+      0.5,
+      120
+    );
+
+    // Sabit dimetrik sokak bakış açısı
+    this.camera.position.copy(this.camOffsetDir).multiplyScalar(this.camDistance);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld(true);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      powerPreference: 'high-performance'
+    });
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.renderer.shadowMap.enabled = true;
+    // BasicShadowMap yumuşatma yapmaz; piksel-art için keskin gölge sınırları üretir
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+
+    this.container.innerHTML = '';
+    this.container.appendChild(this.renderer.domElement);
+
+    this.composer = new EffectComposer(this.renderer);
+    this.pixelatedPass = new RenderPixelatedPass(this.pixelSize, this.scene, this.camera, {
+      normalEdgeStrength: 0.34,
+      depthEdgeStrength: 0.46
+    });
+    this.composer.addPass(this.pixelatedPass);
+
+    this.hopePass = new ShaderPass(HopePostShader);
+    this.hopePass.uniforms.uResolution.value.set(width, height);
+    this.hopePass.uniforms.uPixelSize.value = this.pixelSize;
+    this.composer.addPass(this.hopePass);
+
+    const outputPass = new OutputPass();
+    this.composer.addPass(outputPass);
+
+    window.addEventListener('resize', this.handleResize);
+  }
+
+  handleResize = () => {
+    const width = Math.max(320, window.innerWidth + 16);
+    const height = Math.max(240, window.innerHeight + 16);
+    const aspect = width / height;
+
+    this.pixelSize = window.innerWidth < 700 ? 3 : 4;
+    this.pixelatedPass.setPixelSize(this.pixelSize);
+
+    this.camera.left = (-this.frustumHeight * aspect) / 2;
+    this.camera.right = (this.frustumHeight * aspect) / 2;
+    this.camera.top = this.frustumHeight / 2;
+    this.camera.bottom = -this.frustumHeight / 2;
+    this.camera.updateProjectionMatrix();
+
+    this.renderer.setSize(width, height, false);
+    this.composer.setSize(width, height);
+    this.hopePass.uniforms.uResolution.value.set(width, height);
+    this.hopePass.uniforms.uPixelSize.value = this.pixelSize;
+  };
+
+  /**
+   * Kamerayı hedefe takip ettirirken düşük çözünürlüklü texel ızgarasına kilitler.
+   */
+  updateCameraFollow(targetX, targetZ, dt) {
+    const desiredX = THREE.MathUtils.clamp(targetX, -13.5, 13.5);
+    const desiredZ = THREE.MathUtils.clamp(targetZ * 0.35, -1.5, 1.5);
+
+    const lerpAlpha = 1 - Math.exp(-7.5 * dt);
+    this.smoothedTarget.x = THREE.MathUtils.lerp(this.smoothedTarget.x, desiredX, lerpAlpha);
+    this.smoothedTarget.y = 1.35;
+    this.smoothedTarget.z = THREE.MathUtils.lerp(this.smoothedTarget.z, desiredZ, lerpAlpha);
+
+    // Sabit kamera yöneliminin ortonormal eksenlerini al
+    this.camera.matrixWorld.extractBasis(this.basisRight, this.basisUp, this.basisForward);
+
+    const width = this.renderer.domElement.width;
+    const height = this.renderer.domElement.height;
+    const lowW = Math.max(1, Math.floor(width / this.pixelSize));
+    const lowH = Math.max(1, Math.floor(height / this.pixelSize));
+
+    const worldPerTexelX = (this.camera.right - this.camera.left) / (this.camera.zoom * lowW);
+    const worldPerTexelY = (this.camera.top - this.camera.bottom) / (this.camera.zoom * lowH);
+
+    const projX = this.smoothedTarget.dot(this.basisRight);
+    const projY = this.smoothedTarget.dot(this.basisUp);
+    const projZ = this.smoothedTarget.dot(this.basisForward);
+
+    const snappedProjX = Math.floor(projX / worldPerTexelX) * worldPerTexelX;
+    const snappedProjY = Math.floor(projY / worldPerTexelY) * worldPerTexelY;
+
+    const subPixelX = ((projX - snappedProjX) / worldPerTexelX) * this.pixelSize;
+    const subPixelY = ((projY - snappedProjY) / worldPerTexelY) * this.pixelSize;
+
+    // Kuantize edilmiş dünya hedefi üzerinden kamera pozisyonu ata
+    const snappedWorldTarget = new THREE.Vector3()
+      .addScaledVector(this.basisRight, snappedProjX)
+      .addScaledVector(this.basisUp, snappedProjY)
+      .addScaledVector(this.basisForward, projZ);
+
+    this.camera.position
+      .copy(snappedWorldTarget)
+      .addScaledVector(this.camOffsetDir, this.camDistance);
+    this.camera.updateMatrixWorld(true);
+
+    // Alt-piksel kaymasını kapsayıcı DOM katmanına uygula -> kenar titremesi 0, hareket akıcı
+    this.container.style.transform = `translate3d(${(-subPixelX).toFixed(2)}px, ${subPixelY.toFixed(2)}px, 0)`;
+  }
+
+  setPhysiologyVisuals(coreTempC, caloriesKcal) {
+    const cold = THREE.MathUtils.clamp((35.6 - coreTempC) / 4.2, 0, 1);
+    const starving = THREE.MathUtils.clamp((420 - caloriesKcal) / 420, 0, 1);
+    this.hopePass.uniforms.uColdFactor.value = cold;
+    this.hopePass.uniforms.uStarvingFactor.value = starving;
+  }
+
+  projectToScreen(worldPos) {
+    const v = worldPos.clone().project(this.camera);
+    const halfW = window.innerWidth / 2;
+    const halfH = window.innerHeight / 2;
+    return {
+      x: v.x * halfW + halfW,
+      y: -v.y * halfH + halfH,
+      visible: v.z >= -1 && v.z <= 1
+    };
+  }
+
+  render() {
+    this.composer.render();
+  }
+}
+
+// --- src/graphics/StreetScene.ts ---
+
+
+
+/**
+ * Mahalle bazlı 3B alçak-poligon piksel-art sokak mimarisi:
+ * - Asfalt yol, bordür taşları ve kaldırım düzlemi
+ * - Katlı apartman/dükkan cepheleri, saçak/tente korumaları ve piksel tabelalar
+ * - Gece yanan sokak lambaları ve sıcak fırın/çorbacı vitrin ışıkları
+ * - Fiziksel saçak altı (yağmurdan korunma) ve ısı halesi sorgusu
+ */
+class StreetScene {
+  root = new THREE.Group();
+  dynamicGroup = new THREE.Group();
+  streetLights = [];
+  targetMarker;
+  currentNeighborhood = null;
+
+  constructor(parentScene) {
+    parentScene.add(this.root);
+    this.root.add(this.dynamicGroup);
+
+    const ringGeo = new THREE.RingGeometry(0.55, 0.74, 16);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      side: THREE.DoubleSide
+    });
+    this.targetMarker = new THREE.Mesh(ringGeo, ringMat);
+    this.targetMarker.position.y = 0.04;
+    this.targetMarker.visible = false;
+    this.root.add(this.targetMarker);
+  }
+
+  buildNeighborhood(nb, isNight) {
+    this.currentNeighborhood = nb;
+    this.clearDynamicGroup();
+
+    const toonGrad = ProceduralTextures.getToonGradient();
+
+    const sidewalkGeo = new THREE.BoxGeometry(48, 0.3, 6.2);
+    const sidewalkMat = new THREE.MeshToonMaterial({
+      map: ProceduralTextures.getSidewalkTexture(26, 4),
+      gradientMap: toonGrad
+    });
+    const sidewalk = new THREE.Mesh(sidewalkGeo, sidewalkMat);
+    sidewalk.position.set(0, -0.15, -0.5);
+    sidewalk.receiveShadow = true;
+    this.dynamicGroup.add(sidewalk);
+
+    const curbGeo = new THREE.BoxGeometry(48, 0.34, 0.28);
+    const curbMat = new THREE.MeshToonMaterial({ color: 0x7c8591, gradientMap: toonGrad });
+    const curb = new THREE.Mesh(curbGeo, curbMat);
+    curb.position.set(0, -0.11, 2.55);
+    curb.receiveShadow = true;
+    this.dynamicGroup.add(curb);
+
+    const roadGeo = new THREE.PlaneGeometry(48, 7.2);
+    roadGeo.rotateX(-Math.PI / 2);
+    const roadMat = new THREE.MeshToonMaterial({
+      map: ProceduralTextures.getAsphaltTexture(18, 2),
+      gradientMap: toonGrad
+    });
+    const road = new THREE.Mesh(roadGeo, roadMat);
+    road.position.set(0, -0.08, 6.1);
+    road.receiveShadow = true;
+    this.dynamicGroup.add(road);
+
+    const buildingPalette =
+      nb.id === 'esnaf_carsisi'
+        ? ['#6e4f3a', '#59636e', '#7b5e45', '#4c5866', '#694a38', '#525b66']
+        : nb.id === 'sanayi_hurda'
+        ? ['#4a4e54', '#5c4d42', '#3f464d', '#57534c', '#454b52', '#615246']
+        : ['#495666', '#5e5349', '#3f4d5e', '#63594f', '#4b5869', '#564d46'];
+
+    for (let i = 0; i < 6; i++) {
+      const bx = -17.5 + i * 7.0;
+      const bh = 6.4 + (i % 3) * 1.4;
+      const bGeo = new THREE.BoxGeometry(6.6, bh, 4.4);
+      const bMat = new THREE.MeshToonMaterial({
+        map: ProceduralTextures.getBuildingFacadeTexture(buildingPalette[i % buildingPalette.length], isNight),
+        gradientMap: toonGrad
+      });
+      const bMesh = new THREE.Mesh(bGeo, bMat);
+      bMesh.position.set(bx, bh / 2, -5.2);
+      bMesh.castShadow = true;
+      bMesh.receiveShadow = true;
+      this.dynamicGroup.add(bMesh);
+
+      const roofTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(6.8, 0.28, 4.6),
+        new THREE.MeshToonMaterial({ color: 0x2a313b, gradientMap: toonGrad })
+      );
+      roofTrim.position.set(bx, bh + 0.14, -5.2);
+      this.dynamicGroup.add(roofTrim);
+    }
+
+    for (const spot of nb.spots) {
+      this.buildSpotProp(spot, toonGrad);
+    }
+
+    for (const lx of [-13, -4, 5, 14]) {
+      const pole = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 4.4, 0.16),
+        new THREE.MeshToonMaterial({ color: 0x2c3540, gradientMap: toonGrad })
+      );
+      pole.position.set(lx, 2.2, 2.25);
+      pole.castShadow = true;
+      this.dynamicGroup.add(pole);
+
+      const arm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.14, 0.9),
+        new THREE.MeshToonMaterial({ color: 0x2c3540, gradientMap: toonGrad })
+      );
+      arm.position.set(lx, 4.35, 1.9);
+      this.dynamicGroup.add(arm);
+
+      const bulb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.14, 0.32),
+        new THREE.MeshBasicMaterial({ color: 0xffd584 })
+      );
+      bulb.position.set(lx, 4.24, 1.55);
+      this.dynamicGroup.add(bulb);
+
+      const pLight = new THREE.PointLight(0xffb85c, isNight ? 5.5 : 0.3, 10.5, 1.6);
+      pLight.position.set(lx, 3.9, 1.5);
+      this.dynamicGroup.add(pLight);
+      this.streetLights.push(pLight);
+    }
+  }
+
+  buildSpotProp(spot, toonGrad) {
+    const g = new THREE.Group();
+    g.position.set(spot.x, 0, spot.z);
+
+    if (spot.kind === 'dumpster') {
+      const bin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, 1.15, 1.05),
+        new THREE.MeshToonMaterial({ color: spot.accentHex, gradientMap: toonGrad })
+      );
+      bin.position.y = 0.58;
+      bin.castShadow = true;
+      bin.receiveShadow = true;
+      g.add(bin);
+
+      const lid = new THREE.Mesh(
+        new THREE.BoxGeometry(1.76, 0.14, 1.1),
+        new THREE.MeshToonMaterial({ color: 0x252b33, gradientMap: toonGrad })
+      );
+      lid.position.y = 1.2;
+      g.add(lid);
+
+      const cardboardPile = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 0.32, 0.75),
+        new THREE.MeshToonMaterial({
+          map: ProceduralTextures.getCardboardTexture(),
+          gradientMap: toonGrad
+        })
+      );
+      cardboardPile.position.set(1.2, 0.16, 0.1);
+      cardboardPile.castShadow = true;
+      g.add(cardboardPile);
+    } else if (spot.kind === 'fountain') {
+      const basin = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.25, 1.35, 0.75, 8),
+        new THREE.MeshToonMaterial({ color: 0xc9d2db, gradientMap: toonGrad })
+      );
+      basin.position.y = 0.38;
+      basin.castShadow = true;
+      g.add(basin);
+
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(1.9, 1.1, 8),
+        new THREE.MeshToonMaterial({ color: 0x3b6e8c, gradientMap: toonGrad })
+      );
+      roof.position.y = 2.55;
+      roof.castShadow = true;
+      g.add(roof);
+
+      for (let a = 0; a < 4; a++) {
+        const ang = (a * Math.PI) / 2 + Math.PI / 4;
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 1.6, 0.14),
+          new THREE.MeshToonMaterial({ color: 0x8d99ae, gradientMap: toonGrad })
+        );
+        pillar.position.set(Math.cos(ang) * 1.25, 1.35, Math.sin(ang) * 1.25);
+        g.add(pillar);
+      }
+    } else {
+      const frontBox = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 2.7, 1.3),
+        new THREE.MeshToonMaterial({ color: 0x2d3845, gradientMap: toonGrad })
+      );
+      frontBox.position.set(0, 1.35, -0.75);
+      frontBox.castShadow = true;
+      frontBox.receiveShadow = true;
+      g.add(frontBox);
+
+      const glowColor = spot.heatAuraC > 1.2 ? 0xffb347 : 0x9ecae1;
+      const windowMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.1, 1.35),
+        new THREE.MeshBasicMaterial({ color: glowColor })
+      );
+      windowMesh.position.set(0, 1.35, -0.09);
+      g.add(windowMesh);
+
+      if (spot.shelteredRoof) {
+        const awning = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 0.18, 1.75),
+          new THREE.MeshToonMaterial({ color: spot.accentHex, gradientMap: toonGrad })
+        );
+        awning.position.set(0, 2.55, 0.45);
+        awning.rotation.x = 0.16;
+        awning.castShadow = true;
+        g.add(awning);
+      }
+
+      if (spot.heatAuraC > 1.0) {
+        const shopLight = new THREE.PointLight(0xff9f43, 3.2, 5.5, 1.8);
+        shopLight.position.set(0, 1.7, 0.6);
+        g.add(shopLight);
+      }
+    }
+
+    const signTex = ProceduralTextures.createPixelSignTexture(spot.signText, spot.accentHex);
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.65, 0.12),
+      new THREE.MeshBasicMaterial({ map: signTex })
+    );
+    signBoard.position.set(0, 3.05, 0.15);
+    g.add(signBoard);
+
+    this.dynamicGroup.add(g);
+  }
+
+  updateNightLighting(hourFloat) {
+    const isNight = hourFloat >= 17.5 || hourFloat < 6.75;
+    for (const l of this.streetLights) {
+      l.intensity = isNight ? 5.8 : 0.2;
+    }
+  }
+
+  updateTargetHighlight(nearestSpot, elapsedSec) {
+    if (!nearestSpot) {
+      this.targetMarker.visible = false;
+      return;
+    }
+    this.targetMarker.visible = true;
+    this.targetMarker.position.set(nearestSpot.x, 0.04, nearestSpot.z + 0.85);
+    const pulse = 1 + Math.sin(elapsedSec * 5) * 0.08;
+    this.targetMarker.scale.set(pulse, 1, pulse);
+  }
+
+  sampleMicroclimate(x, z) {
+    const nb = this.currentNeighborhood;
+    if (!nb) return { sheltered: false, heatBonusC: 0 };
+
+    let sheltered = nb.id === 'altgecit_barinak' && z < 0.8;
+    if (z < -1.95) sheltered = true;
+
+    let heatBonusC = 0;
+    for (const spot of nb.spots) {
+      const dx = Math.abs(x - spot.x);
+      const dz = Math.abs(z - (spot.z + 0.45));
+      if (spot.shelteredRoof && dx < 1.85 && dz < 1.15) {
+        sheltered = true;
+      }
+      const dist = Math.hypot(x - spot.x, z - spot.z);
+      if (spot.heatAuraC > 0 && dist < 3.2) {
+        const falloff = 1 - dist / 3.2;
+        heatBonusC = Math.max(heatBonusC, spot.heatAuraC * falloff);
+      }
+    }
+
+    return {
+      sheltered,
+      heatBonusC: +heatBonusC.toFixed(2)
+    };
+  }
+
+  clearDynamicGroup() {
+    this.streetLights.length = 0;
+    while (this.dynamicGroup.children.length > 0) {
+      const child = this.dynamicGroup.children.pop();
+      child.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) {
+            obj.material.forEach((m) => m.dispose());
+          } else {
+            obj.material.dispose();
+          }
+        }
+      });
+    }
+  }
+}
+
+// --- src/graphics/WeatherSystem.ts ---
+
+
+/**
+ * Gerçekçi gündüz/gece güneş-ay ışıklandırması ve piksel-art uyumlu
+ * yağmur / kar parçacık sistemi.
+ */
+class WeatherSystem {
+  scene;
+  ambientLight;
+  dirLight;
+  particles;
+  particleGeo;
+  particleMat;
+  particleCount = 420;
+  positions;
+
+  constructor(scene) {
+    this.scene = scene;
+
+    this.ambientLight = new THREE.AmbientLight(0x8fa4bd, 0.9);
+    this.scene.add(this.ambientLight);
+
+    this.dirLight = new THREE.DirectionalLight(0xfff0dd, 1.45);
+    this.dirLight.position.set(14, 24, 12);
+    this.dirLight.castShadow = true;
+    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.camera.near = 1;
+    this.dirLight.shadow.camera.far = 65;
+    this.dirLight.shadow.camera.left = -24;
+    this.dirLight.shadow.camera.right = 24;
+    this.dirLight.shadow.camera.top = 18;
+    this.dirLight.shadow.camera.bottom = -18;
+    this.scene.add(this.dirLight);
+
+    this.positions = new Float32Array(this.particleCount * 3);
+    for (let i = 0; i < this.particleCount; i++) {
+      this.positions[i * 3] = (Math.random() - 0.5) * 38;
+      this.positions[i * 3 + 1] = Math.random() * 14;
+      this.positions[i * 3 + 2] = (Math.random() - 0.5) * 16;
+    }
+
+    this.particleGeo = new THREE.BufferGeometry();
+    this.particleGeo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+
+    this.particleMat = new THREE.PointsMaterial({
+      color: 0xaad8ff,
+      size: 4.0,
+      sizeAttenuation: false, // Sabit piksel boyutlu damla/kar taneleri
+      transparent: true,
+      opacity: 0.78
+    });
+
+    this.particles = new THREE.Points(this.particleGeo, this.particleMat);
+    this.particles.visible = false;
+    this.scene.add(this.particles);
+  }
+
+  update(dt, hourFloat, weather, playerX) {
+    // 1. Günün saatine göre gökyüzü ve güneş/ay geçişi
+    const h = ((hourFloat % 24) + 24) % 24;
+    let daylight = 0;
+    if (h >= 6.5 && h < 8.5) daylight = (h - 6.5) / 2.0;
+    else if (h >= 8.5 && h < 16.5) daylight = 1.0;
+    else if (h >= 16.5 && h < 18.5) daylight = 1.0 - (h - 16.5) / 2.0;
+    else daylight = 0.0;
+
+    if (weather === 'rain' || weather === 'overcast') daylight *= 0.72;
+
+    const nightSky = new THREE.Color(0x0f1620);
+    const daySky = new THREE.Color(weather === 'clear_cold' ? 0x5c7a99 : 0x455363);
+    const currentSky = nightSky.clone().lerp(daySky, daylight);
+    this.scene.background = currentSky;
+
+    this.ambientLight.intensity = 0.42 + daylight * 0.78;
+    this.ambientLight.color.setHex(daylight > 0.35 ? 0xb5c6d8 : 0x506580);
+
+    this.dirLight.intensity = 0.3 + daylight * 1.35;
+    this.dirLight.color.setHex(daylight > 0.3 ? 0xffe9cf : 0x7c98bf);
+    this.dirLight.position.set(playerX + 12, 22, 11);
+    this.dirLight.target.position.set(playerX, 0, 0);
+    this.dirLight.target.updateMatrixWorld();
+
+    // 2. Yağmur / Kar Parçacıkları
+    if (weather !== 'rain' && weather !== 'snow') {
+      this.particles.visible = false;
+      return;
+    }
+
+    this.particles.visible = true;
+    const isSnow = weather === 'snow';
+    this.particleMat.color.setHex(isSnow ? 0xf1f6ff : 0x8ecae6);
+    this.particleMat.size = isSnow ? 4.0 : 3.0;
+
+    const fallSpeed = isSnow ? 2.6 : 13.5;
+    const windDrift = isSnow ? 1.1 : -2.4;
+
+    for (let i = 0; i < this.particleCount; i++) {
+      const idx = i * 3;
+      this.positions[idx] += windDrift * dt;
+      this.positions[idx + 1] -= fallSpeed * dt;
+
+      if (this.positions[idx + 1] < 0) {
+        this.positions[idx] = playerX + (Math.random() - 0.5) * 34;
+        this.positions[idx + 1] = 11 + Math.random() * 4;
+        this.positions[idx + 2] = -3 + Math.random() * 11;
+      }
+    }
+    this.particleGeo.attributes.position.needsUpdate = true;
+  }
+}
+
+// --- src/graphics/Traffic.ts ---
+
+
+
+/**
+ * Asfalt şeritlerinde akan 3B piksel-art araç trafiği (dolmuş, kamyonet, otomobil ve zabıta aracı).
+ */
+class TrafficSystem {
+  group = new THREE.Group();
+  vehicles = [];
+  spawnTimer = 1.5;
+  onCarNearPlayer;
+
+  constructor(scene, onCarNearPlayer) {
+    scene.add(this.group);
+    this.onCarNearPlayer = onCarNearPlayer;
+  }
+
+  update(dt, hourFloat, zabitaRisk, playerX) {
+    const isNight = hourFloat >= 17.5 || hourFloat < 6.75;
+    this.spawnTimer -= dt;
+
+    const trafficRate = (hourFloat >= 7 && hourFloat <= 21) ? 1.0 : 0.35;
+    if (this.spawnTimer <= 0 && this.vehicles.length < 4) {
+      this.spawnTimer = (2.4 + Math.random() * 3.5) / trafficRate;
+      this.spawnVehicle(zabitaRisk, isNight);
+    }
+
+    for (let i = this.vehicles.length - 1; i >= 0; i--) {
+      const v = this.vehicles[i];
+      const prevX = v.mesh.position.x;
+      v.mesh.position.x += v.speed * v.dir * dt;
+
+      // Oyuncunun hizasından geçerken hafif motor sesi tetikle
+      if ((prevX - playerX) * (v.mesh.position.x - playerX) <= 0) {
+        this.onCarNearPlayer?.();
+      }
+
+      for (const hl of v.headlights) {
+        hl.visible = isNight;
+      }
+
+      if (Math.abs(v.mesh.position.x) > 29) {
+        this.group.remove(v.mesh);
+        this.disposeGroup(v.mesh);
+        this.vehicles.splice(i, 1);
+      }
+    }
+  }
+
+  spawnVehicle(zabitaRisk, isNight) {
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const isZabita = Math.random() < zabitaRisk * 0.65;
+    const roll = Math.random();
+
+    const g = new THREE.Group();
+    const toon = ProceduralTextures.getToonGradient();
+
+    let bodyColor = 0xd9dad7;
+    let bodyLen = 2.8;
+    let bodyHeight = 0.85;
+
+    if (isZabita) {
+      bodyColor = 0xf1f5f9; // Beyaz-mavi şeritli Zabıta devriye aracı
+      bodyLen = 3.1;
+      bodyHeight = 1.1;
+    } else if (roll < 0.3) {
+      bodyColor = 0xe9c46a; // Sarı/krem şehir dolmuşu
+      bodyLen = 3.4;
+      bodyHeight = 1.25;
+    } else if (roll < 0.6) {
+      bodyColor = 0x457b9d;
+    } else {
+      bodyColor = 0x9b2226;
+    }
+
+    const lowerBody = new THREE.Mesh(
+      new THREE.BoxGeometry(bodyLen, bodyHeight * 0.6, 1.42),
+      new THREE.MeshToonMaterial({ color: bodyColor, gradientMap: toon })
+    );
+    lowerBody.position.y = 0.48;
+    lowerBody.castShadow = true;
+    g.add(lowerBody);
+
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(bodyLen * 0.62, bodyHeight * 0.52, 1.3),
+      new THREE.MeshToonMaterial({ color: isZabita ? 0x1d4ed8 : bodyColor, gradientMap: toon })
+    );
+    cabin.position.set(-0.1 * dir, 0.92, 0);
+    cabin.castShadow = true;
+    g.add(cabin);
+
+    if (isZabita) {
+      // Tepe lambası
+      const siren = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, 0.14, 0.65),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      siren.position.set(0, 1.26, 0);
+      g.add(siren);
+    }
+
+    // 4 Tekerlek
+    const wheelGeo = new THREE.BoxGeometry(0.46, 0.46, 0.22);
+    const wheelMat = new THREE.MeshToonMaterial({ color: 0x16191d, gradientMap: toon });
+    for (const wx of [-bodyLen * 0.32, bodyLen * 0.32]) {
+      for (const wz of [-0.68, 0.68]) {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(wx, 0.24, wz);
+        g.add(w);
+      }
+    }
+
+    // Gece far konileri
+    const headlights = [];
+    const coneGeo = new THREE.ConeGeometry(0.65, 2.6, 6, 1, true);
+    coneGeo.rotateZ(dir === 1 ? Math.PI / 2 : -Math.PI / 2);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: 0xfff1a8,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const beam = new THREE.Mesh(coneGeo, coneMat);
+    beam.position.set(dir * (bodyLen / 2 + 1.25), 0.42, 0);
+    beam.visible = isNight;
+    g.add(beam);
+    headlights.push(beam);
+
+    const laneZ = dir === 1 ? 7.3 : 4.6;
+    g.position.set(dir === 1 ? -27 : 27, 0, laneZ);
+    this.group.add(g);
+
+    this.vehicles.push({
+      mesh: g,
+      speed: isZabita ? 6.2 : 7.8 + Math.random() * 2.8,
+      dir,
+      isZabita,
+      headlights
+    });
+  }
+
+  disposeGroup(g) {
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
+        else o.material.dispose();
+      }
+    });
+  }
+}
+
+// --- src/entities/ActorRig.ts ---
+
+
+
+/**
+ * Eklemli 3B Piksel-Art Karakter Modeli (Oyuncu ve Yaya Ajanları).
+ * Yürüme salınımı, soğukta titreme ve kaldırımda karton üstünde dilenme pozlarını destekler.
+ */
+class ActorRig {
+  root = new THREE.Group();
+  torso;
+  head;
+  leftArm;
+  rightArm;
+  leftLeg;
+  rightLeg;
+  beggingMatGroup = new THREE.Group();
+  walkPhase = 0;
+
+  constructor(coatColorHex, pantsColorHex, skinHex = 0xe0b18a) {
+    const toon = ProceduralTextures.getToonGradient();
+
+    const legGeo = new THREE.BoxGeometry(0.18, 0.52, 0.2);
+    const legMat = new THREE.MeshToonMaterial({ color: pantsColorHex, gradientMap: toon });
+    this.leftLeg = new THREE.Mesh(legGeo, legMat);
+    this.leftLeg.position.set(-0.11, 0.26, 0);
+    this.leftLeg.castShadow = true;
+
+    this.rightLeg = new THREE.Mesh(legGeo, legMat);
+    this.rightLeg.position.set(0.11, 0.26, 0);
+    this.rightLeg.castShadow = true;
+
+    const torsoGeo = new THREE.BoxGeometry(0.44, 0.58, 0.26);
+    const torsoMat = new THREE.MeshToonMaterial({ color: coatColorHex, gradientMap: toon });
+    this.torso = new THREE.Mesh(torsoGeo, torsoMat);
+    this.torso.position.set(0, 0.8, 0);
+    this.torso.castShadow = true;
+
+    const armGeo = new THREE.BoxGeometry(0.14, 0.5, 0.16);
+    this.leftArm = new THREE.Mesh(armGeo, torsoMat);
+    this.leftArm.position.set(-0.3, 0.78, 0);
+    this.leftArm.castShadow = true;
+
+    this.rightArm = new THREE.Mesh(armGeo, torsoMat);
+    this.rightArm.position.set(0.3, 0.78, 0);
+    this.rightArm.castShadow = true;
+
+    const headGeo = new THREE.BoxGeometry(0.32, 0.34, 0.32);
+    const headMat = new THREE.MeshToonMaterial({ color: skinHex, gradientMap: toon });
+    this.head = new THREE.Mesh(headGeo, headMat);
+    this.head.position.set(0, 1.28, 0);
+    this.head.castShadow = true;
+
+    // Bere / saç katmanı
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.12, 0.34),
+      new THREE.MeshToonMaterial({ color: 0x222831, gradientMap: toon })
+    );
+    cap.position.set(0, 0.15, 0);
+    this.head.add(cap);
+
+    // Dilencilik karton altlığı + karton döviz + bozuk para kutusu
+    const cardTex = ProceduralTextures.getCardboardTexture();
+    const matMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.04, 0.85),
+      new THREE.MeshToonMaterial({ map: cardTex, gradientMap: toon })
+    );
+    matMesh.position.set(0, 0.02, 0.15);
+
+    const signMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.32, 0.04),
+      new THREE.MeshToonMaterial({ map: cardTex, gradientMap: toon })
+    );
+    signMesh.position.set(-0.28, 0.18, 0.44);
+    signMesh.rotation.x = -0.22;
+
+    const cupMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.07, 0.14, 6),
+      new THREE.MeshToonMaterial({ color: 0xd6ccc2, gradientMap: toon })
+    );
+    cupMesh.position.set(0.2, 0.08, 0.48);
+
+    this.beggingMatGroup.add(matMesh, signMesh, cupMesh);
+    this.beggingMatGroup.visible = false;
+
+    this.root.add(
+      this.leftLeg,
+      this.rightLeg,
+      this.torso,
+      this.leftArm,
+      this.rightArm,
+      this.head,
+      this.beggingMatGroup
+    );
+  }
+
+  setCoatColor(hex) {
+    const mat = this.torso.material;
+    mat.color.setHex(hex);
+  }
+
+  updateAnimation(dt, isMoving, isBegging, isShivering, facingDir) {
+    this.beggingMatGroup.visible = isBegging;
+
+    if (isBegging) {
+      // Kaldırımda bağdaş/oturuş pozu
+      this.torso.position.y = 0.42;
+      this.head.position.y = 0.86;
+      this.head.rotation.x = 0.22;
+      this.leftArm.position.y = 0.42;
+      this.rightArm.position.y = 0.42;
+      this.leftArm.rotation.x = -0.6;
+      this.rightArm.rotation.x = -0.6;
+      this.leftLeg.position.set(-0.14, 0.1, 0.22);
+      this.rightLeg.position.set(0.14, 0.1, 0.22);
+      this.leftLeg.rotation.x = -Math.PI / 2.2;
+      this.rightLeg.rotation.x = -Math.PI / 2.2;
+      this.root.rotation.y = 0; // Yola/yayalara dönük
+    } else {
+      this.torso.position.y = 0.8;
+      this.head.position.y = 1.28;
+      this.head.rotation.x = 0;
+      this.leftArm.position.y = 0.78;
+      this.rightArm.position.y = 0.78;
+      this.leftLeg.position.set(-0.11, 0.26, 0);
+      this.rightLeg.position.set(0.11, 0.26, 0);
+      this.root.rotation.y = facingDir === 1 ? Math.PI / 2 : -Math.PI / 2;
+
+      if (isMoving) {
+        this.walkPhase += dt * 10.5;
+        const swing = Math.sin(this.walkPhase) * 0.55;
+        this.leftLeg.rotation.x = swing;
+        this.rightLeg.rotation.x = -swing;
+        this.leftArm.rotation.x = -swing * 0.7;
+        this.rightArm.rotation.x = swing * 0.7;
+      } else {
+        this.leftLeg.rotation.x = 0;
+        this.rightLeg.rotation.x = 0;
+        this.leftArm.rotation.x = 0;
+        this.rightArm.rotation.x = 0;
+      }
+    }
+
+    // Hipotermi titreme mikro-salınımı
+    if (isShivering) {
+      this.torso.position.x = Math.sin(performance.now() * 0.045) * 0.025;
+    } else {
+      this.torso.position.x = 0;
+    }
+  }
+}
+
+
+
+/**
+ * Mahalle ve saat yoğunluğuna göre kaldırımda yürüyen demografik yaya kalabalığı.
+ */
+class CrowdManager {
+  group = new THREE.Group();
+  agents = [];
+  spawnTimer = 0.8;
+
+  constructor(scene) {
+    scene.add(this.group);
+  }
+
+  clearAll() {
+    while (this.agents.length > 0) {
+      const a = this.agents.pop();
+      this.group.remove(a.rig.root);
+    }
+  }
+
+  update(dt, engine, onDonationAudio, onWorldPopup) {
+    const expectedHourly = engine.getExpectedPedestriansPerHour();
+    const maxActiveAgents = Math.min(11, Math.max(1, Math.round(expectedHourly / 28)));
+    const spawnInterval = Math.max(0.7, 175 / Math.max(12, expectedHourly));
+
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0 && this.agents.length < maxActiveAgents) {
+      this.spawnTimer = spawnInterval * (0.7 + Math.random() * 0.6);
+      this.spawnPedestrian();
+    }
+
+    const s = engine.getState();
+
+    for (let i = this.agents.length - 1; i >= 0; i--) {
+      const a = this.agents[i];
+      a.rig.root.position.x += a.speed * a.dir * dt;
+      a.rig.updateAnimation(dt, true, false, false, a.dir);
+
+      // Oyuncunun hizasından geçerken (mesafe < 1.35m) gerçekçi bağış değerlendirmesi yap
+      if (!a.evaluatedPlayer && Math.abs(a.rig.root.position.x - s.playerX) < 0.9) {
+        a.evaluatedPlayer = true;
+        if (s.isBegging && Math.abs(a.rig.root.position.z - s.playerZ) < 2.2) {
+          const outcome = engine.evaluatePasserbyInteraction(a.demographic);
+          if (outcome.donated) {
+            onDonationAudio();
+            onWorldPopup({
+              worldPos: new THREE.Vector3(s.playerX, 1.55, s.playerZ),
+              text: outcome.reactionText ?? `+${outcome.amountTL} TL`,
+              positive: true
+            });
+          } else if (outcome.reactionText) {
+            onWorldPopup({
+              worldPos: new THREE.Vector3(a.rig.root.position.x, 1.65, a.rig.root.position.z),
+              text: outcome.reactionText,
+              positive: false
+            });
+          }
+        }
+      }
+
+      if (Math.abs(a.rig.root.position.x) > 24) {
+        this.group.remove(a.rig.root);
+        this.agents.splice(i, 1);
+      }
+    }
+  }
+
+  spawnPedestrian() {
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const r = Math.random();
+
+    let demographic = 'working_adult';
+    let coatColor = 0x334155;
+    let speed = 2.25;
+
+    if (r < 0.25) {
+      demographic = 'youth';
+      coatColor = 0xb45309;
+      speed = 2.75;
+    } else if (r < 0.80) {
+      demographic = 'working_adult'; // %55 sokak payı, %80 bağışçı payı
+      coatColor = Math.random() < 0.5 ? 0x1e3a5f : 0x3f4e4f;
+      speed = 2.35;
+    } else {
+      demographic = 'elder';
+      coatColor = 0x52525b;
+      speed = 1.65;
+    }
+
+    const rig = new ActorRig(coatColor, 0x1f2937);
+    const laneZ = -0.9 + Math.random() * 2.5;
+    rig.root.position.set(dir === 1 ? -23 : 23, 0, laneZ);
+    this.group.add(rig.root);
+
+    this.agents.push({
+      rig,
+      demographic,
+      dir,
+      speed,
+      evaluatedPlayer: false
+    });
+  }
+}
+
+// --- src/ui/Dialogue.ts ---
+
+
+/**
+ * Klavye (1-9 veya Tab/Enter/Escape) ve dokunmatik uyumlu,
+ * çift tıklama kilitli güvenli diyalog ekranı.
+ */
+class DialogueUI {
+  backdrop;
+  isOpenFlag = false;
+  actionLocked = false;
+  onAfterAction;
+
+  constructor(backdrop, onAfterAction) {
+    this.backdrop = backdrop;
+    this.onAfterAction = onAfterAction;
+
+    window.addEventListener('keydown', (e) => {
+      if (!this.isOpenFlag) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.close();
+      }
+    });
+  }
+
+  isOpen() {
+    return this.isOpenFlag;
+  }
+
+  open(engine, payload) {
+    this.isOpenFlag = true;
+    this.actionLocked = false;
+    this.renderPayload(engine, payload);
+    this.backdrop.classList.add('open');
+  }
+
+  close() {
+    this.isOpenFlag = false;
+    this.actionLocked = false;
+    this.backdrop.classList.remove('open');
+    this.backdrop.textContent = '';
+  }
+
+  renderPayload(engine, payload, feedbackNote) {
+    this.backdrop.textContent = '';
+
+    const card = document.createElement('div');
+    card.className = 'modal-card';
+
+    const header = document.createElement('div');
+    header.className = 'modal-header';
+
+    const titleWrap = document.createElement('div');
+    const speaker = document.createElement('div');
+    speaker.className = 'speaker-name';
+    speaker.textContent = payload.speaker;
+
+    const sub = document.createElement('div');
+    sub.style.fontSize = '12px';
+    sub.style.color = 'var(--ui-muted)';
+    sub.textContent = payload.subtitle;
+
+    titleWrap.append(speaker, sub);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'btn';
+    closeBtn.textContent = 'Kapat [Esc]';
+    closeBtn.addEventListener('click', () => this.close());
+
+    header.append(titleWrap, closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'dialogue-body';
+    body.textContent = feedbackNote ? `${payload.body}\n\n→ ${feedbackNote}` : payload.body;
+
+    const list = document.createElement('div');
+    list.className = 'choice-list';
+
+    payload.choices.forEach((choice, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'btn choice-btn';
+      btn.disabled = Boolean(choice.disabled);
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = `${idx + 1}. ${choice.label}`;
+      btn.appendChild(labelSpan);
+
+      btn.addEventListener('click', () => {
+        if (this.actionLocked || choice.disabled) return;
+        this.actionLocked = true;
+
+        const res = choice.onSelect(engine);
+        this.onAfterAction?.();
+
+        if (res.close) {
+          this.close();
+        } else {
+          this.actionLocked = false;
+          this.renderPayload(engine, payload, res.nextMessage);
+        }
+      });
+
+      list.appendChild(btn);
+    });
+
+    card.append(header, body, list);
+    this.backdrop.appendChild(card);
+  }
+}
+
+// --- src/ui/Notebook.ts ---
+
+
+/**
+ * Oyuncunun sokak istihbaratını, 2026 gerçek fiyat/hayatta kalma rehberini,
+ * kurtuluş hedefi ilerlemesini ve geçmiş kayıtlarını gösteren Defter bileşeni.
+ */
+class NotebookUI {
+  backdrop;
+  openState = false;
+
+  constructor(backdrop) {
+    this.backdrop = backdrop;
+    window.addEventListener('keydown', (e) => {
+      if (this.openState && e.key === 'Escape') {
+        e.preventDefault();
+        this.close();
+      }
+    });
+  }
+
+  isOpen() {
+    return this.openState;
+  }
+
+  toggle(engine) {
+    if (this.openState) this.close();
+    else this.open(engine);
+  }
+
+  open(engine) {
+    this.openState = true;
+    this.render(engine);
+    this.backdrop.classList.add('open');
+  }
+
+  close() {
+    this.openState = false;
+    this.backdrop.classList.remove('open');
+    this.backdrop.textContent = '';
+  }
+
+  render(engine) {
+    const s = engine.getState();
+    const totalCash = engine.getSpendableCash();
+    const progressPct = Math.min(100, (totalCash / REAL_WORLD_ECONOMY.ROOM_DEPOSIT_GOAL_TL) * 100);
+
+    this.backdrop.textContent = '';
+    const card = document.createElement('div');
+    card.className = 'modal-card';
+
+    const header = document.createElement('div');
+    header.className = 'modal-header';
+
+    const title = document.createElement('div');
+    title.className = 'speaker-name';
+    title.textContent = `Sokak Hayatta Kalma Defteri · Gün ${s.day}`;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'btn';
+    closeBtn.textContent = 'Kapat [N / Esc]';
+    closeBtn.addEventListener('click', () => this.close());
+    header.append(title, closeBtn);
+
+    // Kurtuluş Hedefi Kartı
+    const goalBox = document.createElement('div');
+    goalBox.style.background = 'var(--ui-panel)';
+    goalBox.style.border = '1px solid var(--ui-border)';
+    goalBox.style.borderRadius = '8px';
+    goalBox.style.padding = '12px 14px';
+    goalBox.style.marginBottom = '14px';
+
+    const goalText = document.createElement('div');
+    goalText.style.fontSize = '14px';
+    goalText.style.marginBottom = '8px';
+    goalText.textContent = `Ana Hedef (Bekar Odası Depozitosu ve Kayıtlı Hayat): ${totalCash.toFixed(2)} / ${REAL_WORLD_ECONOMY.ROOM_DEPOSIT_GOAL_TL} TL (%${progressPct.toFixed(1)})`;
+
+    const barWrap = document.createElement('div');
+    barWrap.className = 'stat-track';
+    barWrap.style.height = '8px';
+    const barFill = document.createElement('div');
+    barFill.className = 'stat-fill';
+    barFill.style.width = `${progressPct}%`;
+    barFill.style.background = 'var(--ui-good)';
+    barWrap.appendChild(barFill);
+    goalBox.append(goalText, barWrap);
+
+    // Saha kuralları özeti
+    const tips = document.createElement('div');
+    tips.style.fontSize = '13px';
+    tips.style.lineHeight = '1.55';
+    tips.style.color = 'var(--ui-muted)';
+    tips.style.marginBottom = '14px';
+    tips.textContent =
+      `• Kıyafet Yalıtımı: ${s.inventory.clothingClo.toFixed(2)} clo | Esnaf Güveni: ${s.social.artisanTrust}/100 | Dolu Su Şişesi: ${s.inventory.filledWaterBottles} | Mendil Stoğu: ${s.inventory.tissueUnits}\n` +
+      `• Islak kıyafet 5°C soğukta ısı kaybını 2 katına çıkarır. Yağmurda bina tentelerinin [Saçak Altı] altına sığın.\n` +
+      `• Zabıta yakalarsa yalnızca açıktaki parana el koyar; [Z] tuşuyla 150 TL'ye kadar gizli zulaya sakla.\n` +
+      `• Sanayi Spotçusundan 45 TL'ye 10'lu mendil alıp satmak dilencilikten çok daha yüksek gelir ve moral verir.`;
+
+    const listTitle = document.createElement('div');
+    listTitle.style.fontWeight = '700';
+    listTitle.style.marginBottom = '8px';
+    listTitle.textContent = 'Son Kayıtlar ve Gözlemler';
+
+    const logList = document.createElement('div');
+    logList.style.display = 'flex';
+    logList.style.flexDirection = 'column';
+    logList.style.gap = '6px';
+
+    for (const entry of s.notebook) {
+      const row = document.createElement('div');
+      row.style.background = 'var(--ui-panel)';
+      row.style.padding = '8px 10px';
+      row.style.borderRadius = '6px';
+      row.style.fontSize = '13px';
+      row.style.borderLeft =
+        entry.category === 'warning'
+          ? '3px solid var(--ui-danger)'
+          : entry.category === 'economy'
+          ? '3px solid var(--ui-action)'
+          : '3px solid var(--ui-good)';
+      row.textContent = `[Gün ${entry.day} · ${entry.timeStr}] ${entry.text}`;
+      logList.appendChild(row);
+    }
+
+    card.append(header, goalBox, tips, listTitle, logList);
+    this.backdrop.appendChild(card);
+  }
+}
+
+// --- src/ui/UIManager.ts ---
+
+
+
+/**
+ * Düşük çözünürlüklü Three.js Pixel-Art sahnesinin üzerinde keskin HiDPI
+ * Türkçe tipografiyle çalışan HUD ve bildirim yöneticisi.
+ */
+class UIManager {
+  root;
+  toastStack;
+  topBar = document.createElement('div');
+  bottomBar = document.createElement('div');
+  actions;
+
+  // Dinamik güncellenen referanslar
+  elPlaceTitle = document.createElement('div');
+  elPlaceSub = document.createElement('div');
+  statEls = new Map();
+  elWallet = document.createElement('div');
+  elInteractBtn = document.createElement('button');
+  elBegBtn = document.createElement('button');
+  elPostureBtn = document.createElement('button');
+  elWaterBtn = document.createElement('button');
+  elMuteBtn = document.createElement('button');
+  currentNearestSpot = null;
+
+  constructor(root, toastStack, actions) {
+    this.root = root;
+    this.toastStack = toastStack;
+    this.actions = actions;
+    this.buildDOM();
+  }
+
+  buildDOM() {
+    this.root.textContent = '';
+    this.topBar.className = 'hud-bar';
+    this.bottomBar.className = 'hud-bar';
+
+    // 1. Üst Sol: Mahalle, Saat ve Hava Durumu
+    const leftGroup = document.createElement('div');
+    leftGroup.className = 'hud-group';
+
+    const badge = document.createElement('div');
+    badge.className = 'place-badge';
+    this.elPlaceTitle.className = 'place-title';
+    this.elPlaceSub.className = 'place-sub';
+    badge.append(this.elPlaceTitle, this.elPlaceSub);
+    leftGroup.appendChild(badge);
+
+    // 2. Üst Orta: Fizyolojik Göstergeler
+    const statsGroup = document.createElement('div');
+    statsGroup.className = 'hud-group';
+    const defs = [
+      { key: 'temp', label: 'Vücut Isısı' },
+      { key: 'kcal', label: 'Kalori' },
+      { key: 'water', label: 'Su' },
+      { key: 'hygiene', label: 'Hijyen' },
+      { key: 'wet', label: 'Islaklık' },
+      { key: 'morale', label: 'Moral' }
+    ];
+    for (const d of defs) {
+      const chip = document.createElement('div');
+      chip.className = 'stat-chip';
+      const head = document.createElement('div');
+      head.className = 'stat-head';
+      const lbl = document.createElement('span');
+      lbl.textContent = d.label;
+      const val = document.createElement('span');
+      val.className = 'stat-val';
+      head.append(lbl, val);
+
+      const track = document.createElement('div');
+      track.className = 'stat-track';
+      const fill = document.createElement('div');
+      fill.className = 'stat-fill';
+      track.appendChild(fill);
+
+      chip.append(head, track);
+      statsGroup.appendChild(chip);
+      this.statEls.set(d.key, { val, fill });
+    }
+
+    // 3. Üst Sağ: Nakit, Zula, Yük ve Sistem Düğmeleri
+    const rightGroup = document.createElement('div');
+    rightGroup.className = 'hud-group';
+
+    this.elWallet.style.fontSize = '13px';
+    this.elWallet.style.fontWeight = '700';
+    this.elWallet.style.lineHeight = '1.35';
+    this.elWallet.style.padding = '4px 8px';
+    this.elWallet.style.background = 'var(--ui-panel)';
+    this.elWallet.style.border = '1px solid var(--ui-border)';
+    this.elWallet.style.borderRadius = '6px';
+
+    const nbBtn = this.makeBtn('Defter', 'N', () => this.actions.onOpenNotebook());
+    const saveBtn = this.makeBtn('Kaydet', '', () => this.actions.onSaveGame());
+    this.elMuteBtn = this.makeBtn('Ses: Açık', 'M', () => this.actions.onToggleMute());
+    const resetBtn = this.makeBtn('Sıfırla', '', () => this.actions.onResetGame());
+
+    rightGroup.append(this.elWallet, nbBtn, saveBtn, this.elMuteBtn, resetBtn);
+    this.topBar.append(leftGroup, statsGroup, rightGroup);
+
+    // 4. Alt Çubuk: Bağlamsal Etkileşim + Sokak Komutları + Mahalle Geçişi
+    const actLeft = document.createElement('div');
+    actLeft.className = 'hud-group';
+
+    this.elInteractBtn = this.makeBtn('Yakında Etkileşim Yok', 'E', () => {
+      if (this.currentNearestSpot) this.actions.onInteractSpot(this.currentNearestSpot);
+    });
+    this.elInteractBtn.classList.add('btn-primary');
+
+    this.elBegBtn = this.makeBtn('Otur & Dilen', 'B', () => this.actions.onToggleBegging());
+    this.elPostureBtn = this.makeBtn('Yaklaşım', 'C', () => this.actions.onCyclePosture());
+    const stashBtn = this.makeBtn('Zulaya Sakla', 'Z', () => this.actions.onStashCash());
+    this.elWaterBtn = this.makeBtn('Şişeden İç (0)', 'F', () => this.actions.onDrinkBottle());
+    const restBtn = this.makeBtn('2 Saat Kestir', 'R', () => this.actions.onRestStreet());
+
+    actLeft.append(
+      this.elInteractBtn,
+      this.elBegBtn,
+      this.elPostureBtn,
+      stashBtn,
+      this.elWaterBtn,
+      restBtn
+    );
+
+    const navRight = document.createElement('div');
+    navRight.className = 'hud-group';
+    const nbKeys = ['meydan_cami', 'esnaf_carsisi', 'sanayi_hurda', 'altgecit_barinak'];
+    const shortNames = ['Meydan', 'Çarşı', 'Sanayi', 'Altgeçit/Barınak'];
+    nbKeys.forEach((id, i) => {
+      const b = this.makeBtn(shortNames[i], String(i + 1), () => this.actions.onTravel(id));
+      b.dataset.nbId = id;
+      navRight.appendChild(b);
+    });
+
+    this.bottomBar.append(actLeft, navRight);
+    this.root.append(this.topBar, this.bottomBar);
+  }
+
+  makeBtn(text, keyHint, onClick) {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    const label = document.createElement('span');
+    label.className = 'btn-label';
+    label.textContent = text;
+    b.appendChild(label);
+    if (keyHint) {
+      const k = document.createElement('span');
+      k.className = 'kbd';
+      k.textContent = keyHint;
+      b.appendChild(k);
+    }
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  setBtnText(btn, text) {
+    const span = btn.querySelector('.btn-label');
+    if (span) span.textContent = text;
+  }
+
+  update(engine, nearestSpot, muted) {
+    const s = engine.getState();
+    const p = s.physiology;
+    const nb = NEIGHBORHOODS[s.neighborhoodId];
+    this.currentNearestSpot = nearestSpot;
+
+    this.elPlaceTitle.textContent = `${nb.index}. ${nb.name}`;
+    const weatherLabel = formatWeatherTR(s.weather);
+    const tEff = engine.getEffectiveAmbientTempC();
+    const roofText = s.isShelteredUnderRoof ? 'Saçak Altı' : 'Açık Alan';
+    this.elPlaceSub.textContent =
+      `Gün ${s.day} · ${engine.formatClock()} · ${weatherLabel} (${tEff}°C) · ${roofText} · ~${engine.getExpectedPedestriansPerHour()} yaya/sa`;
+
+    // Vücut Sıcaklığı (29..37°C)
+    const tempPct = Math.max(0, Math.min(100, ((p.coreTempC - 29) / 8) * 100));
+    this.updateStat(
+      'temp',
+      `${p.coreTempC.toFixed(1)}°C${s.isShivering ? ' ❄' : ''}`,
+      tempPct,
+      p.coreTempC < 34.8 ? 'var(--ui-danger)' : p.coreTempC < 36.0 ? 'var(--ui-cold)' : 'var(--ui-good)'
+    );
+
+    // Kalori (0..2500 kcal)
+    const kcalPct = Math.max(0, Math.min(100, (p.caloriesKcal / 2400) * 100));
+    this.updateStat(
+      'kcal',
+      `${Math.round(p.caloriesKcal)}`,
+      kcalPct,
+      p.caloriesKcal < 350 ? 'var(--ui-danger)' : 'var(--ui-action)'
+    );
+
+    this.updateStat(
+      'water',
+      `%${Math.round(p.hydrationPct)}`,
+      p.hydrationPct,
+      p.hydrationPct < 30 ? 'var(--ui-danger)' : 'var(--ui-cold)'
+    );
+
+    this.updateStat(
+      'hygiene',
+      `%${Math.round(p.hygienePct)}`,
+      p.hygienePct,
+      p.hygienePct < 22 ? 'var(--ui-danger)' : 'var(--ui-good)'
+    );
+
+    this.updateStat(
+      'wet',
+      `%${Math.round(p.wetnessPct)}`,
+      p.wetnessPct,
+      p.wetnessPct > 45 ? 'var(--ui-cold)' : '#64748b'
+    );
+
+    this.updateStat(
+      'morale',
+      `%${Math.round(p.moralePct)}`,
+      p.moralePct,
+      p.moralePct < 25 ? 'var(--ui-danger)' : '#c084fc'
+    );
+
+    const loadKg = engine.getCurrentCarryKg();
+    this.elWallet.textContent =
+      `Açık: ${s.economy.pocketCashTL.toFixed(2)} TL | Zula: ${s.economy.hiddenCashTL.toFixed(2)} TL\n` +
+      `Yük: ${loadKg.toFixed(1)}/${s.economy.maxCarryKg.toFixed(0)} kg (Karton: ${s.economy.cardboardKg.toFixed(1)} kg)`;
+    this.elWallet.style.whiteSpace = 'pre-line';
+
+    if (nearestSpot) {
+      this.elInteractBtn.disabled = false;
+      this.setBtnText(this.elInteractBtn, `${nearestSpot.name}`);
+    } else {
+      this.elInteractBtn.disabled = true;
+      this.setBtnText(this.elInteractBtn, 'Noktaya Yaklaş');
+    }
+
+    this.setBtnText(this.elBegBtn, s.isBegging ? 'Ayağa Kalk' : 'Otur & Dilen');
+    this.elBegBtn.classList.toggle('btn-active', s.isBegging);
+
+    this.setBtnText(this.elPostureBtn, engine.getPostureLabel().split(' (')[0]);
+    this.setBtnText(this.elWaterBtn, `Su İç (${s.inventory.filledWaterBottles})`);
+    this.setBtnText(this.elMuteBtn, muted ? 'Ses: Kapalı' : 'Ses: Açık');
+
+    this.bottomBar.querySelectorAll('button[data-nb-id]').forEach((b) => {
+      b.classList.toggle('btn-active', b.dataset.nbId === s.neighborhoodId);
+    });
+  }
+
+  updateStat(key, text, pct, color) {
+    const ref = this.statEls.get(key);
+    if (!ref) return;
+    ref.val.textContent = text;
+    ref.fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    ref.fill.style.backgroundColor = color;
+  }
+
+  showToast(message, tone = 'info') {
+    const item = document.createElement('div');
+    item.className = 'toast-item';
+    if (tone === 'good') item.style.borderLeftColor = 'var(--ui-good)';
+    if (tone === 'warning' || tone === 'danger') item.style.borderLeftColor = 'var(--ui-danger)';
+    item.textContent = message;
+    this.toastStack.prepend(item);
+
+    while (this.toastStack.children.length > 4) {
+      this.toastStack.lastElementChild?.remove();
+    }
+
+    window.setTimeout(() => {
+      item.remove();
+    }, 4600);
+  }
+}
+
+function formatWeatherTR(w) {
+  switch (w) {
+    case 'clear_cold':
+      return 'Açık Ayaz';
+    case 'overcast':
+      return 'Kapalı Soğuk';
+    case 'rain':
+      return 'Soğuk Yağmur';
+    case 'snow':
+      return 'Kar Yağışlı';
+  }
+}
+
+// --- src/main.ts ---
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function bootstrapGame() {
+  const canvasContainer = document.getElementById('pixel-canvas-container');
+  const uiRoot = document.getElementById('ui-root');
+  const toastStack = document.getElementById('toast-stack');
+  const dialogueBackdrop = document.getElementById('dialogue-backdrop');
+  const notebookBackdrop = document.getElementById('notebook-backdrop');
+  const floatingContainer = document.getElementById('floating-labels');
+
+  const { engine, notice } = SaveManager.restoreOrFresh();
+  const audio = new ProceduralAudio();
+
+  const pixelRenderer = new PixelRenderer(canvasContainer);
+  const streetScene = new StreetScene(pixelRenderer.scene);
+  const weatherSystem = new WeatherSystem(pixelRenderer.scene);
+  const traffic = new TrafficSystem(pixelRenderer.scene, () => audio.playCarPassby());
+  const crowd = new CrowdManager(pixelRenderer.scene);
+
+  const playerRig = new ActorRig(0x6b4f3b, 0x28323c);
+  pixelRenderer.scene.add(playerRig.root);
+
+  let activeNeighborhoodId = null;
+  let facingDir = 1;
+  const pressedKeys = new Set();
+  const floatingLabels = [];
+
+  const syncNeighborhoodScene = () => {
+    const s = engine.getState();
+    if (activeNeighborhoodId !== s.neighborhoodId) {
+      activeNeighborhoodId = s.neighborhoodId;
+      const isNight = s.hourFloat >= 17.5 || s.hourFloat < 6.75;
+      streetScene.buildNeighborhood(NEIGHBORHOODS[s.neighborhoodId], isNight);
+      crowd.clearAll();
+    }
+    if (s.inventory.hasWinterCoat) playerRig.setCoatColor(0x1d4e89);
+    else if (s.inventory.hasSweater) playerRig.setCoatColor(0x4a6b53);
+    else playerRig.setCoatColor(0x6b4f3b);
+  };
+
+  const dialogueUI = new DialogueUI(dialogueBackdrop, () => {
+    syncNeighborhoodScene();
+    SaveManager.write(engine.getState());
+  });
+
+  const notebookUI = new NotebookUI(notebookBackdrop);
+
+  const ui = new UIManager(uiRoot, toastStack, {
+    onInteractSpot: (spot) => {
+      audio.unlock();
+      dialogueUI.open(engine, buildSpotDialogue(engine, spot));
+    },
+    onToggleBegging: () => {
+      audio.unlock();
+      ui.showToast(engine.toggleBegging(), 'info');
+    },
+    onCyclePosture: () => {
+      audio.unlock();
+      ui.showToast(engine.cycleBeggingPosture(), 'info');
+    },
+    onStashCash: () => {
+      audio.unlock();
+      ui.showToast(engine.stashPocketCash(), 'good');
+    },
+    onDrinkBottle: () => {
+      audio.unlock();
+      ui.showToast(engine.drinkCarriedWater(), 'info');
+    },
+    onRestStreet: () => {
+      audio.unlock();
+      const msg = engine.restOnStreet(2.0);
+      ui.showToast(msg, msg.includes('uyandın') || msg.includes('çalındı') ? 'warning' : 'info');
+      SaveManager.write(engine.getState());
+    },
+    onOpenNotebook: () => {
+      audio.unlock();
+      notebookUI.toggle(engine);
+    },
+    onSaveGame: () => {
+      const res = SaveManager.write(engine.getState());
+      ui.showToast(res.ok ? 'İlerleme güvenle kaydedildi.' : (res.error ?? 'Kayıt hatası'), res.ok ? 'good' : 'danger');
+    },
+    onResetGame: () => {
+      if (window.confirm('Mevcut kaydı silip 1. Günden sıfırdan başlamak istiyor musun?')) {
+        SaveManager.clearAll();
+        engine.setState(GameEngine.createFreshState());
+        syncNeighborhoodScene();
+        ui.showToast('Yeni oyun başlatıldı (Gün 1 · 08:15).', 'info');
+      }
+    },
+    onToggleMute: () => {
+      audio.unlock();
+      audio.toggleMute();
+    },
+    onTravel: (targetId) => {
+      audio.unlock();
+      ui.showToast(engine.travelToNeighborhood(targetId), 'info');
+      syncNeighborhoodScene();
+    }
+  });
+
+  if (notice) {
+    ui.showToast(notice, 'info');
+  }
+
+  const resetInput = () => {
+    pressedKeys.clear();
+  };
+
+  window.addEventListener('blur', resetInput);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) resetInput();
+  });
+
+  window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+
+  window.addEventListener('keydown', (e) => {
+    audio.unlock();
+    const code = e.code;
+
+    if (dialogueUI.isOpen() || notebookUI.isOpen()) {
+      if (code === 'KeyN' && notebookUI.isOpen()) {
+        e.preventDefault();
+        notebookUI.close();
+      }
+      return;
+    }
+
+    pressedKeys.add(code);
+
+    if (e.repeat) return;
+
+    if (code === 'KeyE') {
+      const spot = engine.findNearestSpot();
+      if (spot) dialogueUI.open(engine, buildSpotDialogue(engine, spot));
+    } else if (code === 'KeyB') {
+      ui.showToast(engine.toggleBegging(), 'info');
+    } else if (code === 'KeyC') {
+      ui.showToast(engine.cycleBeggingPosture(), 'info');
+    } else if (code === 'KeyZ') {
+      ui.showToast(engine.stashPocketCash(), 'good');
+    } else if (code === 'KeyF') {
+      ui.showToast(engine.drinkCarriedWater(), 'info');
+    } else if (code === 'KeyR') {
+      ui.showToast(engine.restOnStreet(2.0), 'info');
+    } else if (code === 'KeyN') {
+      notebookUI.toggle(engine);
+    } else if (code === 'KeyM') {
+      audio.toggleMute();
+    } else if (code === 'Digit1') {
+      engine.travelToNeighborhood('meydan_cami');
+      syncNeighborhoodScene();
+    } else if (code === 'Digit2') {
+      engine.travelToNeighborhood('esnaf_carsisi');
+      syncNeighborhoodScene();
+    } else if (code === 'Digit3') {
+      engine.travelToNeighborhood('sanayi_hurda');
+      syncNeighborhoodScene();
+    } else if (code === 'Digit4') {
+      engine.travelToNeighborhood('altgecit_barinak');
+      syncNeighborhoodScene();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    pressedKeys.delete(e.code);
+  });
+
+  const spawnWorldPopup = (ev) => {
+    const el = document.createElement('div');
+    el.className = 'world-pop';
+    el.style.color = ev.positive ? 'var(--ui-good)' : 'var(--ui-muted)';
+    el.textContent = ev.text;
+    floatingContainer.appendChild(el);
+    floatingLabels.push({ el, worldPos: ev.worldPos.clone(), ttl: 1.6 });
+  };
+
+  syncNeighborhoodScene();
+
+  let lastTime = performance.now();
+  let autoSaveTimer = 0;
+
+  const frame = (now) => {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    const modalPaused = dialogueUI.isOpen() || notebookUI.isOpen();
+    const s = engine.getState();
+
+    let moveX = 0;
+    let moveZ = 0;
+    if (!modalPaused) {
+      if (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft')) moveX -= 1;
+      if (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight')) moveX += 1;
+      if (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp')) moveZ -= 1;
+      if (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown')) moveZ += 1;
+    }
+
+    const isMoving = moveX !== 0 || moveZ !== 0;
+    if (isMoving) {
+      if (s.isBegging) {
+        s.isBegging = false;
+      }
+      if (moveX !== 0) facingDir = moveX > 0 ? 1 : -1;
+
+      const len = Math.hypot(moveX, moveZ);
+      const speed = 4.2 * engine.getMovementSpeedMultiplier();
+      s.playerX = THREE.MathUtils.clamp(s.playerX + (moveX / len) * speed * dt, -18.5, 18.5);
+      s.playerZ = THREE.MathUtils.clamp(s.playerZ + (moveZ / len) * speed * dt, -2.35, 1.85);
+    }
+
+    const micro = streetScene.sampleMicroclimate(s.playerX, s.playerZ);
+    s.isShelteredUnderRoof = micro.sheltered;
+    s.localHeatBonusC = micro.heatBonusC;
+
+    if (!modalPaused) {
+      engine.stepSimulation(dt / 60, isMoving);
+      crowd.update(
+        dt,
+        engine,
+        () => audio.playCoinClink(),
+        (pop) => spawnWorldPopup(pop)
+      );
+      traffic.update(dt, s.hourFloat, NEIGHBORHOODS[s.neighborhoodId].zabitaHourlyRisk, s.playerX);
+      weatherSystem.update(dt, s.hourFloat, s.weather, s.playerX);
+      audio.updateFrame(dt, s.weather, s.physiology.coreTempC, s.isShelteredUnderRoof);
+
+      autoSaveTimer += dt;
+      if (autoSaveTimer >= 30) {
+        autoSaveTimer = 0;
+        SaveManager.write(s);
+      }
+    }
+
+    for (const ev of engine.drainEvents()) {
+      if (ev.type === 'zabita') {
+        audio.playZabitaWhistle();
+        ui.showToast(ev.text, 'danger');
+      } else if (ev.type === 'donation' || ev.type === 'good') {
+        ui.showToast(ev.text, 'good');
+      } else if (ev.type === 'warning') {
+        ui.showToast(ev.text, 'warning');
+      } else {
+        ui.showToast(ev.text, 'info');
+      }
+    }
+
+    syncNeighborhoodScene();
+    streetScene.updateNightLighting(s.hourFloat);
+
+    const nearestSpot = engine.findNearestSpot();
+    streetScene.updateTargetHighlight(nearestSpot, now * 0.001);
+
+    playerRig.root.position.set(s.playerX, 0, s.playerZ);
+    playerRig.updateAnimation(dt, isMoving, s.isBegging, s.isShivering, facingDir);
+
+    pixelRenderer.setPhysiologyVisuals(s.physiology.coreTempC, s.physiology.caloriesKcal);
+    pixelRenderer.updateCameraFollow(s.playerX, s.playerZ, dt);
+    pixelRenderer.render();
+
+    for (let i = floatingLabels.length - 1; i >= 0; i--) {
+      const fl = floatingLabels[i];
+      fl.ttl -= dt;
+      fl.worldPos.y += dt * 0.55;
+      if (fl.ttl <= 0) {
+        fl.el.remove();
+        floatingLabels.splice(i, 1);
+      } else {
+        const proj = pixelRenderer.projectToScreen(fl.worldPos);
+        fl.el.style.left = `${proj.x.toFixed(1)}px`;
+        fl.el.style.top = `${proj.y.toFixed(1)}px`;
+        fl.el.style.opacity = Math.min(1, fl.ttl).toFixed(2);
+      }
+    }
+
+    ui.update(engine, nearestSpot, audio.isMuted());
+  };
+
+  requestAnimationFrame(frame);
+}
+
+bootstrapGame();
+  </script>
+</body>
+</html>

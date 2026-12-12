@@ -2,6 +2,82 @@ import * as THREE from 'three'
 
 export type Quality = 0 | 1 | 2
 
+const box = new THREE.BoxGeometry()
+export const ball = new THREE.SphereGeometry(.5, 16, 12)
+export const tube = new THREE.CylinderGeometry(.5, .5, 1, 16)
+
+export function part(parent: THREE.Object3D, material: THREE.Material,
+  x: number, y: number, z: number, w: number, h: number, d: number,
+  geometry: THREE.BufferGeometry = box) {
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.position.set(x, y, z)
+  mesh.scale.set(w, h, d)
+  mesh.castShadow = mesh.receiveShadow = !material.transparent
+  parent.add(mesh)
+  return mesh
+}
+
+const surfaces = {
+  pas: rustyMetal, ahşap: wetWood, taş: wetPavement, asfalt: wetAsphalt,
+  sıva: plasterWall, tuğla: brickWall, karton: wetCardboard
+}
+const maps = new Map<string, THREE.Texture>()
+const paints = new Map<string, THREE.MeshStandardMaterial>()
+
+export function paint(color: string, surface?: keyof typeof surfaces) {
+  const key = color + (surface ?? '')
+  const existing = paints.get(key)
+  if (existing) return existing
+  if (surface && !maps.has(surface)) maps.set(surface, makeTexture(surfaces[surface]()))
+  const material = new THREE.MeshStandardMaterial({ color, map: maps.get(surface ?? '') ?? null })
+  paints.set(key, material)
+  return material
+}
+
+export function lit(color: string) {
+  return new THREE.MeshBasicMaterial({ color })
+}
+
+export function sign(text: string, background: string) {
+  return new THREE.MeshBasicMaterial({ map: makeTexture(signTexture(text, '#fff1bc', background)) })
+}
+
+export function halo() {
+  return makeTexture(glowSprite())
+}
+
+export function rng(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+export function batch(group: THREE.Group) {
+  const sets = new Map<string, THREE.Mesh[]>()
+  for (const mesh of group.children) {
+    if (!(mesh instanceof THREE.Mesh) || mesh instanceof THREE.InstancedMesh ||
+        Array.isArray(mesh.material) || mesh.material.transparent) continue
+    const key = mesh.geometry.id + '/' + mesh.material.id
+    const set = sets.get(key) ?? []
+    set.push(mesh)
+    sets.set(key, set)
+  }
+  for (const set of sets.values()) {
+    if (set.length < 2) continue
+    const first = set[0]
+    const instances = new THREE.InstancedMesh(first.geometry, first.material, set.length)
+    instances.castShadow = first.castShadow
+    instances.receiveShadow = first.receiveShadow
+    set.forEach((mesh, index) => {
+      mesh.updateMatrix()
+      instances.setMatrixAt(index, mesh.matrix)
+      group.remove(mesh)
+    })
+    group.add(instances)
+  }
+}
+
 type Ctx = CanvasRenderingContext2D
 
 function canvas(size: number): [HTMLCanvasElement, Ctx] {

@@ -1,4 +1,5 @@
-﻿import { place, type GameEngine } from '../core/GameEngine'
+﻿import type { PixelScreen } from './PixelScreen'
+import { place, type GameEngine } from '../core/GameEngine'
 import { buildings } from '../data/GameContent'
 
 const ink='#16172e', slate='#373453', cream='#ffe6ad', gold='#ffae57'
@@ -15,6 +16,9 @@ export class PixelStreet {
   private phase=0
   private camera=0
   private drops=Array.from({length:290},(_,i)=>[hash(i+17),hash(i+571),hash(i+309)])
+  private screen?:PixelScreen
+  private disposed=false
+  get renderer(){return this.screen?.renderer}
   quality=1
   entityCount=1
   pedestrianCount=2
@@ -23,6 +27,23 @@ export class PixelStreet {
     this.canvas.style.imageRendering='pixelated'
     host.append(this.canvas)
     this.observer.observe(host)
+    if(window.WebGL2RenderingContext)void this.attachScreen(host)
+    this.resize()
+  }
+  private async attachScreen(host:HTMLElement){
+    try {
+      const { PixelScreen }=await import('./PixelScreen')
+      if(this.disposed)return
+      const context=document.createElement('canvas').getContext('webgl2',{alpha:false,antialias:false})
+      if(!context)return
+      this.screen=new PixelScreen(this.canvas,context)
+      host.prepend(this.screen.renderer.domElement)
+      this.canvas.style.visibility='hidden'
+    } catch {
+      // WebGL kullanılamıyorsa aynı sahneyi doğrudan tuvalde göster.
+      this.screen?.dispose()
+      this.screen=undefined
+    }
     this.resize()
   }
   resize(){
@@ -32,6 +53,7 @@ export class PixelStreet {
     this.canvas.height=Math.max(172,round(h*ratio/step),Math.ceil(152*h/Math.max(1,w)))
     this.canvas.width=Math.max(1,round(this.canvas.height*w/Math.max(1,h)))
     this.c.imageSmoothingEnabled=false
+    this.screen?.resize(w,h)
   }
   private rect(x:number,y:number,w:number,h:number,color:string){
     this.c.fillStyle=color
@@ -70,6 +92,8 @@ export class PixelStreet {
     c.font='bold 9px monospace'
     c.textAlign='center'
     c.fillStyle=cream
+    b(x-70+Math.floor((this.time*21+i*8)%132),y-62,8,1,cream)
+    c.fillStyle=Math.sin(this.time*3+i)>.96?gold:cream
     c.fillText(buildings[kind],x,y-52,134)
     b(x-15,y-47,30,47,ink)
     b(x-12,y-43,24,42,'#644055')
@@ -159,17 +183,67 @@ export class PixelStreet {
     b(-3-round(step*3),-10,5,2,'#c27e55')
     c.restore()
   }
+  private harbour(w:number,y:number){
+    const b=this.rect.bind(this), t=this.time
+    b(0,y,w,155,'#38617a')
+    for(let i=0;i<w;i++){
+      b((hash(i)*w+t*3)%w,y+hash(i+3)*65,2+i%9,1,i%4?'#97cfda66':'#ffbb7577')
+    }
+    const x=((w*.42+t*5-this.camera*.18)%(w+72)+w+72)%(w+72)-36
+    b(x-25,y+14,55,4,ink)
+    b(x-21,y+18,46,3,'#a54b4a')
+    b(x-18,y+6,39,8,cream)
+    b(x-10,y+1,25,5,cream)
+    b(x-10,y-6,5,8,ink)
+    b(x-10,y-5,5,3,'#de5946')
+    b(x+7,y-9,1,10,ink)
+    b(x+2,y-8,5,3,'#d54a48')
+    for(let i=0;i<9;i++)b(x-16+i*4,y+8,2,3,slate)
+    for(let i=0;i<14;i++)b(x-21+hash(i)*35,y+22+i,4+i%6,1,'#ffcb8966')
+    for(let i=0;i<7;i++){
+      const a=(w*.42+i*14+t*8)%(w+10),z=y-40+Math.sin(i+t)*5+i%3*4
+      b(a,z,2,1,ink)
+      for(const side of [-1,1])b(a+side*2,z+round(Math.sin(t*5+i)),2,1,ink)
+    }
+  }
+  private traffic(w:number,y:number){
+    const b=this.rect.bind(this),t=this.time
+    const x=(t*48+w*.07)%(w+620)-96
+    b(x,y,92,26,ink)
+    b(x+1,y+1,90,22,'#367e89')
+    b(x+1,y+2,90,14,ink)
+    for(let i=0;i<10;i++){
+      b(x+3+i*9,y+4,6,10,'#f8b470')
+      if(i%3)b(x+4+i*9,y+9,4,5,slate)
+    }
+    b(x+1,y+17,90,2,cream)
+    for(const i of [12,72]){
+      b(x+i,y+22,9,7,ink)
+      b(x+i+2,y+24,5,3,slate)
+    }
+    b(x+88,y+20,4,3,cream)
+    this.glow(x+93,y+22,18)
+    const a=w-((t*10+w*.22)%(w+30)),z=y-13
+    b(a,z,11,5,ink)
+    b(a-2,z-4,6,6,ink)
+    b(a-2,z-6,2,2,ink)
+    b(a+2,z-6,2,2,ink)
+    b(a-1,z-2,1,1,gold)
+    b(a+10,z-4+round(Math.sin(t*4)),2,6,ink)
+    for(const i of [1,8])b(a+i+round(Math.sin(t*8+i*3)),z+4,2,3,ink)
+  }
   update(dt:number,g:GameEngine){
     this.time+=dt
     const {width:w,height:h}=this.canvas,p=g.p,c=this.c,b=this.rect.bind(this)
-    const menu=g.state==='MENU',night=p.time>=1080||p.time<420
-    const y=round(h*.73),target=p.x*14-(menu&&w>h*1.3?w*.21:0)
+    const menu=g.state==='MENU',night=!menu&&(p.time>=1170||p.time<360)
+    const y=round(h*.73),target=p.x*14-(menu?(w>h?w*.21:0)+Math.sin(this.time*.22)*9:g.state==='NIGHT_EVENT'?w*.19:0)
     if(!dt||Math.abs(this.camera-target)>90)this.camera=target
     this.camera+=(target-this.camera)*Math.min(1,dt*10)
     const center=round(w/2-this.camera)
     const sky=c.createLinearGradient(0,0,0,y)
-    sky.addColorStop(0,night?'#141936':'#466396')
-    sky.addColorStop(.58,night?'#99587b':'#ee9a75')
+    const palette=night?['#141936','#724868']:menu||p.time>=990?['#453e78','#ff885b']:p.time<650?['#5363a1','#f8ad86']:['#38658a','#94c7cb']
+    sky.addColorStop(0,palette[0])
+    sky.addColorStop(.58,palette[1])
     sky.addColorStop(1,'#ffc78a')
     c.fillStyle=sky
     c.fillRect(0,0,w,h)
@@ -189,17 +263,36 @@ export class PixelStreet {
         for(let k=0;k<16;k++)if(hash(k+i)>.4)b(x+3+k%4*6,top+5+Math.floor(k/4)*7,3,3,'#ffab6855')
       }
     }
+    this.harbour(w,y-54)
+    if(g.state==='NIGHT_EVENT'||g.state==='DAY_SUMMARY'){
+      // Köprü altındaki kampın arkasından son vapur geçer.
+      for(let i=0;i<w;i+=94){
+        b(i,round(y*.44),94,7,ink)
+        b(i+4,round(y*.44),8,round(y*.56),ink)
+        b(i+2,round(y*.44)-9,2,10,ink)
+        b(i+1,round(y*.44)-11,4,4,cream)
+        this.glow(i+3,y*.44-9,14)
+      }
+    }
     b(0,y,w,h-y,'#49405c')
     b(0,y+16,w,h,'#24243f')
     b(0,y+15,w,2,'#80617a')
     for(let i=-1;i<w/20+1;i++)b(i*20+center%20,y+11,1,5,ink)
     const first=Math.floor(-center/168),last=Math.ceil((w-center)/168)
-    for(let i=first;i<=last;i++){
+    const camp=g.state==='NIGHT_EVENT'||g.state==='DAY_SUMMARY'
+    if(camp){
+      const fire=center+p.x*14+23
+      b(fire-10,y-3,21,6,ink)
+      for(let i=0;i<7;i++)b(fire-8+i*2,y-3,3,-8-round(5*Math.sin(this.time*8+i)),i%2?gold:cream)
+      this.glow(fire,y-8,38)
+    }
+    for(let i=first;!camp&&i<=last;i++){
       if(i>=0&&i<14)this.shop(center+i*168,y,i,place(i,p.seed),night)
     }
-    for(let j=0;j<2;j++){
-      const dir=j?1:-1
-      this.person(((this.time*12*dir+center+j*161)%(w+60)+w+60)%(w+60)-30,y+2,dir,Math.sin(this.time*6),slate)
+    this.pedestrianCount=camp?0:Math.max(2,Math.ceil(w/116))
+    for(let j=0;j<this.pedestrianCount;j++){
+      const dir=j%2?1:-1
+      this.person(((this.time*12*dir+center+j*161)%(w+60)+w+60)%(w+60)-30,y+2,dir,Math.sin(this.time*6+j),[slate,trim[2],trim[5],trim[0]][j%4])
     }
     if(Math.abs(g.speed)>.1)this.axis=Math.sign(g.speed)
     this.phase+=Math.abs(g.speed)*dt*2.7
@@ -216,15 +309,17 @@ export class PixelStreet {
       b(px+7,y-33,1,23,ink)
       for(let i=0;i<5;i++)b(px-8-i*3,y-34+i*2,16+i*6,2,'#bc4857')
     }
-    if(g.weather){
-      const snow=g.weather>=2
+    if(!camp)this.traffic(w,y+22)
+    if(menu||g.weather){
+      const snow=!menu&&g.weather>=2
       const count=Math.min(this.drops.length,Math.floor(w*h*(this.quality+1)/1100))
       for(let i=0;i<count;i++){
         const [u,v,z]=this.drops[i]
         b(((u*w-this.time*(10+z*14))%w+w)%w,(v*h+this.time*(snow?14:86)*(1+z))%h,1,snow?1:5,snow?'#fff6dfba':'#b4d7ff66')
       }
     }
-    this.entityCount=last-first+3
+    this.screen?.draw(dt,['NIGHT_EVENT','DAY_SUMMARY','VICTORY','GAME_OVER'].includes(g.state))
+    this.entityCount=camp?3:last-first+this.pedestrianCount+4
   }
-  dispose(){this.observer.disconnect();this.canvas.remove()}
+  dispose(){this.disposed=true;this.screen?.dispose();this.observer.disconnect();this.canvas.remove()}
 }

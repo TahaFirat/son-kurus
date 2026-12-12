@@ -1,4 +1,4 @@
-// Run with Node and Playwright against the running preview:
+﻿// Run with Node and Playwright against the running preview:
 // PREVIEW_URL=http://127.0.0.1:8000 node tests/preview.spec.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -8,7 +8,7 @@ const url = new URL(process.env.PREVIEW_URL || `http://127.0.0.1:${process.env.P
 assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
 
 test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t => {
-  const { chromium } = createRequire(import.meta.url)('playwright')
+  const { chromium } = createRequire(import.meta.url)('playwright-core')
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
   t.after(() => browser.close())
   for (const viewport of [{ width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
@@ -62,6 +62,15 @@ test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t
       } else {
         await page.waitForFunction(() => window.__GAME_DEBUG__?.state === 'playing')
       }
+      await page.getByRole('button',{name:'Mahalle haritası'}).click()
+      await page.locator('.district button').nth(1).click()
+      await page.locator('#route',{hasText:'2. blok'}).waitFor()
+      await page.keyboard.press('j')
+      await page.locator('.diary').waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('button',{name:'Çanta'}).click()
+      await page.locator('.slots article').first().waitFor()
+      await page.keyboard.press('Escape')
       await page.waitForLoadState('networkidle')
       assert.deepEqual([...errors], [])
       for (const [path, response] of assets) {

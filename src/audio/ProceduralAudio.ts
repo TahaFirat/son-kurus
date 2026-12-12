@@ -1,4 +1,4 @@
-type Ctx = AudioContext
+﻿type Ctx = AudioContext
 
 interface Tone {
   freq: number
@@ -10,6 +10,10 @@ interface Tone {
 }
 
 const TONES: Record<string, Tone[]> = {
+  ferry: [
+    { freq: 147, type: 'triangle', dur: 1.85, gain: 0.085 },
+    { freq: 220, type: 'sine', dur: 1.65, gain: 0.06 }
+  ],
   coin: [
     { freq: 1180, type: 'triangle', dur: 0.09, gain: 0.16 },
     { freq: 1560, type: 'triangle', dur: 0.14, gain: 0.13, slide: 1.2 }
@@ -47,7 +51,6 @@ export class ProceduralAudio {
   private step = 0
   muted = false
   music = true
-  private started = false
 
   unlock() {
     if (this.ctx) {

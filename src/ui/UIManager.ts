@@ -1,9 +1,11 @@
+﻿import {Notebook,weight} from './Notebook'
 import {dialogue} from './Dialogue'
-﻿import {clock,GameEngine,place,type Action,type State} from '../core/GameEngine'
+import {clock,GameEngine,place,type Action,type State} from '../core/GameEngine'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent'
 import {storageOK,write} from '../core/SaveManager'
 import type {Scene25D} from '../graphics/Scene25D'
 const icons={
+ map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17',
  play:'M7 4l13 8-13 8Z',arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7 7-7-7 7-7',
  home:'M2 11 12 3l10 8M5 9v12h14V9M10 21v-7h4v7',
  bag:'M8 6V4q4-3 8 0v2M5 21V10a7 5 0 0 1 14 0v11ZM8 21v-7h8v7M2 13v6m20 0v-6',
@@ -27,6 +29,11 @@ function icon(k:Icon){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path 
 const $=(id:string)=>document.getElementById(id)!
 const sign=(n:number)=>Math.round(n).toLocaleString('tr-TR')
 export class UIManager{
+ book=new Notebook()
+ openPage(page:'map'|'journal'){
+   this.book.page=page
+   this.g.go('PAUSED')
+ }
  g:GameEngine;app=$('app');last='';handlers:(()=>void)[]=[];keys=new Set<string>();stick=0;pointer=-1;pad=false;ask=false;actionKey='';base=0;scene?:Scene25D;audio?:unknown;noticeEl?:HTMLElement
  constructor(game:GameEngine,scene?:Scene25D,audio?:unknown,notice?:HTMLElement){
  this.g=game
@@ -40,6 +47,11 @@ export class UIManager{
  window.addEventListener('keydown',e=>{
  if(e.repeat || (e.code==='Space' && (e.target as Element)?.closest?.('button')))return
  this.keys.add(e.code)
+ if(game.state==='PLAYING' && ['KeyM','KeyJ'].includes(e.code)){
+   this.openPage(e.code==='KeyM'?'map':'journal')
+   this.sync()
+   return
+ }
  if(game.state==='BUILDING_MODAL'){
    if(e.code==='Escape'&&['advice','delivery'].includes(game.panel)){
      this.talk('door')
@@ -56,7 +68,7 @@ export class UIManager{
  e.preventDefault()
  if(game.state==='MINIGAME')game.tap()
  else if(game.state==='PLAYING')game.nearby()[0]?.[1]()
- else if(game.state==='MENU'){this.ask=game.canContinue;game.go('ORIGIN_SELECT')}
+ else if(game.state==='MENU'){if(game.canContinue)game.resume();else game.start(0)}
  }
  this.sync()
  })
@@ -116,6 +128,8 @@ export class UIManager{
  }
  sync(){
  const g=this.g,p=g.p,s=g.state,m=g.meta,key=s+g.revision
+ this.book.observe(g)
+ if(s!=='PAUSED')this.book.page=''
  if(this.last===key)return
  this.last=key;this.handlers=[];this.release()
  // Oyun durumu olmayan ekranlarda (menü/ayarlar) oyuncu verisi bulunmaz.
@@ -129,8 +143,8 @@ export class UIManager{
  this.app.className=s.toLowerCase()
  switch(s){
  case 'MENU':
- html=`<div class="brand"><div class="emblem">${icon('key')}</div><h1>SON <em>KURUŞ</em></h1><div class="subtitle">YENİ BİR BAŞLANGIÇ</div>
- <nav>${this.btn('Yeni Oyun',()=>{this.ask=g.canContinue;g.go('ORIGIN_SELECT')},'play','gold')}${this.btn(g.canContinue?'Devam Et · Gün '+g.saved.day:'Devam Et',()=>g.resume(),'arrow','',g.canContinue?'':'Kayıt yok')}${this.btn('Hikâyeler ve Başarımlar',nav('STORIES'),'book')}${this.btn('Ses ve Grafik Kalitesi',nav('SETTINGS'),'settings')}</nav></div><div class="corner">${this.sound()}</div>`;break
+ html=`<div class="brand"><h1><span class="sr-only">SON KURUŞ</span><svg class="wordmark" viewBox="0 0 55 10" aria-hidden="true" shape-rendering="crispEdges"><path fill="#fff0ce" d="M1 0h4v2H2v1h3v4H0V5h3V4H0V1h1zM6 0h5v7H6zM8 2v3h1V2zM12 0h2v1h1v2h1V0h2v7h-2V6h-1V4h-1v3h-2z" fill-rule="evenodd"/><path fill="#ffbd62" fill-rule="evenodd" d="M21 0h2v3h1V1h1V0h2v2h-1v1h-1v1h1v1h1v2h-2V6h-1V5h-1v2h-2zM28 0h2v5h2V0h2v7h-6zM35 0h6v4h-1v1h1v2h-2V5h-2v2h-2zM37 2v1h2V2zM42 0h2v5h2V0h2v7h-6zM50 0h4v2h-3v1h3v4h-1v2h-3V8h1V7h-2V5h3V4h-3V1h1z"/></svg></h1><div class="subtitle">YENİ BİR BAŞLANGIÇ</div>
+ <nav>${this.btn('Yeni Oyun',()=>{this.ask=g.canContinue;g.go('ORIGIN_SELECT')},'play','gold')}${this.btn(g.canContinue?'Devam Et · Gün '+g.saved.day:'Devam Et',()=>g.resume(),'arrow','',g.canContinue?'':'Kayıt yok')}${this.btn('Hikâyeler ve Başarımlar',nav('STORIES'),'book')}${this.btn('Ses ve Grafik Kalitesi',nav('SETTINGS'),'settings')}</nav><small class="shortcut">BOŞLUK · ${g.canContinue?'Kayda dön':'Tamirci olarak başla'}</small></div><div class="corner">${this.sound()}</div>`;break
  case 'ORIGIN_SELECT':
  html=panel('Nereden başlıyorsun?',this.ask?'<p>Yeni bir yolculuk mevcut gün kaydının üzerine yazacak. Kalıcı kazanımların korunur.</p>'+primary('Karakter seçimine geç',()=>{this.ask=false;g.revision++})+this.btn('Kayda dön',()=>g.resume()):'<div class="grid">'+origins.map(([name,text],i)=>this.btn('<b>'+name+'</b><small>'+text+'</small>',()=>g.start(i),(['tool','music','home','bolt'] as Icon[])[i],'origin')).join('')+'</div>');break
  case 'STORIES':
@@ -140,9 +154,19 @@ export class UIManager{
  case 'PLAYING':
  if(!p){html='';break}
  html=`<aside class="glass stats">${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
- <aside class="corner"><div class="glass clock"><strong id="clock"></strong><small id="weather"></small></div><div class="row"><div class="glass money">${icon('coin')}<b id="cash"></b></div>${this.btn('Çanta',nav('BAG'),'bag','square')}${this.btn('Yetenekler',nav('SKILLS'),'skill','square')}${this.sound()}${this.btn('Duraklat',nav('PAUSED'),'pause','square')}</div></aside>
+ <aside class="corner"><div class="glass clock"><i class="dial"></i><strong id="clock"></strong><small id="weather"></small></div><div class="row"><div class="glass money">${icon('coin')}<b id="cash"></b></div>${this.btn('Çanta',nav('BAG'),'bag','square')}${this.btn('Yetenekler',nav('SKILLS'),'skill','square')}${this.btn('Mahalle haritası',()=>this.openPage('map'),'map','square')}${this.btn('Görev günlüğü',()=>this.openPage('journal'),'book','square')}${this.sound()}${this.btn('Duraklat',nav('PAUSED'),'pause','square')}</div></aside>
  <div id="route" role="status"></div><div id="prompt"></div><div id="stick"><i id="thumb"></i></div><div id="controls">A / D &nbsp; Hareket &nbsp; · &nbsp; E &nbsp; Etkileşim</div><div id="actions"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
+ if(this.book.page==='map'){
+   this.app.classList.add('atlas')
+   html=panel('Mahalle haritası',this.book.map(g,(label,click,cls)=>this.btn(label,()=>{click();g.go('PLAYING')},undefined,cls)))
+   break
+ }
+ if(this.book.page==='journal'){
+   this.app.classList.add('journal')
+   html=panel('Görev günlüğü',this.book.journal(g)+'<h3>Bir oda kirala</h3>'+goal+primary('Haritada hedef seç',()=>this.openPage('map')))
+   break
+ }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
  html=panel('Mola',goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{g.save();g.go('MENU')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:14},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
@@ -155,17 +179,18 @@ export class UIManager{
  case 'SKILLS':
  html=panel('Yetenekler ve Yaşam Gelişimi',skills.map(([n,...list],i)=>`<article><b>${n} · ${g.level(i)}/5</b><small>${sign(p.xp[i])} / 100 deneyim</small><meter max="100" value="${p.xp[i]}"></meter>${list.map((a,k)=>'<small class="'+(k<g.level(i)?'done':'')+'">'+(k<g.level(i)?'✓ ':k+1+' · ')+a+'</small>').join('')}</article>`).join(''),true);break
  case 'BAG':
- html=panel('Çanta ve Kıyafet',goal+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların</h3>'+items.map((n,i)=>!p.bag[i]?'':'<article>'+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join(''),true);break
+ html=panel('Çanta ve Kıyafet',goal+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+weight(p.bag)+' kg</h3><small>Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
  case 'MINIGAME':
  html=`<section class="glass mini"><h2>${g.mini.type?items[g.mini.type]+' · 3 isabet gerekiyor':'Sokak Müziği'}</h2><p id="result"></p><button id="tap"><i style="width:${g.width*200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`;break
  case 'NIGHT_EVENT':
  html=panel('GECE KARARI',`<div class="nightArt">${icon(p.card?'moon':'heart')}<small>KÖPRÜ ALTI KAMPI · 22.00</small></div><h3>${nights[p.card][0]}</h3><p>${nights[p.card][1]}</p><small>♥ Umut &nbsp; ♨ Sıcaklık &nbsp; ▤ Evrak &nbsp; ₺${sign(p.cash)}</small>`+this.actions(g.choices())+'<small>'+(p.dog?'Dostun eşyalarını koruyor.':'Yalnız uyursan %35 olasılıkla en fazla ₺35 kaybedersin.')+'</small>',true,false);break
  case 'DAY_SUMMARY':
- html=panel('Gün '+p.day+' · 23.00','<p>'+p.summary+'</p><h3>Bugünkü kazanç · ₺'+p.earned+'</h3>'+stats.map((n,i)=>'<small>'+n+' · '+sign(p.stats[i])+'</small>').join('')+skills.map(([n],i)=>'<small>'+n+' +'+sign(p.xp[i]-p.base[i])+' deneyim</small>').join('')+primary('Sabaha uyan',()=>g.morning()),true,false);break
+ html=panel('Gün '+p.day+' · 23.00','<p id="summary"></p>'+this.book.journal(g,true)+stats.map((n,i)=>'<small>'+n+' · '+sign(p.stats[i])+'</small>').join('')+skills.map(([n],i)=>'<small>'+n+' +'+sign(p.xp[i]-p.base[i])+' deneyim</small>').join('')+primary('Sabaha uyan',()=>g.morning()),true,false);break
  case 'VICTORY':case 'GAME_OVER':
  html=panel(s==='VICTORY'?'Yeni bir hayat':'Yolun sonu','<p>'+(s==='VICTORY'?'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.':'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break
  }
  this.app.innerHTML=html
+ if(s==='DAY_SUMMARY' && $('summary'))$('summary').textContent=p.summary
  if(s==='BUILDING_MODAL')this.app.querySelector?.<HTMLButtonElement>('.answers button:enabled')?.focus({preventScroll:true})
  }
  update(){
@@ -191,8 +216,8 @@ export class UIManager{
  const put=(id:string,t:string)=>{const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
  p.stats.forEach((v,i)=>{const n=Math.round(v),bar=$('m'+i) as HTMLMeterElement|null;if(!bar)return;if(bar.value!==n)bar.value=n;put('v'+i,String(n))})
  put('clock','GÜN '+p.day+'  •  '+clock(p.time)+'  •  '+g.temp+'°C')
- put('weather',weather[g.weather]+'  ·  '+(g.zone+1)+'. blok')
- put('route',g.route)
+ put('weather',weather[g.weather]+' · '+this.book.name(g.zone)+' · '+(g.zone+1)+'. blok')
+ put('route',[this.book.route(g),g.route].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • '))
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }

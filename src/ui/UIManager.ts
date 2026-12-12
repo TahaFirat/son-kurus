@@ -84,11 +84,13 @@ export class UIManager{
  const g=this.g,p=g.p,s=g.state,m=g.meta,key=s+g.revision
  if(this.last===key)return
  this.last=key;this.handlers=[];this.release()
+ // Oyun durumu olmayan ekranlarda (menü/ayarlar) oyuncu verisi bulunmaz.
+ if(!p&&!['MENU','STORIES','SETTINGS'].includes(s)){this.app.innerHTML='';return}
  const nav=(s:State)=>()=>g.go(s)
  const close=this.btn('Kapat',nav(['ORIGIN_SELECT','SETTINGS','STORIES'].includes(s)?'MENU':'PLAYING'),'close','square')
  const panel=(title:string,body:string,right=false,exit=true)=>`<section class="glass panel ${right?'drawer':''}"><header><h2>${title}</h2>${exit?close:''}</header>${body}</section>`
  const primary=(label:string,fn:()=>void)=>this.btn(label,fn,'arrow','gold')
- const goal=`<p>₺${sign(p.cash)} / 1.500 · Evrak ${sign(p.docs)}/100 · ${p.job?'Düzenli iş':g.level(0)===5?'Usta zanaatkâr':'Düzenli iş veya ustalık gerekli'}</p>`
+ const goal=p?`<p>₺${sign(p.cash)} / 1.500 · Evrak ${sign(p.docs)}/100 · ${p.job?'Düzenli iş':g.level(0)===5?'Usta zanaatkâr':'Düzenli iş veya ustalık gerekli'}</p>`:''
  let html=''
  this.app.className=s.toLowerCase()
  switch(s){
@@ -102,10 +104,12 @@ export class UIManager{
  case 'SETTINGS':
  html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
  case 'PLAYING':
+ if(!p){html='';break}
  html=`<aside class="glass stats">${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
  <aside class="corner"><div class="glass clock"><strong id="clock"></strong><small id="weather"></small></div><div class="row"><div class="glass money">${icon('coin')}<b id="cash"></b></div>${this.btn('Çanta',nav('BAG'),'bag','square')}${this.btn('Yetenekler',nav('SKILLS'),'skill','square')}${this.sound()}${this.btn('Duraklat',nav('PAUSED'),'pause','square')}</div></aside>
  <div id="prompt"></div><div id="stick"><i id="thumb"></i></div><div id="controls">A / D &nbsp; Hareket &nbsp; · &nbsp; E &nbsp; Etkileşim</div><div id="actions"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
+ if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
  html=panel('Mola',goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{g.save();g.go('MENU')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:14},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':
  html=panel(g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building],

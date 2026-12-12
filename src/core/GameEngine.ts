@@ -1,16 +1,31 @@
-﻿import {buildings,events,items,nights,traits} from '../data/GameContent'
+﻿import {buildings,events,items,nights} from '../data/GameContent'
 import {read,write} from './SaveManager'
 export type State='MENU'|'ORIGIN_SELECT'|'PLAYING'|'BUILDING_MODAL'|'MINIGAME'|'NIGHT_EVENT'|'DAY_SUMMARY'|'GAME_OVER'|'VICTORY'|'PAUSED'|'BAG'|'SKILLS'|'STORIES'|'SETTINGS'
 export const clamp=(n:number,max=100)=>Math.min(max,Math.max(0,n))
 export const block=(x:number)=>clamp(Math.round(x/12),13)
 export function place(i:number,seed:number){return (i*(seed%2?3:5)+seed)%7}
 export function clock(t:number){return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':')}
+export const FIXED_DT=1/60
+export const districtAt=(x:number)=>Math.floor(block(x)*6/14)
+const weights=[.12,.3,.4,.9,.15,.6,.8,.1,.1,.45,.5,2,3,1.5,2,.6]
 function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
- return {delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
+ return {version:2,spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
+ journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
+ delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
  xp:[0,0,0,0],base:[0,0,0,0],earned:0,searched:Array<boolean>(14).fill(false),event:0,card:0,met:false,summary:'',ended:false}
+}
+function validRun(p:ReturnType<typeof fresh>){
+ const count=(n:number)=>Number.isSafeInteger(n)&&n>=0
+ const percent=(n:number)=>n>=0&&n<=100
+ return count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
+   count(p.day)&&p.day>0&&p.x>=-5&&p.x<=161&&p.time>=360&&(p.ended?p.time===1380:p.time<=1320)&&
+   count(p.event)&&p.event<=4&&count(p.card)&&p.card<nights.length&&percent(p.docs)&&
+   [p.cash,p.earned,p.spent,p.rep,...p.bag].every(count)&&
+   [p.stats,p.wet,p.xp,p.base,p.relationships,p.relationshipBase,p.durability].every(a=>a.every(percent))&&
+   Number.isInteger(p.target)&&p.target>=-1&&p.target<14
 }
 export type Action=[string,()=>void,string?]
 export class GameEngine{
@@ -19,6 +34,44 @@ export class GameEngine{
  meta=read('meta',{best:0,wins:0,stories:nights.map(()=>false),dog:false,quality:1,mute:false,music:true})
  saved=read('run',fresh(0,0))
  pixel=read('pixel',true)
+ private accumulator=0
+ private autosave=0
+ constructor(){
+   if(!validRun(this.saved))this.saved=fresh(0,0)
+   for(const k of ['best','wins','quality'] as const){
+     if(!Number.isSafeInteger(this.meta[k])||this.meta[k]<0)this.meta[k]=k==='quality'?1:0
+   }
+ }
+ get district(){return districtAt(this.p.x)}
+ get weight(){return this.p.bag.reduce((sum,n,i)=>sum+n*(weights[i]??.25),0)}
+ get capacity(){return 12+this.level(2)*2}
+ markTarget(zone:number){
+   if(!Number.isInteger(zone)||zone< -1||zone>13)return
+   this.p.target=zone;this.revision++;this.save()
+ }
+ private record(text:string){
+   this.p.journal.shift()
+   this.p.journal.push(clock(this.p.time)+' · '+text)
+ }
+ private bond(i:number,delta:number){
+   const r=this.p.relationships,old=r[i]
+   r[i]=clamp(old+delta)
+   if(old<3&&r[i]>=3){this.stat(2,6);this.record(buildings[i]+' çevresinde artık sana güveniyorlar.')}
+ }
+ private wear(i:number,amount:number){
+   const p=this.p
+   if(!p.bag[i])return
+   p.durability[i]=clamp(p.durability[i]-amount)
+   if(p.durability[i]>0)return
+   p.bag[i]--;p.durability[i]=100
+   if(!p.bag[i]){
+     if(i===9)p.umbrella=false
+     if(i===12)p.heat=false
+   }
+   if(i===11)p.bag[14]++
+   const text=items[i]+' kullanılamaz hâle geldi.'
+   this.record(text);this.tell(text)
+ }
  get offer(){return (this.building+1+(this.p.day+this.p.seed)%6)%7}
  get destination(){
    const from=this.p.delivery
@@ -26,7 +79,11 @@ export class GameEngine{
  }
  get route(){
    const target=this.destination
-   if(target<0)return ''
+   if(target<0){
+     if(this.p.target<0)return ''
+     const d=this.p.target*12-this.p.x
+     return (Math.abs(d)<1.55?'◆ Hedef':d<0?'← Hedef':'Hedef →')+' · '+buildings[place(this.p.target,this.p.seed)]
+   }
    let delta=Infinity
    for(let i=0;i<14;i++){
      const d=i*12-this.p.x
@@ -43,27 +100,46 @@ export class GameEngine{
  get weather(){return (this.p.seed+this.p.day*3)%4}
  get temp(){return [7,3,0,-5][this.weather]-Math.floor(Math.abs(this.p.time-810)/120)}
  get shelter(){const n=this.p.seed;return [n%4,(n%4+1+Math.floor(n/4)%3)%4]}
- get canContinue(){return this.saved.seed>0&&this.saved.origin>=0&&this.saved.origin<4&&Number.isInteger(this.saved.origin)&&this.saved.x>=-5&&this.saved.x<=161}
+ get canContinue(){return validRun(this.saved)}
  level(i:number){return Math.floor(this.p.xp[i]/20)}
  xp(i:number,n:number){const p=this.p;p.xp[i]=clamp(p.xp[i]+n*(i===0&&!p.origin?1.25:i===3&&p.origin===3?.75:1))}
  stat(i:number,n:number){this.p.stats[i]=clamp(this.p.stats[i]+n,i===2&&!this.p.origin&&this.p.day<=3?80:100)}
- money(n:number){this.p.cash+=n;if(n>0){this.sound('coin');this.p.earned+=n}}
+ money(n:number){
+   if(!Number.isSafeInteger(n)||!Number.isSafeInteger(this.p.cash+n)||this.p.cash+n<0)return false
+   this.p.cash+=n
+   if(n>0){this.sound('coin');this.p.earned+=n}
+   else this.p.spent-=n
+   return true
+ }
  tell(s:string,warm=false){this.notice=s;this.noticeTime=4;if(warm)this.glow=2}
  save(){write('meta',this.meta);if(this.p.seed&&!['MENU','ORIGIN_SELECT','SETTINGS','STORIES','GAME_OVER','VICTORY'].includes(this.state)){this.saved=structuredClone(this.p);write('run',this.saved)}}
  go(s:State){this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.panel='';this.save()}}
  start(origin:number){
+ if(!Number.isInteger(origin)||origin<0||origin>=4)return
+ this.accumulator=this.autosave=0
  this.p=fresh(origin,1+Math.floor(Math.random()*99999))
  this.p.cash+=Math.min(50,this.meta.best*5)
  if(this.meta.wins)this.p.bag[2]++
  this.go('PLAYING');this.tell('Kapıya yaklaş veya soldaki kutudan hurda topla. Çantanda iki simit var.')
  }
- resume(){this.p=structuredClone(this.saved);this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':'PLAYING')}
+ resume(){if(!this.canContinue)return;this.accumulator=this.autosave=0;this.p=structuredClone(this.saved);this.p.discovered[this.district]=true;this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':'PLAYING')}
  finish(win:boolean){
  this.meta.best=Math.max(this.meta.best,this.p.day)
  if(win)this.meta.wins++
  this.go(win?'VICTORY':'GAME_OVER');this.saved=fresh(0,0);write('run');write('meta',this.meta)
  }
  advance(minutes:number){
+ if(!Number.isFinite(minutes)||minutes<=0||this.p.ended||this.p.time>=1320)return
+ minutes=Math.min(minutes,1320-this.p.time)
+ // Uzun eylemlerde açlık ve soğuk cezalarını yalnızca eşik aşıldıktan sonra uygula.
+ while(minutes>0){
+   const step=Math.min(5,minutes)
+   this.advanceNeeds(step)
+   if(this.state==='GAME_OVER'||this.p.time>=1320)break
+   minutes-=step
+ }
+ }
+ private advanceNeeds(minutes:number){
  const p=this.p,s=p.stats,l=this.level(2),v=minutes/60
  p.time=Math.min(1320,p.time+minutes)
  let insulation=0
@@ -75,36 +151,66 @@ export class GameEngine{
  this.stat(3,-v*(7-this.temp*.35)*(1-insulation)*(p.origin===1?1.25:1)*(l>=4?.8:1)*(p.heat?.55:1))
  if(s[3]<10)p.sick=true
  this.stat(2,-v*(1.2+(s[0]>=98?14:0)+(s[3]<10?12:0)+(p.sick?3:0)+(s[4]<2?4:0))*(p.dog?.65:1))
+ if(p.umbrella&&this.weather)this.wear(9,v*4)
+ if(p.heat)this.wear(12,v*6)
  if(!s[2])return this.finish(false)
- if(p.time>=1320){
- p.card=!p.dog&&p.day<=3?0:1+(p.seed+p.day*7)%23
- p.met=true;this.meta.stories[p.card]=true;this.go('NIGHT_EVENT');this.save()
- }else if(p.time>=540+p.event*240&&p.event<4){
+ while(p.event<4&&p.time>=540+p.event*240){
  const [text,k,n]=events[(p.seed+p.day*4+p.event++)%events.length]
  if(k===5)this.money(n);else if(k===6)p.docs=clamp(p.docs+n);else this.stat(k,n)
- this.tell(text,n>0)
+ this.record(text);this.tell(text,k===0?n<0:n>0)
+ if(!s[2])return this.finish(false)
+ }
+ if(p.time>=1320){
+ p.card=!p.dog&&p.day<=3?0:1+(p.seed+p.day*7)%(nights.length-1)
+ p.met=true;this.meta.stories[p.card]=true;this.go('NIGHT_EVENT');this.save()
  }
  }
  rest(safe:boolean,result:string){
  const p=this.p
- const theft=!safe&&!p.dog&&Math.random()<.35?Math.min(35,p.cash):0
+ if(p.ended)return
+ if(p.delivery>=0)this.bond(p.delivery,-1)
+ if(safe)this.bond(0,1)
+ // Aynı gecenin kaydını açmak kayıp riskini yeniden belirlemez.
+ const risk=((p.seed*48271+p.day*69621)%100003)/100003
+ const theft=!safe&&!p.dog&&risk<.35?Math.min(35,p.cash):0
  this.money(-theft);this.stat(4,safe?90:60);this.stat(0,safe?-35:12);this.stat(3,(safe?60:-8)+(this.level(2)>=5?15:0))
  if(safe){p.wet.fill(0);this.stat(2,this.shelter.includes(3)?-4:12);if(this.shelter.includes(1))this.stat(1,75)}
  if(!p.stats[2])return this.finish(false)
  p.summary=result+(p.delivery===-2?' · Teslimat tamamlandı.':p.delivery>=0?' · Paket zamanında teslim edilemedi.':'')+(theft?' · Gece ₺'+theft+' kaybettin.':p.dog?' · Dostun nöbet tuttu.':'')
+ const changes=p.relationships.flatMap((n,i)=>{
+   const delta=n-p.relationshipBase[i]
+   return delta?[buildings[i]+' '+(delta>0?'+':'')+delta]:[]
+ })
+ p.summary+=' · Gelir ₺'+p.earned+' · Gider ₺'+p.spent
+ if(changes.length)p.summary+=' · Güven '+changes.join(', ')
+ const recent=p.journal.filter(Boolean).slice(-2)
+ if(recent.length)p.summary+=' · '+recent.join(' · ')
  p.time=1380;p.ended=true;this.meta.best=Math.max(this.meta.best,p.day);this.go('DAY_SUMMARY');this.save()
  }
  morning(){
- const p=this.p;p.day++;p.delivery=-1;p.time=360;p.ended=p.shift=p.free=p.tea=false;p.pet=p.earned=p.event=0;p.base=p.xp.slice();p.searched.fill(false);this.go('PLAYING')
+ const p=this.p
+ if(!p.ended)return
+ p.relationshipBase=p.relationships.slice();p.spent=0;p.journal.fill('');p.summary=''
+ p.day++;p.delivery=-1;p.time=360;p.ended=p.shift=p.free=p.tea=false;p.pet=p.earned=p.event=0;p.base=p.xp.slice();p.searched.fill(false);this.go('PLAYING')
  }
  tick(dt:number){
+   if(!Number.isFinite(dt)||dt<=0)return
+   this.accumulator+=Math.min(dt,.05)
+   while(this.accumulator+1e-10>=FIXED_DT){
+     this.accumulator-=FIXED_DT
+     const before=this.state
+     this.step(FIXED_DT)
+     if(this.state!==before){this.accumulator=0;break}
+   }
+ }
+ private step(dt:number){
  this.noticeTime-=dt;this.glow=Math.max(0,this.glow-dt)
  if(this.state==='MINIGAME'){
  const m=this.mini;m.time+=dt
- if(m.time>=(m.type?8:12)){
+ if(m.time+1e-9>=(m.type?8:12)){
  const ok=m.type?m.hits>=3:m.hits>0
  if(m.type&&ok){this.p.bag[m.type]++;if(m.type===11&&this.p.bag[14])this.p.bag[14]--;this.xp(0,20)}
- if(!m.type)this.xp(1,m.hits*2)
+ if(!m.type){this.xp(1,m.hits*2);this.wear(11,10)}
  this.tell(m.type?(ok?items[m.type]+' onarıldı.':'Onarım tutmadı. Parçalar kullanıldı.'):m.hits+' doğru nota',ok)
  this.go('PLAYING');this.advance(m.type?40:30);this.save()
  }
@@ -112,16 +218,28 @@ export class GameEngine{
  }
  if(this.state!=='PLAYING')return
  const p=this.p
- this.speed+=(this.axis*(p.stats[4]<5?1.7:4.6)-this.speed)*.16
+ const load=Math.min(1,Math.max(0,this.weight/this.capacity-1))
+ const direction=Number.isFinite(this.axis)?Math.max(-1,Math.min(1,this.axis)):0
+ this.speed+=(direction*(p.stats[4]<5?1.7:4.6)*(1-.25*load)-this.speed)*.16
+ const previous=p.x
  p.x=clamp(p.x+5+this.speed*dt,166)-5
- if(Math.abs(this.speed)>2){this.stat(4,-dt*(this.level(2)?.8:1)*(p.sick?1.5:1));this.xp(2,dt*.5)}
+ if(!p.discovered[this.district]){
+   p.discovered[this.district]=true
+   this.record('Yeni bir mahalle keşfettin.');this.stat(2,3)
+ }
+ if(Math.abs(p.x-previous)>2*dt){this.stat(4,-dt*(1+load)*(this.level(2)?.8:1)*(p.sick?1.5:1));this.xp(2,dt*.5)}
  else if(!p.sick)this.stat(4,dt*.25)
  this.advance(dt*1020/210)
+ this.autosave+=dt
+ if(this.autosave>=10&&this.state==='PLAYING'){this.autosave=0;this.save()}
  }
- launch(type:number){this.mini={type,time:0,hits:0,last:-1,combo:0,target:0};this.go('MINIGAME');this.save()}
+ launch(type:number){
+ if(![0,9,10,11,12].includes(type)||this.state==='MINIGAME'||this.p.ended)return
+ this.mini={type,time:0,hits:0,last:-1,combo:0,target:0};this.go('MINIGAME');this.save()}
  get cursor(){return (this.mini.time%(this.mini.type?1:1.2))/(this.mini.type?1:1.2)}
  get width(){return this.mini.type?(this.level(0)>=2?.22:.15):(this.level(1)>=2?.2:.14)}
  tap(){
+ if(this.state!=='MINIGAME')return
  const m=this.mini,id=Math.floor(m.time/(m.type?1:1.2))
  if(m.last===id)return
  m.last=id
@@ -141,13 +259,18 @@ export class GameEngine{
  if(this.site==='work')a.push(['TAMİR ET',()=>open('work')])
  if(p.bag[11])a.push(['MÜZİK YAP',()=>{this.stat(4,this.level(1)>=4?-4:-10);this.launch(0)}])
  if(p.dog)a.push(['SEV',()=>{if(p.time>=p.pet){p.pet=p.time+90;this.stat(2,8);this.tell('♥  Dostun kuyruğunu salladı.',true);this.sound('guitar')}else this.tell('Dostun yanında güvende.')}])
- return a
+ const revision=this.revision,zone=this.zone,site=this.site
+ return a.map(([name,act]):Action=>[name,()=>{
+   if(this.state!=='PLAYING'||revision!==this.revision||p!==this.p||zone!==this.zone||site!==this.site)return
+   this.revision++;act()
+ }])
  }
  choices():Action[]{
  const p=this.p,b=p.bag,s=p.stats,h=p.time/60,a:Action[]=[]
  const revision=this.revision
  const add=(name:string,mins:number,fn:()=>void,reason='')=>a.push([name+(mins?' · '+mins+' dk':''),()=>{
- if(reason || revision!==this.revision || p!==this.p)return
+ if(reason || revision!==this.revision || p!==this.p || (this.state!=='BUILDING_MODAL'&&this.state!=='BAG'))return
+ this.record(name)
  fn()
  if(this.state==='BUILDING_MODAL'||this.state==='BAG'){this.go('PLAYING');this.advance(mins);this.save()}
  },reason])
@@ -156,11 +279,13 @@ export class GameEngine{
  nights[p.card].slice(2).forEach((c,i)=>{
  if(typeof c==='string')return
  const [name,hope,heat,cash,docs]=c,dog=!p.card&&!i,food=b.findIndex((v,j)=>j<3&&v>0)
+ const reason=dog&&food<0?'Yiyecek kalmadı':price(-cash)
  const plus=(n:number)=>n>0?'+'+n:String(n)
  a.push([name+'  ·  ♥ '+plus(hope)+'   ♨ '+plus(heat)+(cash?'   ₺ '+plus(cash):'')+(docs?'   ▤ +'+docs:'')+(dog?'   −1 öğün':''),()=>{
+ if(reason||revision!==this.revision||this.state!=='NIGHT_EVENT'||p!==this.p||p.cash+cash<0||dog&&!b[food])return
  if(dog){b[food]--;p.dog=this.meta.dog=true}
  this.stat(2,hope);this.stat(3,heat);this.money(cash);p.docs=clamp(p.docs+docs);this.rest(false,name)
- },dog&&food<0?'Yiyecek kalmadı':price(-cash)])
+ },reason])
  });return a
  }
  if(this.panel==='bench'){
@@ -183,6 +308,7 @@ export class GameEngine{
      },p.time>=1305?'Bugün artık çok geç':'')
    }else if(this.destination===this.building){
      const deliver=(reward:string,fn:()=>void)=>add(reward,10,()=>{
+       this.bond(p.delivery,1);this.bond(this.building,1)
        p.delivery=-2
        p.rep++
        fn()
@@ -201,28 +327,30 @@ export class GameEngine{
  break}
  case 1:{
  const l=this.level(3)
- add('Ders çalış · +'+(l?15:12)+' evrak'+(p.origin===3?' × 0,75':''),l>=3?45:60,()=>{this.xp(3,12);p.docs=clamp(p.docs+(l?15:12)*(p.origin===3?.75:1));this.stat(3,22);if(l===5)this.stat(2,5)},s[1]<35?'Önce klinikteki lavaboya uğrar mısın? En az 35 hijyen gerekiyor.':'');break}
+ add('Ders çalış · +'+(l?15:12)+' evrak'+(p.origin===3?' × 0,75':''),l>=3?45:60,()=>{this.bond(1,1);this.xp(3,12);p.docs=clamp(p.docs+(l?15:12)*(p.origin===3?.75:1));this.stat(3,22);if(l===5)this.stat(2,5)},s[1]<35?'Önce klinikteki lavaboya uğrar mısın? En az 35 hijyen gerekiyor.':'');break}
  case 2:
- ;[8,12,18].forEach((cost,i)=>add(items[i]+' · ₺'+cost,5,()=>{this.money(-cost);b[i]++},h>=20?'Satış 20.00’de biter':price(cost)))
- add('Tepsi taşı · +₺35, +1 itibar',50,()=>{this.money(35);p.rep++;this.stat(4,-12);this.xp(2,8)},s[4]<12?'Dinlenmen gerek':h>=20?'Mesai bitti':'')
+ ;[8,12,18].forEach((base,i)=>{
+ const cost=base-(p.relationships[2]>=3?2:0)
+ add(items[i]+' · ₺'+cost,5,()=>{this.money(-cost);b[i]++},h>=20?'Satış 20.00’de biter':price(cost))})
+ add('Tepsi taşı · +₺35, +1 itibar',50,()=>{this.bond(2,1);this.money(35);p.rep++;this.stat(4,-12);this.xp(2,8)},s[4]<12?'Dinlenmen gerek':h>=20?'Mesai bitti':'')
  add('Artan çorbayı al',5,()=>{b[2]++;p.free=true},p.free?'Bugünkü payını aldın':p.rep<2?'2 itibar gerekli':h<20||h>=21?'20.00–21.00 arasında':'');break
  case 3:{
  const value=[18,9,28,12].reduce((n,v,i)=>n+b[i+3]*v,0)
- add('Tüm hurdayı sat · ₺'+value,10,()=>{b.fill(0,3,7);this.money(value)},value?'':'Hurda yok')
+ add('Tüm hurdayı sat · ₺'+value,10,()=>{this.bond(3,1);b.fill(0,3,7);this.money(value)},value?'':'Hurda yok')
  add('1 hurda karşılığında bant ve tel al',5,()=>{b[b.findIndex((v,i)=>i>=3&&i<=6&&v>0)]--;b[7]++;b[8]++},value?'':'Hurda yok')
  for(let i=9;i<=12;i++)if(b[i]){
- const n=115+(i-9)*25+(this.level(0)>=3?25:0)
- add(items[i]+' sat · ₺'+n,5,()=>{this.money(n);if(!--b[i]){if(i===9)p.umbrella=false;if(i===12)p.heat=false}})
+ const n=Math.max(1,Math.round((115+(i-9)*25+(this.level(0)>=3?25:0))*p.durability[i]/100))
+ add(items[i]+' sat · ₺'+n,5,()=>{this.money(n);p.durability[i]=100;if(!--b[i]){if(i===9)p.umbrella=false;if(i===12)p.heat=false}})
  }break}
  case 4:
  add('Umumi lavaboda yıkan',20,()=>this.stat(1,70))
- add('Tedavi ol · ₺20',30,()=>{this.money(-20);p.sick=false;this.stat(4,70);this.stat(3,45)},price(20));break
+ add('Tedavi ol · ₺20',30,()=>{this.bond(4,1);this.money(-20);p.sick=false;this.stat(4,70);this.stat(3,45)},price(20));break
  case 5:{
  const l=this.level(3),discount=(p.origin===2?10:0)+(l>=2?5:0)
  const req=(d:number,y:number)=>s[1]<y||p.docs<d-discount?y+' hijyen ve '+(d-discount)+' evrak gerekli':''
  add('Düzenli işe başvur',25,()=>{p.job=true;this.stat(2,15)},p.job?'İşe alındın':req(75,60)||(!p.shift&&!p.rep?'Önce yevmiye al veya esnafa yardım et':''))
  const wage=(p.job?420:p.origin===3?225:180)+(l>=4?40:0)
- add((p.job?'Vardiya':'Yevmiye')+' · ₺'+wage,240,()=>{this.money(wage);p.shift=true;p.rep++;this.stat(4,-30);this.xp(2,18)},p.shift?'Günde bir vardiya':h>=18?'Vardiya için geç oldu':s[4]<30?'30 dayanıklılık gerekli':req(25,45))
+ add((p.job?'Vardiya':'Yevmiye')+' · ₺'+wage,240,()=>{this.bond(5,1);this.money(wage);p.shift=true;p.rep++;this.stat(4,-30);this.xp(2,18)},p.shift?'Günde bir vardiya':h>=18?'Vardiya için geç oldu':s[4]<30?'30 dayanıklılık gerekli':req(25,45))
  if(!p.blanket)add('Destek battaniyesi al',10,()=>{p.blanket=true;p.worn[3]=true})
  break}
  case 6:add('Anahtarı teslim al · ₺1.500',0,()=>{this.money(-1500);this.finish(true)},price(1500)|| (p.docs<100?'100 evrak gerekli':!p.job&&this.level(0)<5?'Düzenli iş veya usta zanaatkârlık gerekli':''));break
@@ -230,7 +358,7 @@ export class GameEngine{
  return a
  }
  use(i:number,dog=false){
- const p=this.p,b=p.bag;if(!b[i])return
+ const p=this.p,b=p.bag;if(!Number.isInteger(i)||i<0||i>=b.length||!b[i]||p.ended)return
  if(i<3){b[i]--;if(dog){p.dog=this.meta.dog=true;this.stat(2,8)}else{this.stat(0,-[25,40,48][i]);if(i===2)this.stat(3,22)}}
  if(i===9)p.umbrella=!p.umbrella
  if(i===10){this.stat(2,14);b[i]--;this.sound('guitar')}

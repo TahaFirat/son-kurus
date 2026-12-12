@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 registerHooks({
   resolve(specifier, context, next) {
-    return next(specifier.startsWith('.') && !specifier.endsWith('.ts') ? specifier + '.ts' : specifier, context)
+    return next(specifier.startsWith('.') && !specifier.split('/').pop().includes('.') ? specifier + '.ts' : specifier, context)
   }
 })
 const { GameEngine } = await import('../src/core/GameEngine.ts')
@@ -87,3 +87,37 @@ if (process.env.PREVIEW_URL) {
     assert.doesNotMatch(body, /^\s*</, path)
   }
 }
+
+const { District } = await import('../src/graphics/District.ts')
+const { place } = await import('../src/core/GameEngine.ts')
+const { buildings } = await import('../src/data/GameContent.ts')
+const THREE = await import('three')
+const gradient = {addColorStop(){}}
+document.createElement = () => {
+  const canvas = {getContext:()=>context}
+  const context = {
+    fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},
+    createRadialGradient:()=>gradient,createLinearGradient:()=>gradient,
+    getImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){},
+    fillText(text){canvas.label=text}
+  }
+  return canvas
+}
+const district = new District(new THREE.Texture())
+for(const seed of [1,2]){
+  for(let i=0;i<14;i++){
+    const block = district.block(i,seed)
+    assert.equal(block.position.x,i*12)
+    const sign = block.children.find(o=>o.material?.map?.image?.label)
+    assert.equal(sign.material.map.image.label,buildings[place(i,seed)])
+    const batches = block.children.filter(o=>o.isInstancedMesh)
+    assert.equal(batches.length,3)
+    assert.ok(batches.reduce((n,b)=>n+b.count,0)>200)
+    for(const batch of batches) {
+      batch.computeBoundingSphere()
+      assert.ok(Number.isFinite(batch.boundingSphere.radius))
+    }
+    district.release(block)
+  }
+}
+district.dispose()

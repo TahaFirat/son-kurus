@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { makeTexture, wetPavement, wetAsphalt, brickWall, plasterWall, wetWood, rustyMetal, wetCardboard, signTexture, windowGlow, glowSprite } from './ProceduralTextures'
+import { makeTexture, wetPavement, wetAsphalt, rustyMetal, glowSprite, rainStreak, snowFlake } from './ProceduralTextures'
+import { District } from './District'
 
 export interface SceneHost {
   p: {
@@ -13,6 +14,7 @@ export interface SceneHost {
   }
   state: string
   zone: number
+  speed: number
   offset: number
   building: number
   weather: number
@@ -20,9 +22,8 @@ export interface SceneHost {
   glow: number
 }
 
-const BUILDING_NAMES = ['KÜTÜPHANE', 'BARINAK', 'FIRIN', 'GERİ DÖNÜŞÜM', 'HALK KLİNİĞİ', 'SOSYAL DESTEK', 'EMLAK & KİRALIK']
 const BLOCK = 12
-const VISIBLE = 3
+const VISIBLE = 2
 
 interface Chunk {
   group: THREE.Group
@@ -38,11 +39,19 @@ export class Scene25D {
   pedestrianCount = 0
 
   private host: HTMLElement
-  private clock = new THREE.Clock()
+  private elapsed = 0
+  private district: District
+  private seed = -1
+  private lastZone = -1
+  private snowTex = makeTexture(snowFlake())
+  private pavementLight = new THREE.PointLight(0xffbb72, 7, 6)
+  private shopLight = new THREE.PointLight(0xffc080, 4, 5)
+  private facing = .4
   private chunks = new Map<number, Chunk>()
   private player!: THREE.Group
   private dog!: THREE.Group
   private fire!: THREE.Group
+  private sparks!: THREE.Points
   private fireLight!: THREE.PointLight
   private hemi!: THREE.HemisphereLight
   private key!: THREE.DirectionalLight
@@ -52,7 +61,6 @@ export class Scene25D {
   private rainVel!: Float32Array
   private puddles: THREE.Mesh[] = []
   private pedestrians: THREE.Group[] = []
-  private lampLights: THREE.PointLight[] = []
   private disposables: Array<{ dispose: () => void }> = []
   private walkPhase = 0
   private camX = 0
@@ -82,7 +90,9 @@ export class Scene25D {
     this.camera.lookAt(0, 1.6, 0)
 
     this.glowTex = makeTexture(glowSprite())
-    this.rainTex = makeTexture(glowSprite(64))
+    this.rainTex = makeTexture(rainStreak())
+    this.district = new District(this.glowTex)
+    this.scene.add(this.shopLight,this.pavementLight)
 
     this.buildLights()
     this.buildSky()
@@ -116,7 +126,7 @@ export class Scene25D {
     this.key = new THREE.DirectionalLight(0xfff0dd, 1.5)
     this.key.position.set(6, 12, 8)
     this.key.castShadow = true
-    this.key.shadow.mapSize.set(2048, 2048)
+    this.key.shadow.mapSize.set(1024, 1024)
     const cam = this.key.shadow.camera as THREE.OrthographicCamera
     cam.left = -14
     cam.right = 14
@@ -142,9 +152,9 @@ export class Scene25D {
   }
 
   private buildGround() {
-    const pavement = makeTexture(wetPavement(), 8, 2)
-    const asphalt = makeTexture(wetAsphalt(), 10, 2)
-    const bump = makeTexture(wetPavement(), 8, 2)
+    const pavement = makeTexture(wetPavement(), 44, 2)
+    const asphalt = makeTexture(wetAsphalt(), 36, 2)
+    const bump = pavement
 
     const walkGeo = this.track(new THREE.PlaneGeometry(220, 7))
     const walkMat = this.track(
@@ -159,7 +169,7 @@ export class Scene25D {
     )
     const walk = new THREE.Mesh(walkGeo, walkMat)
     walk.rotation.x = -Math.PI / 2
-    walk.position.set(0, 0, 0)
+    walk.position.set(78, 0, 0)
     walk.receiveShadow = true
     this.scene.add(walk)
 
@@ -169,14 +179,14 @@ export class Scene25D {
     )
     const road = new THREE.Mesh(roadGeo, roadMat)
     road.rotation.x = -Math.PI / 2
-    road.position.set(0, -0.02, 7.6)
+    road.position.set(78, -0.02, 7.6)
     road.receiveShadow = true
     this.scene.add(road)
 
     const curbGeo = this.track(new THREE.BoxGeometry(220, 0.22, 0.5))
     const curbMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6d757c, roughness: 0.5, metalness: 0.1 }))
     const curb = new THREE.Mesh(curbGeo, curbMat)
-    curb.position.set(0, 0.1, 3.6)
+    curb.position.set(78, 0.1, 3.6)
     curb.castShadow = true
     curb.receiveShadow = true
     this.scene.add(curb)
@@ -188,7 +198,8 @@ export class Scene25D {
       )
       const p = new THREE.Mesh(geo, mat)
       p.rotation.x = -Math.PI / 2
-      p.position.set(-30 + i * 4.6 + Math.random() * 2, 0.012, -1.6 + Math.random() * 3.4)
+      p.position.set(i * 12 + Math.random() * 2, 0.012, -1.6 + Math.random() * 3.4)
+      p.scale.y = .28
       this.puddles.push(p)
       this.scene.add(p)
     }
@@ -196,10 +207,10 @@ export class Scene25D {
 
   private buildPlayer() {
     const g = new THREE.Group()
-    const coatMat = this.track(new THREE.MeshStandardMaterial({ color: 0x3f4a58, roughness: 0.82, metalness: 0.05 }))
+    const coatMat = this.track(new THREE.MeshStandardMaterial({ color: 0x256071, roughness: 0.82, metalness: 0.05 }))
     const patchMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6d5a3f, roughness: 0.9 }))
     const skinMat = this.track(new THREE.MeshStandardMaterial({ color: 0xd9a97e, roughness: 0.7 }))
-    const hatMat = this.track(new THREE.MeshStandardMaterial({ color: 0x8c3b34, roughness: 0.85 }))
+    const hatMat = this.track(new THREE.MeshStandardMaterial({ color: 0xc84a27, roughness: 0.85 }))
     const bagMat = this.track(new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.9 }))
 
     const torso = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.3, 0.62, 6, 14)), coatMat)
@@ -228,7 +239,8 @@ export class Scene25D {
 
     const armGeo = this.track(new THREE.CapsuleGeometry(0.075, 0.42, 4, 10))
     const armL = new THREE.Mesh(armGeo, coatMat)
-    armL.position.set(-0.34, 1.05, 0)
+    armGeo.translate(0,-.21,0)
+    armL.position.set(-0.34, 1.3, 0)
     armL.castShadow = true
     const armR = armL.clone()
     armR.position.x = 0.34
@@ -236,12 +248,36 @@ export class Scene25D {
 
     const legGeo = this.track(new THREE.CapsuleGeometry(0.09, 0.5, 4, 10))
     const legL = new THREE.Mesh(legGeo, coatMat)
-    legL.position.set(-0.13, 0.42, 0)
+    legGeo.translate(0,-.26,0)
+    legL.position.set(-0.13, 0.67, 0)
     legL.castShadow = true
     const legR = legL.clone()
     legR.position.x = 0.13
     g.add(legL, legR)
 
+    const leather = this.track(new THREE.MeshStandardMaterial({color:0x311e20}))
+    const wool = this.track(new THREE.MeshStandardMaterial({color:0xf4a32f}))
+    const detail = (parent:THREE.Object3D,mat:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+      const mesh=new THREE.Mesh(this.track(new THREE.SphereGeometry(1,14,10)),mat)
+      mesh.position.set(x,y,z)
+      mesh.scale.set(w,h,d)
+      mesh.castShadow=true
+      parent.add(mesh)
+      return mesh
+    }
+    for(const side of [-1,1]){
+      detail(g,leather,side*.077,1.635,.196,.022,.029,.019)
+      detail(g,skinMat,side*.203,1.6,0,.046,.058,.04)
+      detail(g,bagMat,side*.18,1.14,.219,.038,.31,.049)
+      detail(side<0?legL:legR,leather,0,-.586,.055,.117,.092,.173)
+      detail(side<0?armL:armR,leather,0,-.525,.012,.083,.099,.085)
+    }
+    detail(g,skinMat,0,1.585,.207,.04,.038,.043)
+    detail(g,hatMat,0,1.704,0,.245,.072,.244)
+    detail(g,hatMat,0,1.889,0,.071,.073,.071)
+    detail(g,wool,0,1.438,0,.322,.105,.302)
+    detail(g,wool,-.118,1.248,.282,.077,.226,.044).rotation.z=-.22
+    for(let i=0;i<3;i++) detail(g,wool,0,1.22-i*.14,.302,.024,.024,.02)
     g.userData = { armL, armR, legL, legR, head, torso }
     g.position.set(0, 0, 0)
     this.player = g
@@ -321,6 +357,18 @@ export class Scene25D {
     this.fireLight.castShadow = false
     g.add(this.fireLight)
 
+    const embers = this.track(new THREE.BufferGeometry())
+    embers.setAttribute('position',new THREE.BufferAttribute(new Float32Array(42*3),3))
+    this.sparks = new THREE.Points(embers,this.track(new THREE.PointsMaterial({
+      color:0xffbf57,size:.049,map:this.glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+    })))
+    g.add(this.sparks)
+    for(let i=0;i<5;i++){
+      const tongue = new THREE.Mesh(this.track(new THREE.ConeGeometry(.118,.43+i*.055,8)),flameMat)
+      tongue.position.set(Math.sin(i*2.51)*.21,.03,Math.cos(i*2.51)*.2)
+      tongue.rotation.z=Math.sin(i)*.31
+      flame.add(tongue)
+    }
     g.userData = { flame, halo }
     g.position.set(2.6, 0, 1.2)
     this.fire = g
@@ -374,141 +422,45 @@ export class Scene25D {
       const stick = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6)), umbMat)
       stick.position.y = 1.5
       g.add(stick)
-      g.position.set(-24 + i * 9 + Math.random() * 4, 0, -1.4 + Math.random() * 2.6)
-      g.userData = { dir: Math.random() > 0.5 ? 1 : -1, speed: 0.7 + Math.random() * 0.7 }
+      const trousers = this.track(new THREE.CapsuleGeometry(.073,.445,4,8))
+      trousers.translate(0,-.222,0)
+      const left = new THREE.Mesh(trousers,coatMat)
+      left.position.set(-.105,.59,0)
+      const right = left.clone()
+      right.position.x=.105
+      g.add(left,right)
+      g.position.set(-24+i*9+Math.random()*4,0,-.69)
+      g.scale.setScalar(.9+i%3*.04)
+      g.userData = { left,right,umb,stick,dir: Math.random() > 0.5 ? 1 : -1, speed: 0.7 + Math.random() * 0.7 }
       this.pedestrians.push(g)
       this.scene.add(g)
     }
     this.pedestrianCount = this.pedestrians.length
   }
 
-  private buildChunk(index: number): Chunk {
-    const group = new THREE.Group()
-    const x = index * BLOCK
-    const kind = ((index % 7) + 7) % 7
-    const name = BUILDING_NAMES[kind]
-
-    const facadeMat = this.track(
-      new THREE.MeshStandardMaterial({
-        map: makeTexture(kind % 2 ? brickWall() : plasterWall(), 2, 2),
-        roughness: 0.78,
-        metalness: 0.06,
-        color: 0xb9b2a8
-      })
-    )
-    const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(9.4, 7.2, 2.4)), facadeMat)
-    body.position.set(x, 3.6, -2.6)
-    body.castShadow = true
-    body.receiveShadow = true
-    group.add(body)
-
-    const trimMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2b333c, roughness: 0.6, metalness: 0.3 }))
-    const cornice = new THREE.Mesh(this.track(new THREE.BoxGeometry(9.8, 0.34, 2.8)), trimMat)
-    cornice.position.set(x, 7.3, -2.6)
-    cornice.castShadow = true
-    group.add(cornice)
-
-    const doorMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2a1f18, roughness: 0.7, metalness: 0.2 }))
-    const door = new THREE.Mesh(this.track(new THREE.BoxGeometry(1.5, 2.5, 0.16)), doorMat)
-    door.position.set(x, 1.25, -1.36)
-    group.add(door)
-
-    const glowMat = this.track(
-      new THREE.MeshStandardMaterial({
-        map: makeTexture(windowGlow()),
-        emissive: new THREE.Color(0xffb457),
-        emissiveIntensity: 1.5,
-        emissiveMap: makeTexture(windowGlow()),
-        roughness: 0.4
-      })
-    )
-    for (let w = 0; w < 3; w++) {
-      const win = new THREE.Mesh(this.track(new THREE.PlaneGeometry(1.5, 1.5)), glowMat)
-      win.position.set(x - 3 + w * 3, 4.6, -1.38)
-      group.add(win)
-    }
-
-    const signMat = this.track(
-      new THREE.MeshStandardMaterial({
-        map: makeTexture(signTexture(name)),
-        emissive: new THREE.Color(0xffc978),
-        emissiveIntensity: 1.1,
-        emissiveMap: makeTexture(signTexture(name)),
-        roughness: 0.5
-      })
-    )
-    const sign = new THREE.Mesh(this.track(new THREE.PlaneGeometry(5.4, 1.35)), signMat)
-    sign.position.set(x, 6.1, -1.34)
-    group.add(sign)
-
-    const light = new THREE.PointLight(0xffb457, 2.4, 9, 2)
-    light.position.set(x, 2.6, -0.6)
-    group.add(light)
-    this.lampLights.push(light)
-
-    const lampPost = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.07, 0.09, 4.2, 8)), trimMat)
-    lampPost.position.set(x + 4.4, 2.1, 1.6)
-    lampPost.castShadow = true
-    group.add(lampPost)
-
-    const lampHead = new THREE.Mesh(
-      this.track(new THREE.SphereGeometry(0.2, 12, 10)),
-      this.track(new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffc978, emissiveIntensity: 2.4 }))
-    )
-    lampHead.position.set(x + 4.4, 4.25, 1.6)
-    group.add(lampHead)
-
-    const halo = new THREE.Sprite(
-      this.track(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffc978, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
-    )
-    halo.scale.set(4.2, 4.2, 1)
-    halo.position.set(x + 4.4, 4.25, 1.6)
-    group.add(halo)
-
-    const binMat = this.track(new THREE.MeshStandardMaterial({ map: makeTexture(wetCardboard()), roughness: 0.9 }))
-    const bin = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.9, 1.1, 0.9)), binMat)
-    bin.position.set(x - 3.4, 0.55, 1.5)
-    bin.castShadow = true
-    bin.receiveShadow = true
-    group.add(bin)
-
-    const benchMat = this.track(new THREE.MeshStandardMaterial({ map: makeTexture(wetWood()), roughness: 0.85 }))
-    const bench = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.2, 0.16, 0.6)), benchMat)
-    bench.position.set(x + 2.2, 0.5, 1.9)
-    bench.castShadow = true
-    group.add(bench)
-    for (const dx of [-0.85, 0.85]) {
-      const leg = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.12, 0.5, 0.5)), benchMat)
-      leg.position.set(x + 2.2 + dx, 0.25, 1.9)
-      group.add(leg)
-    }
-
-    this.scene.add(group)
-    return { group, index }
-  }
-
-  private syncChunks(zone: number) {
-    const needed = new Set<number>()
-    for (let i = zone - 1; i <= zone + VISIBLE - 1; i++) needed.add(i)
+  private syncChunks(zone:number,seed:number) {
+    if (zone === this.lastZone && seed === this.seed) return
     for (const [idx, chunk] of this.chunks) {
-      if (!needed.has(idx)) {
-        this.scene.remove(chunk.group)
-        chunk.group.traverse((o) => {
-          const m = o as THREE.Mesh
-          if (m.geometry) m.geometry.dispose()
-        })
+      if (seed !== this.seed || Math.abs(idx-zone)>VISIBLE) {
+        this.district.release(chunk.group)
         this.chunks.delete(idx)
       }
     }
-    for (const idx of needed) {
-      if (!this.chunks.has(idx)) this.chunks.set(idx, this.buildChunk(idx))
+    for(let i=Math.max(-1,zone-VISIBLE);i<=Math.min(14,zone+VISIBLE);i++){
+      if(this.chunks.has(i)) continue
+      const group=this.district.block(i,seed)
+      this.chunks.set(i,{group,index:i})
+      this.scene.add(group)
     }
+    this.lastZone=zone
+    this.seed=seed
   }
 
   resize() {
     const w = this.host.clientWidth || window.innerWidth
     const h = this.host.clientHeight || window.innerHeight
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 0 ? 1 : 2))
+    this.renderer.shadowMap.enabled = this.quality > 0
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, [1,1.5,2][this.quality] ?? 1.5))
     this.renderer.setSize(w, h, false)
     this.camera.aspect = Math.max(0.4, w / Math.max(1, h))
     this.camera.updateProjectionMatrix()
@@ -536,19 +488,23 @@ export class Scene25D {
   }
 
   update(dt: number, host: SceneHost) {
-    void this.clock
+    this.elapsed += dt
     const p = host.p
     const hour = p.time / 60
     const zone = host.zone
-    this.syncChunks(zone)
+    this.syncChunks(zone,p.seed)
+    this.pavementLight.position.set(Math.round((p.x-4.59)/12)*12+4.59,3.76,.95)
+    this.shopLight.position.set(zone*12,2.54,-.18)
 
-    const targetX = p.x
+    const menu = host.state === 'MENU'
+    const targetX = p.x + (menu && this.aspect>1.3 ? -2.1 : host.speed*.09)
+    if(Math.abs(this.camX-targetX)>9) this.camX=targetX
     this.camX += (targetX - this.camX) * Math.min(1, dt * 3.2)
     const focus = host.state === 'NIGHT_EVENT' || host.state === 'BUILDING_MODAL'
-    this.targetFov += ((focus ? 24 : 28) - this.targetFov) * Math.min(1, dt * 2.4)
+    this.targetFov += ((focus ? 24 : menu ? 28 : 26) - this.targetFov) * Math.min(1, dt * 2.4)
     this.camera.fov = this.targetFov
-    this.camera.position.set(this.camX, 2.35, 13.5)
-    this.camera.lookAt(this.camX, 1.6, 0)
+    this.camera.position.set(this.camX + (menu ? 1.7 : .55), menu ? 2.25 : 3.05, 13.5)
+    this.camera.lookAt(this.camX, 1.93, 0)
     this.camera.updateProjectionMatrix()
 
     const sky = this.skyColor(hour)
@@ -557,23 +513,28 @@ export class Scene25D {
     ;(this.scene.fog as THREE.FogExp2).color.copy(sky)
 
     const night = hour < 7 || hour > 18 ? 1 : 0.35
-    this.hemi.intensity = 0.55 + (1 - night) * 0.5
-    this.key.intensity = 0.6 + (1 - night) * 1.1
-    this.rim.intensity = 0.35 + night * 0.4
-    this.key.position.set(this.camX + 6, 12, 8)
+    this.hemi.color.set(0xc2dfff)
+    this.hemi.intensity = 1.35 + (1 - night) * 1.05
+    this.key.color.set(night===1 ? 0xa4caff : 0xffe2ad)
+    this.key.intensity = 1.45 + (1 - night) * 1.9
+    this.rim.intensity = 2.1 + night
+    this.key.position.set(this.camX + 7, 9, 7)
     this.key.target.position.set(this.camX, 0, 0)
     this.key.target.updateMatrixWorld()
 
-    const moving = Math.abs(host.offset) < 5
-    this.walkPhase += dt * (moving ? 7 : 1.4)
-    const swing = Math.sin(this.walkPhase) * (moving ? 0.5 : 0.06)
+    const stride = Math.min(1,Math.abs(host.speed)/3.5)
+    this.walkPhase += dt * Math.abs(host.speed)*2.6
+    const swing = Math.sin(this.walkPhase)*stride*.58
+    if(stride>.04) this.facing=Math.sign(host.speed)*1.24
+    this.player.rotation.y += ((menu ? .38 : this.facing)-this.player.rotation.y)*Math.min(1,dt*12)
     const ud = this.player.userData as Record<string, THREE.Mesh>
     ud.legL.rotation.x = swing
     ud.legR.rotation.x = -swing
     ud.armL.rotation.x = -swing * 0.8
     ud.armR.rotation.x = swing * 0.8
-    this.player.position.set(p.x, Math.abs(Math.sin(this.walkPhase)) * (moving ? 0.045 : 0.012), 0)
-    this.player.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.02
+    this.player.position.set(p.x, Math.abs(Math.sin(this.walkPhase)) * stride * .055, 0)
+    this.player.rotation.z = Math.sin(this.elapsed*2)*.012
+    ud.torso.scale.y=1+Math.sin(this.elapsed*2.6)*.01
 
     this.dog.visible = p.dog
     if (p.dog) {
@@ -585,9 +546,16 @@ export class Scene25D {
       dud.head.rotation.y = Math.sin(this.walkPhase * 0.7) * 0.2
     }
 
-    const fireX = zone * BLOCK + 2.6
+    const fireX = Math.round((p.x-2.6)/36)*36+2.6
+    this.fire.visible = fireX < 161
     this.fire.position.x = fireX
-    const flicker = 0.85 + Math.sin(this.walkPhase * 3.1) * 0.12 + Math.random() * 0.06
+    const sparks = this.sparks.geometry.getAttribute('position') as THREE.BufferAttribute
+    for(let i=0;i<sparks.count;i++){
+      const t=(this.elapsed*(.5+i%5*.12)+i*.618)%1
+      sparks.setXYZ(i, Math.sin(i*5+t*6)*(.13+t*.24)+t*.25,.84+t*(.65+i%6*.21),Math.cos(i*3+t)*.22)
+    }
+    sparks.needsUpdate=true
+    const flicker = 0.85 + Math.sin(this.elapsed * 9.1) * 0.12 + Math.random() * 0.06
     this.fireLight.intensity = 2.6 * flicker
     const fud = this.fire.userData as Record<string, THREE.Mesh | THREE.Sprite>
     ;(fud.flame as THREE.Mesh).scale.set(1, flicker, 1)
@@ -595,21 +563,32 @@ export class Scene25D {
 
     for (const ped of this.pedestrians) {
       const d = ped.userData as { dir: number; speed: number }
+      const {left,right,umb,stick} = ped.userData
+      ped.rotation.y=d.dir*Math.PI/2
+      left.rotation.x=.4*Math.sin(this.elapsed*d.speed*5+ped.id)
+      right.rotation.x=-left.rotation.x
+      umb.visible=stick.visible=host.weather!==0
       ped.position.x += d.dir * d.speed * dt
       if (ped.position.x > this.camX + 26) ped.position.x = this.camX - 26
       if (ped.position.x < this.camX - 26) ped.position.x = this.camX + 26
-      ped.position.y = Math.abs(Math.sin(this.walkPhase * 1.6 + ped.position.x)) * 0.03
+      ped.position.y = Math.abs(Math.sin(this.elapsed*d.speed*5 + ped.id)) * 0.03
     }
 
+    const snow = host.weather >= 2
+    const rainMat = this.rain.material as THREE.PointsMaterial
+    rainMat.map = snow ? this.snowTex : this.rainTex
+    rainMat.size = snow ? .089 : .34
+    rainMat.opacity = snow ? .8 : .55
+    this.rain.geometry.setDrawRange(0,this.quality===0?450:1400)
     const rainOn = host.weather >= 1
     this.rain.visible = rainOn
     if (rainOn) {
       const pos = this.rain.geometry.getAttribute('position') as THREE.BufferAttribute
       const arr = pos.array as Float32Array
       for (let i = 0; i < this.rainVel.length; i++) {
-        arr[i * 3 + 1] -= this.rainVel[i] * dt
+        arr[i * 3 + 1] -= this.rainVel[i] * dt * (snow ? .19 : 1)
         arr[i * 3] -= dt * 2.2
-        if (arr[i * 3 + 1] < 0) {
+        if (arr[i * 3 + 1] < 0 || Math.abs(arr[i*3]-this.camX)>31) {
           arr[i * 3 + 1] = 16 + Math.random() * 4
           arr[i * 3] = this.camX + (Math.random() - 0.5) * 60
           arr[i * 3 + 2] = (Math.random() - 0.5) * 26
@@ -626,11 +605,16 @@ export class Scene25D {
 
     this.entityCount = 1 + (p.dog ? 1 : 0) + this.pedestrians.length + this.chunks.size * 3
     this.renderer.render(this.scene, this.camera)
-    void dt
   }
 
   dispose() {
     this.resizeObs.disconnect()
+    for(const chunk of this.chunks.values()) this.district.release(chunk.group)
+    this.district.dispose()
+    this.rainTex.dispose()
+    this.snowTex.dispose()
+    this.glowTex.dispose()
+    this.key.shadow.dispose()
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.geometry) m.geometry.dispose()

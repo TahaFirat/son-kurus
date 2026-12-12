@@ -1,8 +1,25 @@
 {
   "version": 1,
-  "createdAt": "2026-12-12T19:17:53.622Z",
-  "goal": "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [exception] Uncaught TypeError: Cannot read properties of undefined (reading 'cash') (http://127.0.0.1:53348/src/ui/UIManager.ts:91)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use para",
-  "routes": [],
+  "createdAt": "2026-12-12T19:45:15.492Z",
+  "goal": "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:\n1. [resource] Kaynak yüklenemedi (SCRIPT): http://127.0.0.1:58072/assets/game.js (http://127.0.0.1:58072/assets/game.js)\n\n<active_skills>\n- [Güvenlik & Performans Denetimi]:\nSanitize all user inputs and file paths against traversal, use parameterized SQL q",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/health"
+    },
+    {
+      "method": "GET",
+      "path": "/assets/game"
+    },
+    {
+      "method": "GET",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "path": "/public/"
+    }
+  ],
   "uiRequirements": [
     {
       "id": "UI-01",

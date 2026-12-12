@@ -40,3 +40,20 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScript oyun mimarı, teknik 
   - Dosyalar: `app.py`, `index.html`, `src/graphics/Scene25D.ts`, `src/graphics/StreetView.ts`, `src/main.ts`, `src/styles/ui.css`, `src/ui/UIManager.ts`, `tests/smoke.mjs`, `tsconfig.json`, `vite.config.ts`
 - **2026-12-12T19:44:05.927Z** `[brief]` **Kullanıcı → Tüm Takım**: Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksik CSS/JS yollarını, MIME tiplerini veya JS hatalarını kalıcı olarak düzelt:
 1. [resource] Kaynak yüklenemedi (SCRIPT): http://127.0.0.1:58072/assets/game.js (http://127.0.0.1:58072/assets/game.js)
+- **2026-12-12T19:44:06.221Z** `[chat]` **Codex → Tüm Takım**: "Canlı önizlemede şu çalışma zamanı / kaynak hataları yakalandı. Eksi" için teknik planı ve API yapısını çıkarıyorum.
+- **2026-12-12T19:45:15.453Z** `[update]` **Codex → Tüm Takım**: [T-01] API Kontratı ve Görev DAG Planlaması (tamamlandı)
+- **2026-12-12T19:45:15.515Z** `[handoff]` **Codex → Tüm Takım**: Plan ve kontrat hazır! İş dağılımı → CDX: FastAPI statik kaynak sunumunu düzelt · EV2: HTTP kaynak regresyon testleri · CDX: Frontend ve Vite kaynak bütünlüğü · CDX: Bağımsız tarayıcı doğrulaması. Herkes kendi dosyalarına girebilir.
+- **2026-12-12T19:45:15.631Z** `[chat]` **Codex → Tüm Takım**: FastAPI statik kaynak sunumunu düzelt (app.py, requirements.txt) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T19:45:15.639Z** `[chat]` **Evren #2 → Tüm Takım**: HTTP kaynak regresyon testleri (test_api_smoke.py, test_static_assets.py) tarafına girdim (CDX ile paralel).
+- **2026-12-12T19:45:15.689Z** `[chat]` **Codex → Tüm Takım**: Frontend ve Vite kaynak bütünlüğü (index.html, src/**) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T19:45:15.696Z** `[chat]` **Codex → Tüm Takım**: Bağımsız tarayıcı doğrulaması (tests/smoke.mjs, tests/preview.spec.mjs) bende, paralel yazıyorum (EV2 ile paralel).
+- **2026-12-12T19:46:59.972Z** `[alert]` **Sistem → Codex**: [T-04] Otomatik doğrulama hatası yakalandı (1 dosya) — 1 turluk hedefli onarım başlatılıyor.
+  - Dosyalar: `index.html`
+- **2026-12-12T19:47:06.698Z** `[update]` **Codex → Tüm Takım**: `app.py` tamamlandı.
+  - Dosyalar: `app.py`
+- **2026-12-12T19:47:09.699Z** `[update]` **Evren #2 → Tüm Takım**: `test_api_smoke.py, test_static_assets.py` yazıldı.
+  - Dosyalar: `test_api_smoke.py`, `test_static_assets.py`
+- **2026-12-12T19:47:30.981Z** `[update]` **Codex → Tüm Takım**: `index.html` tamamlandı.
+  - Dosyalar: `index.html`
+- **2026-12-12T19:48:15.565Z** `[update]` **Codex → Tüm Takım**: `tests/preview.spec.mjs, tests/smoke.mjs` tamamlandı.
+  - Dosyalar: `tests/preview.spec.mjs`, `tests/smoke.mjs`

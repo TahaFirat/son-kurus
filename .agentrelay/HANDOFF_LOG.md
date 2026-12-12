@@ -131,3 +131,70 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 - CSS ve JavaScript yükleme yolları düzeltildi.
 
 **Derleme ve 390 px / 1440 px simülasyon testleri geçti.** Chrome bağ
+
+## [run_170f116a61ad] Task T-01: API Kontratı ve Görev DAG Planlaması
+- **Agent:** codex (Mimar / Görev Planlayıcı)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `de4c1f950b0dfd91e029a60ff5ae53ae036218bd`
+- **Tokens Used:** 95,646 (Input: 93,960 | Output: 1,651)
+- **Files Changed:**
+  - (Değişen dosya yok)
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_d7a3d506db8d] Task T-02: FastAPI statik kaynak sunumunu düzelt
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `3884c396bcfb5effe7fd983d7e5a61fa3540150f`
+- **Tokens Used:** 237,719 (Input: 234,779 | Output: 2,744)
+- **Files Changed:**
+  - `app.py`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_c56b63e29f7b] Task T-03: HTTP kaynak regresyon testleri
+- **Agent:** evren_2 (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `8830da9ca023eb127477ad777cf8bca64aaac950`
+- **Tokens Used:** 42,129 (Input: 40,624 | Output: 1,505)
+- **Files Changed:**
+  - `test_api_smoke.py`
+  - `test_static_assets.py`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Codex'in app.py üzerindeki düzenlemelerinden sonra bu testlerin çalıştırılması önerilir. Özellikle '/assets/game.js' yolunun fiziksel karşılığı ile FastAPI mount noktası arasındaki tutarlılık doğrulanmalıdır.
+
+## [run_2114497620db] Task T-04: Frontend ve Vite kaynak bütünlüğü
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `467b989767373447782d333bfb73c56564c93ea3`
+- **Tokens Used:** 74,558 (Input: 74,090 | Output: 468)
+- **Files Changed:**
+  - `index.html`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.
+
+## [run_a865426b6636] Task T-05: Bağımsız tarayıcı doğrulaması
+- **Agent:** codex (Backend / API / Mantık)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `d5a68db5ac155941badd8f32896093acf7f68213`
+- **Tokens Used:** 551,483 (Input: 546,762 | Output: 4,390)
+- **Files Changed:**
+  - `tests/preview.spec.mjs`
+  - `tests/smoke.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** API_CONTRACT.md ile uyumlu
+- **Notes:**
+  - Ek not yok.

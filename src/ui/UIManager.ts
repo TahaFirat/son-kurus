@@ -1,9 +1,9 @@
-﻿import {Notebook,weight} from './Notebook'
-import {dialogue} from './Dialogue'
-import {clock,GameEngine,place,type Action,type State} from '../core/GameEngine'
-import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent'
-import {storageOK,write} from '../core/SaveManager'
-import type {Scene25D} from '../graphics/Scene25D'
+﻿import {Notebook,weight} from './Notebook.js'
+import {dialogue} from './Dialogue.js'
+import {clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
+import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
+import {storageOK,write} from '../core/SaveManager.js'
+import type {Scene25D} from '../graphics/Scene25D.js'
 const icons={
  map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17',
  play:'M7 4l13 8-13 8Z',arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7 7-7-7 7-7',

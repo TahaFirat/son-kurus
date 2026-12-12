@@ -1,7 +1,7 @@
 ﻿import * as T from 'three'
-import {buildings} from '../data/GameContent'
-import {place,block} from '../core/GameEngine'
-import {paint,lit,part,sign,batch,ball,tube,halo,rng} from '../graphics/ProceduralTextures'
+import {buildings} from '../data/GameContent.js'
+import {place,block} from '../core/GameEngine.js'
+import {paint,lit,part,sign,batch,ball,tube,halo,rng} from '../graphics/ProceduralTextures.js'
 const iron=paint('#243848','pas'),rim=paint('#57636a'),wood=paint('#955537','ahşap'),warm=lit('#ffbf67'),dark=paint('#182e40'),light=lit('#fff1bc'),stone=paint('#707e87','taş')
 const glowMap=halo()
 function glow(g:T.Group,x:number,y:number,z:number,w:number,h:number,alpha:number){

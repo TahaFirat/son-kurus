@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { getLoadedGlbModelCount } from './AssetLoader';
+import { getLoadedGlbModelCount } from './AssetLoader.js';
 
 export interface GameDebugTelemetry {
   state: string;

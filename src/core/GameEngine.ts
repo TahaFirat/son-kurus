@@ -1,5 +1,5 @@
-﻿import {buildings,events,items,nights} from '../data/GameContent'
-import {read,write} from './SaveManager'
+﻿import {buildings,events,items,nights} from '../data/GameContent.js'
+import {read,write} from './SaveManager.js'
 export type State='MENU'|'ORIGIN_SELECT'|'PLAYING'|'BUILDING_MODAL'|'MINIGAME'|'NIGHT_EVENT'|'DAY_SUMMARY'|'GAME_OVER'|'VICTORY'|'PAUSED'|'BAG'|'SKILLS'|'STORIES'|'SETTINGS'
 export const clamp=(n:number,max=100)=>Math.min(max,Math.max(0,n))
 export const block=(x:number)=>clamp(Math.round(x/12),13)

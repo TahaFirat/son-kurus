@@ -1,5 +1,5 @@
-﻿import type {GameEngine} from '../core/GameEngine'
-import {buildings} from '../data/GameContent'
+﻿import type {GameEngine} from '../core/GameEngine.js'
+import {buildings} from '../data/GameContent.js'
 
 const locals=[
  ['Nermin','Barınak sorumlusu','Yatakları beşte açıyoruz. Dokuzu geçirme, kapıyı kapatmam gerekiyor.'],

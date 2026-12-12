@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { makeTexture, wetPavement, wetAsphalt, rustyMetal, glowSprite, rainStreak, snowFlake } from './ProceduralTextures'
-import { District } from './District'
+import { makeTexture, wetPavement, wetAsphalt, rustyMetal, glowSprite, rainStreak, snowFlake } from './ProceduralTextures.js'
+import { District } from './District.js'
 
 export interface SceneHost {
   p: {

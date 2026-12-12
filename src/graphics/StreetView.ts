@@ -1,5 +1,5 @@
-﻿import { place, type GameEngine } from '../core/GameEngine'
-import { buildings } from '../data/GameContent'
+﻿import { place, type GameEngine } from '../core/GameEngine.js'
+import { buildings } from '../data/GameContent.js'
 
 export class StreetView {
   readonly canvas = document.createElement('canvas')

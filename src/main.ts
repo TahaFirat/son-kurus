@@ -1,9 +1,9 @@
-﻿import { write } from './core/SaveManager'
-import { PixelStreet } from './graphics/PixelStreet'
-import { GameEngine } from './core/GameEngine'
-import { ProceduralAudio } from './audio/ProceduralAudio'
-import type { Scene25D } from './graphics/Scene25D'
-import { UIManager } from './ui/UIManager'
+﻿import { write } from './core/SaveManager.js'
+import { PixelStreet } from './graphics/PixelStreet.js'
+import { GameEngine } from './core/GameEngine.js'
+import { ProceduralAudio } from './audio/ProceduralAudio.js'
+import type { Scene25D } from './graphics/Scene25D.js'
+import { UIManager } from './ui/UIManager.js'
 
 
 const app = document.getElementById('stage') as HTMLElement
@@ -20,7 +20,7 @@ async function enable3D() {
   if (loading || engine.pixel) return
   loading = true
   try {
-    const { Scene25D } = await import('./graphics/Scene25D')
+    const { Scene25D } = await import('./graphics/Scene25D.js')
     if (closed || engine.pixel) return
     if (!window.WebGL2RenderingContext) throw new Error()
     const view = new Scene25D(app)

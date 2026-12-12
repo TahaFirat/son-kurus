@@ -1,5 +1,5 @@
 ﻿import * as T from 'three'
-import {ball,tube,part,paint} from '../graphics/ProceduralTextures'
+import {ball,tube,part,paint} from '../graphics/ProceduralTextures.js'
 const dark=paint('#192336'),shoe=paint('#43291f'),coat=paint('#426775'),skin=paint('#efaf80'),red=paint('#ce5029'),tan=paint('#ac6234')
 function joint(o:T.Object3D,x:number,y:number,z:number){const j=new T.Group();o.add(j);j.position.set(x,y,z);return j}
 export class ActorRig{

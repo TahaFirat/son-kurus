@@ -1,7 +1,7 @@
 ﻿import * as T from 'three'
-import { place } from '../core/GameEngine'
-import { buildings } from '../data/GameContent'
-import { brickWall, plasterWall, makeTexture, signTexture, windowGlow } from './ProceduralTextures'
+import { place } from '../core/GameEngine.js'
+import { buildings } from '../data/GameContent.js'
+import { brickWall, plasterWall, makeTexture, signTexture, windowGlow } from './ProceduralTextures.js'
 
 const paint = [0x31868a,0x576ba1,0xbc5134,0x527a62,0x348190,0x865578,0x96603e]
 const accents = ['#96ffdd','#acdfff','#ffce79','#b5f5ad','#a2fafa','#ffbed7','#ffe19b']

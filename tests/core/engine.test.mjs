@@ -4,8 +4,8 @@ import {registerHooks} from 'node:module'
 
 registerHooks({
   resolve(specifier,context,next){
-    if(['../data/GameContent','./SaveManager'].includes(specifier))specifier+='.ts'
-    return next(specifier,context)
+    if (context.parentURL?.endsWith('.ts') && specifier.startsWith('.') && specifier.endsWith('.js')) specifier = specifier.slice(0, -3) + '.ts'
+    return next(specifier, context)
   }
 })
 const {GameEngine,place,FIXED_DT}=await import('../../src/core/GameEngine.ts')

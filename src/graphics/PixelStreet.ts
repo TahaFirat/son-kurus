@@ -1,6 +1,6 @@
-﻿import type { PixelScreen } from './PixelScreen'
-import { place, type GameEngine } from '../core/GameEngine'
-import { buildings } from '../data/GameContent'
+﻿import type { PixelScreen } from './PixelScreen.js'
+import { place, type GameEngine } from '../core/GameEngine.js'
+import { buildings } from '../data/GameContent.js'
 
 const ink='#16172e', slate='#373453', cream='#ffe6ad', gold='#ffae57'
 const trim=['#478f88','#6375a7','#bd5444','#448073','#3d939e','#9c5878','#bd7746']
@@ -32,7 +32,7 @@ export class PixelStreet {
   }
   private async attachScreen(host:HTMLElement){
     try {
-      const { PixelScreen }=await import('./PixelScreen')
+      const { PixelScreen }=await import('./PixelScreen.js')
       if(this.disposed)return
       const context=document.createElement('canvas').getContext('webgl2',{alpha:false,antialias:false})
       if(!context)return

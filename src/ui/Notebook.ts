@@ -1,6 +1,6 @@
-﻿import { place, type GameEngine } from '../core/GameEngine'
-import { buildings, events } from '../data/GameContent'
-import { read, write } from '../core/SaveManager'
+﻿import { place, type GameEngine } from '../core/GameEngine.js'
+import { buildings, events } from '../data/GameContent.js'
+import { read, write } from '../core/SaveManager.js'
 
 const districts = ['İskele','Çarşı','Hanlar','Atölyeler','Yokuş','Son Durak']
 const district = (zone:number) => Math.floor(zone * districts.length / 14)

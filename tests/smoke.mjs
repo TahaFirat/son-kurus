@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 
 registerHooks({
   resolve(specifier, context, next) {
-    return next(specifier.startsWith('.') && !specifier.split('/').pop().includes('.') ? specifier + '.ts' : specifier, context)
+    if (context.parentURL?.endsWith('.ts') && specifier.startsWith('.') && specifier.endsWith('.js')) specifier = specifier.slice(0, -3) + '.ts'
+    return next(specifier, context)
   }
 })
 const { GameEngine } = await import('../src/core/GameEngine.ts')

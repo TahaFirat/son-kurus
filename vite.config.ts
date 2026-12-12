@@ -4,9 +4,24 @@ import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite'
 
 const server = { host: '127.0.0.1', port: Number(process.env.PORT || 8000) }
 
-function serveRadianceImages({ middlewares }: ViteDevServer | PreviewServer) {
+function configurePreviewRoutes({ middlewares }: ViteDevServer | PreviewServer) {
   middlewares.use((req, res, next) => {
-    if (req.url?.split('?')[0].match(/^\/assets\/env\/[\w.-]+\.hdr$/i)) {
+    const path = req.url?.split('?')[0] ?? ''
+    if (path.startsWith('/api/')) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      if (path !== '/api/health') {
+        res.statusCode = 404
+        res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Kaynak bulunamadı.' } }))
+      } else if (req.method !== 'GET') {
+        res.statusCode = 405
+        res.setHeader('Allow', 'GET')
+        res.end(JSON.stringify({ error: { code: 'METHOD_NOT_ALLOWED', message: 'Bu istek yöntemi desteklenmiyor.' } }))
+      } else {
+        res.end(JSON.stringify({ ok: true }))
+      }
+      return
+    }
+    if (/^\/assets\/env\/[\w.-]+\.hdr$/i.test(path)) {
       res.setHeader('Content-Type', 'image/vnd.radiance')
     }
     next()
@@ -33,9 +48,9 @@ export default defineConfig({
   esbuild: false,
   optimizeDeps: { noDiscovery: true, include: [] },
   plugins: [{
-    name: 'radiance-mime',
-    configureServer: serveRadianceImages,
-    configurePreviewServer: serveRadianceImages,
+    name: 'game-preview',
+    configureServer: configurePreviewRoutes,
+    configurePreviewServer: configurePreviewRoutes,
   }, {
     name: 'native-ts',
     enforce: 'pre',

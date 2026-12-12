@@ -7,7 +7,8 @@
     "dev": "vite --configLoader native",
     "build": "tsc --noEmit && vite build --configLoader native",
     "preview": "vite preview --host 127.0.0.1 --configLoader native",
-    "test": "node tests/smoke.mjs"
+    "test": "node tests/smoke.mjs",
+    "test:integration": "npm run build && python -B -m unittest test_api_smoke test_static_assets"
   },
   "dependencies": {
     "three": "0.175.0"

@@ -2,8 +2,8 @@ import os
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
@@ -12,7 +12,8 @@ from starlette.types import Scope
 root = Path(__file__).resolve().parent
 dist = root / "dist"
 public = root / "public"
-app = FastAPI(title="Son Kuruş")
+app = FastAPI(title="Son Kuruş", docs_url=None, redoc_url=None, openapi_url=None)
+JSON_TYPE = "application/json; charset=utf-8"
 
 # Windows file associations can override Python's default MIME mappings.
 MEDIA_TYPES = {
@@ -33,11 +34,18 @@ class GameFiles(StaticFiles):
         self.all_directories = list(directories)
 
     async def get_response(self, path: str, scope: Scope) -> Response:
-        if Path(path).anchor or ":" in path or "\0" in path or ".." in Path(path).parts:
+        # Check decoded segments before StaticFiles' path normalization can hide them.
+        raw = scope["path"]
+        if (
+            Path(path).anchor
+            or any(char in raw for char in '\\:*?"<>|')
+            or any(ord(char) < 32 for char in raw)
+            or any(part.endswith((".", " ")) or part.startswith(".") for part in raw.split("/"))
+        ):
             raise HTTPException(status_code=404)
         response = await super().get_response(path, scope)
         media_type = MEDIA_TYPES.get(Path(path).suffix.lower())
-        if media_type and response.status_code == 200:
+        if media_type and response.status_code in (200, 206):
             response.headers["Content-Type"] = media_type
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-cache"
@@ -46,28 +54,38 @@ class GameFiles(StaticFiles):
 
 @app.get("/api/health")
 async def health_check():
-    return JSONResponse({"ok": True}, media_type="application/json; charset=utf-8")
+    return JSONResponse({"ok": True}, media_type=JSON_TYPE)
 
 
-@app.head("/", include_in_schema=False)
-@app.get("/")
-def read_index():
-    index = dist / "index.html"
-    if not index.is_file():
-        return JSONResponse(
-            {"error": {"code": "BUILD_REQUIRED", "message": "Oyun henüz derlenmedi."}},
-            status_code=503,
-            media_type="application/json; charset=utf-8",
-        )
-    return FileResponse(index, media_type="text/html", headers={"Cache-Control": "no-cache"})
+index_files = GameFiles(dist)
 
 
-@app.exception_handler(404)
-async def not_found(request, exc):
+@app.api_route("/", methods=["GET", "HEAD"])
+@app.api_route("/index.html", methods=["GET", "HEAD"])
+async def read_index(request: Request):
+    try:
+        return await index_files.get_response("index.html", request.scope)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503) from exc
+        raise
+
+
+ERRORS = {
+    404: ("NOT_FOUND", "Kaynak bulunamadı."),
+    405: ("METHOD_NOT_ALLOWED", "Bu istek yöntemi desteklenmiyor."),
+    503: ("BUILD_REQUIRED", "Oyun henüz derlenmedi."),
+}
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request, exc):
+    code, message = ERRORS.get(exc.status_code, ("REQUEST_ERROR", "İstek işlenemedi."))
     return JSONResponse(
-        {"error": {"code": "NOT_FOUND", "message": "Kaynak bulunamadı."}},
-        status_code=404,
-        media_type="application/json; charset=utf-8",
+        {"error": {"code": code, "message": message}},
+        status_code=exc.status_code,
+        headers=exc.headers,
+        media_type=JSON_TYPE,
     )
 
 

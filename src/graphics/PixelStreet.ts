@@ -1,4 +1,4 @@
-import {Traffic,type Vehicle} from './Traffic.js'
+import {type Vehicle} from './Traffic.js'
 ﻿import type { PixelScreen } from './PixelScreen.js'
 import { BLOCK_COUNT, districtOf, districts, isStop, place, type GameEngine } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
@@ -14,17 +14,12 @@ const streetNames=districts.map(name=>name.toLocaleUpperCase('tr-TR'))
 const districtTrim=['#75dbd5','#ffbd6f','#f0ba8c','#e9984c','#95c88d','#a69adc']
 const hash=(n:number)=>Math.abs(Math.sin(n*315.79)*1738)%1
 const round=Math.round
-const silent=()=>{}
+
 
 export class PixelStreet {
   readonly canvas=document.createElement('canvas')
   private c=this.canvas.getContext('2d',{alpha:false})!
   private observer=new ResizeObserver(()=>this.resize())
-  private traffic=new Traffic()
-  private walkers=Array.from({length:16},(_,i)=>({
-    direction:i%2?1:-1, pace:10+Math.random()*11, pause:0, phase:Math.random()*6,
-    remaining:2+Math.random()*8, x:i*117+Math.random()*64
-  }))
   private time=0
   private axis=1
   private phase=0
@@ -325,22 +320,38 @@ export class PixelStreet {
       b(x-3,-7,6,5,'#63647a')
       b(x-1+Math.sin(v.x*3)*1.5,-6+Math.cos(v.x*3),2,2,cream)
     }
+    if(v.door){
+      b(l-24,-roof+3,10,roof-5,ink)
+      b(l-23,-6,8,2,gold)
+    }
     if(night||wet){
       this.glow(l,-9,16)
       for(let k=0;k<6;k++)b(l+k*6,-9,6,3+k,night?'#ffe8aa42':'#ffe8aa1f')
     }
     c.restore()
   }
-  private cat(w:number,y:number,at?:number){
-    const b=this.rect.bind(this),t=this.time
-    const a=at??(w-((t*10+w*.22)%(w+30))),z=y-13
-    b(a,z,11,5,ink)
-    b(a-2,z-4,6,6,ink)
-    b(a-2,z-6,2,2,ink)
-    b(a+2,z-6,2,2,ink)
-    b(a-1,z-2,1,1,gold)
-    b(a+10,z-4+round(Math.sin(t*4)),2,6,ink)
-    for(const i of [1,8])b(a+i+round(Math.sin(t*8+i*3)),z+4,2,3,ink)
+  private cat(g:GameEngine,center:number,y:number){
+    const b=this.rect.bind(this),c=this.c
+    for(const cat of g.street.cats){
+      const x=center+round(cat.x*14)
+      if(x< -20||x>this.canvas.width+20)continue
+      c.save()
+      c.translate(x,y-round(cat.lift*14))
+      c.scale(cat.dir,1)
+      const groom=cat.activity==='temizleniyor',stretch=cat.activity==='geriniyor'
+      const nod=groom?round(1+Math.sin(g.street.time*6)):stretch?2:0
+      b(-6,-8,11,5,ink)
+      b(3,-12+nod,6,6,ink)
+      for(const i of [3,7])b(i,-14+nod,2,2,ink)
+      b(7,-10+nod,1,1,gold)
+      b(-7,-11+round(Math.sin(g.street.time*4)),2,6,ink)
+      for(let i=0;i<4;i++){
+        const step=cat.activity==='yürüyor'?Math.sin(cat.phase+i*Math.PI+(i>1?Math.PI:0)):0
+        const paw=groom&&i===3
+        b((i<2?-5:2)+round(step*2)+(stretch&&i>1?3:0),paw?-6:-4,2,paw?2:4-round(Math.max(0,step)),ink)
+      }
+      c.restore()
+    }
   }
   update(dt:number,g:GameEngine){
     if(g.state==='PAUSED'||g.state==='BAG'||g.state==='SKILLS'||this.still&&g.state!=='PLAYING')dt=0
@@ -425,26 +436,16 @@ export class PixelStreet {
       }
     }
     this.pedestrianCount=0
-    const crowd=Math.min(this.walkers.length,Math.ceil(w/(night?195:g.weather===3?158:104)))
-    for(let j=0;!camp&&j<crowd;j++){
-      const walker=this.walkers[j]
-      if(walker.pause>0)walker.pause-=dt
-      else{
-        walker.x+=walker.direction*walker.pace*dt
-        walker.phase+=dt*walker.pace*.41
-        walker.remaining-=dt
-        if(walker.remaining<=0){
-          walker.pause=.5+Math.random()*2.4
-          walker.remaining=4+Math.random()*9
-        }
-      }
-      const x=((walker.x+center)%(w+90)+w+90)%(w+90)-45
+    for(let j=0;!camp&&j<g.street.walkers.length;j++){
+      const walker=g.street.walkers[j]
+      const x=round(walker.x*14)+center
       if(x< -24||x>w+24)continue
       this.pedestrianCount++
-      this.person(x,y+2,walker.direction,walker.pause>0?0:Math.sin(walker.phase),trim[(j+3)%7],j+1)
+      const ground=y+2+round(walker.depth*(h-y-8))
+      this.person(x,ground,walker.dir,walker.pause>0?0:Math.sin(walker.phase),trim[(j+3)%7],j+1)
       if(g.weather && j%2===0){
-        b(x+6,y-35,1,22,ink)
-        for(let k=0;k<4;k++)b(x-6-k*3,y-36+k*2,12+k*6,2,j%4?slate:'#813750')
+        b(x+6,ground-37,1,22,ink)
+        for(let k=0;k<4;k++)b(x-6-k*3,ground-38+k*2,12+k*6,2,j%4?slate:'#813750')
       }
     }
     if(Math.abs(g.speed)>.1)this.axis=Math.sign(g.speed)
@@ -452,7 +453,7 @@ export class PixelStreet {
     if(!camp&&!menu){
       const x=center+round(g.floristX*14)
       this.person(x,y+4,1,0,'#c58549',6)
-      this.cat(w,y+19,center-55)
+
       if(g.markerX!==null){
         const x=center+round(g.markerX*14)
         for(let k=0;k<6;k++){
@@ -475,14 +476,13 @@ export class PixelStreet {
       for(let i=0;i<5;i++)b(px-8-i*3,y-34+i*2,16+i*6,2,'#bc4857')
     }
     if(!camp){
-      if(menu||g.zone>0)this.cat(w,y+17)
+      this.cat(g,center,y+6)
       const road=h-y-16
       for(let i=-1;i<=w/52;i++)b(i*52+center%52,y+16+road*.5,24,1,'#c1a68177')
-      this.traffic.step(dt,this.camera/14,w/28,p.time,g.weather,g.state==='PLAYING'?g.sound:silent)
       for(const dir of [-1,1]){
         const ground=Math.min(h-2,round(y+16+road*(dir<0 ? 0.48:.89)))
-        for(const v of this.traffic.cars)if(v.active&&v.direction===dir){
-          this.vehicle(v,center,ground,night||menu,!!g.weather||menu)
+        for(const v of g.traffic.cars)if(v.active&&v.direction===dir){
+          this.vehicle(v,center,v===g.traffic.cars.at(-1)?y+34:ground,night||menu,g.traffic.wetness>.1||menu)
         }
       }
     }
@@ -498,7 +498,7 @@ export class PixelStreet {
       const count=Math.min(this.drops.length,Math.floor(w*h*(this.reduced?0.5:this.quality+1)/1100))
       for(let i=0;i<count;i++){
         const [u,v,z]=this.drops[i]
-        b(((u*w-this.time*(10+z*14)-this.camera*(.18+z*.32))%w+w)%w,(v*h+this.time*(snow?14:86)*(1+z))%h,1,snow?1:5,snow?'#fff6dfba':'#b4d7ff66')
+        b(((u*w-this.time*g.wind*(10+z*14)-this.camera*(.18+z*.32))%w+w)%w,(v*h+this.time*(snow?14:86)*(1+z))%h,1,snow?1:5,snow?'#fff6dfba':'#b4d7ff66')
       }
     }
     this.screen?.draw(dt,['NIGHT_EVENT','DAY_SUMMARY','VICTORY','GAME_OVER'].includes(g.state))

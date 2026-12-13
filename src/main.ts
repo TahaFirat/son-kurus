@@ -64,6 +64,7 @@ function resetInput() {
   ui.release()
 }
 window.addEventListener('resize', resetInput)
+window.addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     resetInput()
@@ -92,10 +93,10 @@ const debug = {
 ;(window as unknown as { __GAME_DEBUG__: typeof debug }).__GAME_DEBUG__ = debug
 
 let last = performance.now()
-let acc = 0
+
 let frames = 0
 let fpsClock = 0
-const FIXED = 1 / 60
+
 
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 let mixKey=''
@@ -135,13 +136,7 @@ function frame(now: number) {
     scene.resize()
   }
 
-  acc += dt
-  let guard = 0
-  while (acc >= FIXED && guard++ < 5) {
-    engine.tick(FIXED)
-    acc -= FIXED
-  }
-  if (guard >= 5) acc = 0
+  engine.tick(dt)
 
   if(engine.pixel && !(scene instanceof PixelStreet)){
     scene.dispose()
@@ -151,6 +146,7 @@ function frame(now: number) {
   }else if(!engine.pixel && scene instanceof PixelStreet && !loading){
     void enable3D()
   }
+  audio.updateTraffic(engine.traffic,engine.p.x,engine.speed,engine.state==='PLAYING'||speaking,speaking&&engine.panel==='door')
   scene.still=motion.matches
   scene.update(dt, engine)
   ui.update()

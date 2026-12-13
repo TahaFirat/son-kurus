@@ -36,6 +36,7 @@ export class DialogueUI {
     this.isOpenFlag = true;
     this.renderPayload(engine, spot);
     this.backdrop.classList.add('open');
+    this.backdrop.querySelector<HTMLButtonElement>('.modal-header button')?.focus();
   }
 
   public close(): void {
@@ -88,6 +89,11 @@ export class DialogueUI {
       const labelSpan = document.createElement('span');
       labelSpan.textContent = `${idx + 1}. ${choice.label}`;
       btn.appendChild(labelSpan);
+      if(choice.hint){
+        const hint=document.createElement('small');
+        hint.textContent=choice.hint;
+        btn.append(hint);
+      }
 
       btn.addEventListener('click', () => {
         if (performance.now() < this.lockedUntil || choice.disabled) return;
@@ -100,6 +106,7 @@ export class DialogueUI {
           this.close();
         } else {
           this.renderPayload(engine, spot, res.nextMessage);
+          this.backdrop.querySelector<HTMLButtonElement>('.modal-header button')?.focus();
         }
       });
 

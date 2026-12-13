@@ -32,6 +32,7 @@ export class NotebookUI {
     this.openState = true;
     this.render(engine);
     this.backdrop.classList.add('open');
+    this.backdrop.querySelector<HTMLButtonElement>('.modal-header button')?.focus();
   }
 
   public close(): void {
@@ -85,13 +86,31 @@ export class NotebookUI {
     barWrap.appendChild(barFill);
     goalBox.append(goalText, barWrap);
 
+    const route = document.createElement('p');
+    const trust=s.social.artisanTrust;
+    route.textContent=s.escapedStreets?'Odanın anahtarını aldın.':
+      s.infection?'Önce meydandaki polikliniğe git.':
+      progressPct>=100?'Depozito hazır. Sanayideki hırdavatçıya git.':
+      trust<35?`Çay ocağında çalışarak esnaf güvenini 35’e çıkar. Şu an ${trust}.`:
+      s.flags.workedShiftToday?'Bugünkü iş tamam. Saat 19.00–21.00 arasında barınağa git.':
+      trust<40?'Çorbacıda 18.00’den sonra bulaşık vardiyasına gir.':
+      trust>=55&&s.inventory.hasWinterCoat?'Sabah sanayiye git. Hırdavatçı inşaat için işçi arıyor.':
+      'Sabah fırına uğra. Mahmut Usta öğlene kadar işçi arıyor.';
+    goalBox.appendChild(route);
+
     // Saha kuralları özeti
     const tips = document.createElement('div');
     tips.style.fontSize = '13px';
     tips.style.lineHeight = '1.55';
     tips.style.color = 'var(--ui-muted)';
     tips.style.marginBottom = '14px';
+    tips.style.whiteSpace='pre-line';
     tips.textContent =
+      (s.day<=18?`• 18 günlük hedef · Bugün dâhil ${19-s.day} gün kaldı.\n`:'• 18 gün geçti. Oda için birikim yapmaya devam edebilirsin.\n') +
+      (s.infection?'• Enfeksiyon için 08.00–17.00 arasında şadırvandan polikliniğe git.\n':'') +
+      `• Sabah fırına veya hırdavatçıya uğra. Fırın 40, inşaat 55 güven ister. Akşam çorbacıda bulaşık işi var.\n` +
+      `• Cuma öğlen meydan, pazar sabahı çarşı kalabalıklaşır. Ayın 15’inde iş çıkışını değerlendir.\n` +
+      `• Dolu şişen varken C ile su satışını seç, B ile satışa başla. Kumandada Y ve X kullan. A etkileşim, B geri, Menü defter.\n` +
       `• Kıyafet Yalıtımı: ${s.inventory.clothingClo.toFixed(2)} clo | Esnaf Güveni: ${s.social.artisanTrust}/100 | Dolu Su Şişesi: ${s.inventory.filledWaterBottles} | Mendil Stoğu: ${s.inventory.tissueUnits}\n` +
       `• Islak kıyafet 5°C soğukta ısı kaybını 2 katına çıkarır. Yağmurda bina tentelerinin [Saçak Altı] altına sığın.\n` +
       `• Zabıta yakalarsa yalnızca açıktaki parana el koyar; [Z] tuşuyla 150 TL'ye kadar gizli zulaya sakla.\n` +

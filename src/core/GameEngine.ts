@@ -1,3 +1,4 @@
+import {StreetLife,Traffic,waitForBus} from '../graphics/Traffic.js'
 ﻿import {buildings,events,items,nights} from '../data/GameContent.js'
 import {read,write,runStatus,retryWrites,storageOK} from './SaveManager.js'
 export type State='MENU'|'ORIGIN_SELECT'|'PLAYING'|'BUILDING_MODAL'|'MINIGAME'|'NIGHT_EVENT'|'DAY_SUMMARY'|'GAME_OVER'|'VICTORY'|'PAUSED'|'BAG'|'SKILLS'|'STORIES'|'SETTINGS'
@@ -90,20 +91,31 @@ export class GameEngine{
    const text=items[i]+' kullanılamaz hâle geldi.'
    this.record(text);this.tell(text)
  }
- travelTime(zone:number){return 4+Math.abs(this.zone-zone)*2}
+ street=new StreetLife()
+ traffic=new Traffic()
+ private syncService(){
+   const stop=this.district*DISTRICT_SIZE+(this.zone%DISTRICT_SIZE>=2?3:0)
+   this.traffic.service(this.p.time,stop*12-3.9)
+ }
+ get busWait(){return waitForBus(this.p.time)}
+ travelTime(zone:number){return this.busWait+4+Math.abs(this.zone-zone)*2}
  ride(zone:number){
    const p=this.p
    if(this.state!=='PAUSED'||!isStop(this.zone)||!isStop(zone)||this.zone===zone)return false
    const minutes=this.travelTime(zone)
    if(p.ended||p.time+minutes>1320||!this.money(-FARE))return false
+   const wait=this.busWait
+   if(wait)this.advance(wait)
+   if(!p.stats[2])return true
    p.x=zone*12
    p.visited[zone]=true
    p.discovered[this.district]=true
    const message=districts[this.district]+' · '+(zone+1)+'. blok'
    this.record('Otobüs · '+message)
    this.go('PLAYING')
-   this.advance(minutes,true)
-   if(this.p.time<1320&&this.p.stats[2]>0)this.tell(message+' · '+minutes+' dk')
+   this.advance(minutes-wait,true)
+   this.syncService()
+   if(this.p.time<1320&&this.p.stats[2]>0)this.tell(message+' · '+Math.ceil(minutes)+' dk')
    this.save()
    return true
  }
@@ -144,6 +156,7 @@ export class GameEngine{
    const next=base+shift*((seed+day)%2?1:-1)
    return next>3?2:Math.abs(next)
  }
+ get wind(){return (this.exposed?1.45:1)*(1+this.weather*.35+.25*Math.sin(this.p.time/38))}
  get exposed(){return this.district===0 || this.district===4}
  get feelsLike(){return this.temp-(this.exposed?3:0)-Math.floor(Math.max(...this.p.wet)/20)}
  get temp(){return [7,3,0,-5][this.weather]-Math.floor(Math.abs(this.p.time-810)/120)}
@@ -166,12 +179,14 @@ export class GameEngine{
  if(!Number.isInteger(origin)||origin<0||origin>=4)return
  this.accumulator=this.autosave=0
  this.unreadable=false
+ this.street=new StreetLife();this.traffic=new Traffic()
  this.p=fresh(origin,1+Math.floor(Math.random()*99999))
+ this.syncService()
  this.p.cash+=Math.min(50,this.meta.best*5)
  if(this.meta.wins)this.p.bag[2]++
  this.go('PLAYING');this.tell('İskele’de çiçekçi Lale kedisini arıyor. Kapıda Konuş’u seç.')
  }
- resume(){if(!this.canContinue)return;this.accumulator=this.autosave=0;this.p=structuredClone(this.saved);this.p.discovered[this.district]=true;this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':'PLAYING')}
+ resume(){if(!this.canContinue)return;this.accumulator=this.autosave=0;this.street=new StreetLife();this.traffic=new Traffic();this.p=structuredClone(this.saved);this.syncService();this.p.discovered[this.district]=true;this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':'PLAYING')}
  finish(win:boolean){
  this.meta.best=Math.max(this.meta.best,this.p.day)
  if(win)this.meta.wins++
@@ -270,7 +285,7 @@ export class GameEngine{
  const p=this.p
  const load=Math.min(1,Math.max(0,this.weight/this.capacity-1))
  const direction=Number.isFinite(this.axis)?Math.max(-1,Math.min(1,this.axis)):0
- const footing=(this.weather===3 ? 0.85:1)*(p.stats[3]<20 ? 0.82:1)*(p.sick ? 0.9:1)
+ const footing=(1-this.traffic.wetness*(this.temp<=0?.16:.06))*(p.stats[3]<20 ? 0.82:1)*(p.sick ? 0.9:1)
  this.speed+=(direction*(p.stats[4]<5?1.7:4.6)*(1-.25*load)*footing-this.speed)*.16
  const previous=p.x
  p.x=clamp(p.x+5+this.speed*dt,STREET_END+5)-5
@@ -282,7 +297,10 @@ export class GameEngine{
  }
  if(Math.abs(p.x-previous)>2*dt){this.stat(4,-dt*(1+load)*(this.level(2) ? 0.8:1)*(p.sick?1.5:1));this.xp(2,dt*.5)}
  else if(!p.sick)this.stat(4,dt*.25)
- this.advance(dt*1020/210)
+ this.advance(dt/60)
+ this.traffic.step(dt,p.x,40,p.time,this.weather,this.sound,this.street.walkers)
+ this.syncService()
+ this.street.update(dt,p.x,p.catDecision,this.weather,this.traffic.cars)
  this.autosave+=dt
  if(this.autosave>=10&&this.state==='PLAYING'){this.autosave=0;this.save()}
  }

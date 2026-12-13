@@ -200,6 +200,10 @@ globalThis.localStorage = {
   assert.ok(SaveManager.read().usedBackup)
   assert.equal(SaveManager.read().state.day, 1)
   state.hourFloat = 21.5
+  state.social.artisanTrust = 34
+  street.workDishwasherShift()
+  assert.equal(state.hourFloat,21.5)
+  state.social.artisanTrust = 35
   street.workDishwasherShift()
   assert.equal(state.day, 3)
   assert.equal(state.hourFloat, 0.5)
@@ -335,4 +339,118 @@ for(const branch of [0,1]){
   next.nearby()[0][1]()
   ui.talk('cat')
   assert.match(ui.app.innerHTML,branch?/Burada beklememi/:/durağı tarif ettin/)
+}
+
+for(const kind of ['bakery','construction']){
+  const street=new StreetGame()
+  const s=street.getState()
+  s.hourFloat=8
+  s.social.artisanTrust=70
+  s.physiology.hygienePct=75
+  s.physiology.caloriesKcal=2000
+  s.inventory.hasWinterCoat=true
+  s.neighborhoodId=kind==='bakery'?'esnaf_carsisi':'sanayi_hurda'
+  const spot=street.getCurrentNeighborhood().spots.find(x=>x.kind===(kind==='bakery'?'bakery':'hardware'))
+  const choice=buildSpotDialogue(street,spot).choices.find(x=>x.id===kind+'_shift')
+  assert.equal(choice.disabled,false)
+  const {wage,hours}=street.dayJob(kind)
+  const cash=s.economy.pocketCashTL
+  choice.onSelect(street)
+  choice.onSelect(street)
+  assert.equal(s.economy.pocketCashTL,cash+wage)
+  assert.equal(s.hourFloat,8+hours)
+  assert.ok(SaveManager.isValidState(s))
+  assert.ok(!SaveManager.isValidState({...s,notebook:null}))
+}
+
+{
+  const street=new StreetGame()
+  const s=street.getState()
+  s.hourFloat=12
+  s.day=4
+  const regular=street.getExpectedPedestriansPerHour()
+  s.day=5
+  assert.ok(street.getExpectedPedestriansPerHour()>regular)
+  s.infection=true
+  assert.match(street.visitClinic(),/tamamlandı/)
+  assert.equal(s.infection,false)
+  s.beggingPosture='sell_water'
+  s.inventory.filledWaterBottles=1
+  s.isBegging=true
+  const random=Math.random
+  try{
+    Math.random=()=>0
+    assert.equal(street.evaluatePasserbyInteraction('working_adult').amountTL,10)
+    assert.equal(s.inventory.filledWaterBottles,0)
+    assert.equal(s.isBegging,false)
+  }finally{Math.random=random}
+}
+
+// Exercise the same route under seeded weather and theft rolls, without editing
+// money, trust, physiology or the clock. Walking within each block is omitted.
+function escapeRoute(){
+  const g=new StreetGame()
+  const s=g.getState()
+  function visit(neighborhood,kind){
+    if(neighborhood!==s.neighborhoodId){
+      s.isShelteredUnderRoof=false
+      s.localHeatBonusC=0
+      g.travelToNeighborhood(neighborhood)
+    }
+    const spot=g.getCurrentNeighborhood().spots.find(p=>p.kind===kind)
+    s.isShelteredUnderRoof=spot.shelteredRoof
+    s.localHeatBonusC=spot.heatAuraC
+    return id=>{
+      const choice=buildSpotDialogue(g,spot).choices.find(c=>c.id===id)
+      if(choice&&!choice.disabled)choice.onSelect(g)
+    }
+  }
+  for(let turn=0;turn<18&&s.day<=18;turn++){
+    const day=s.day
+    const fountain=visit('meydan_cami','fountain')
+    fountain('drink_water')
+    fountain('wash_face')
+    // One visible passer-by represents 3.8 pedestrians in the economy model.
+    if(g.getSpendableCash()<80){
+      g.toggleBegging()
+      for(let i=0;i<16&&s.isBegging&&s.day===day;i++){
+        const encounters=Math.round(g.getExpectedPedestriansPerHour()/3.8/8)
+        for(let j=0;j<encounters;j++){
+          const r=Math.random()
+          g.evaluatePasserbyInteraction(r<.25?'youth':r<.80?'working_adult':'elder')
+        }
+        g.stepSimulation(.125,false)
+        if(s.economy.pocketCashTL>=40)g.stashPocketCash()
+      }
+      if(s.isBegging)g.toggleBegging()
+    }
+    const bread=visit('meydan_cami','halk_ekmek')
+    for(let i=0;i<4&&s.physiology.caloriesKcal<2200;i++)bread('buy_he')
+    visit('esnaf_carsisi','tea_stall')('help_clean_street')
+    visit('esnaf_carsisi','bakery')('bakery_shift')
+    const shop=visit('sanayi_hurda','hardware')
+    shop('rent_room_win')
+    if(s.escapedStreets)return s.day
+    shop('buy_coat')
+    shop('buy_sweater')
+    const shelter=visit('altgecit_barinak','shelter')
+    while(s.day===day&&s.hourFloat<19)g.stepSimulation(.125,false)
+    shelter('enter_shelter')
+    g.drainEvents()
+  }
+  return 0
+}
+
+{
+  const original=Math.random
+  let wins=0
+  try{
+    for(let seed=1;seed<=100;seed++){
+      let state=seed
+      Math.random=()=>((state=state*16807%2147483647)/2147483647)
+      if(escapeRoute())wins++
+    }
+  }finally{Math.random=original}
+  console.log('18 günlük motor simülasyonu · '+wins+'/100')
+  assert.ok(wins>=70)
 }

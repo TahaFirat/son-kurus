@@ -1,4 +1,4 @@
-import { Traffic } from './Traffic.js'
+import { FLEET_SIZE,type Traffic,type StreetLife } from './Traffic.js'
 import { BLOCK_COUNT, STREET_END } from '../core/GameEngine.js'
 import * as THREE from 'three'
 import { makeTexture, wetPavement, wetAsphalt, rustyMetal, glowSprite, rainStreak, snowFlake } from './ProceduralTextures.js'
@@ -16,12 +16,15 @@ export interface SceneHost {
   }
   sound:(name:string)=>void
   state: string
+  traffic:Traffic
+  street:StreetLife
   floristX:number
   markerX:number|null
   zone: number
   speed: number
   offset: number
   building: number
+  wind:number
   weather: number
   temp: number
   glow: number
@@ -40,7 +43,7 @@ interface Chunk {
 export class Scene25D {
   readonly renderer: THREE.WebGLRenderer
   readonly scene: THREE.Scene
-  readonly camera: THREE.PerspectiveCamera
+  readonly camera: THREE.OrthographicCamera
   still=false
   reduced=false
   private florist=new THREE.Group()
@@ -50,7 +53,9 @@ export class Scene25D {
   pedestrianCount = 0
 
   private host: HTMLElement
-  private traffic = new Traffic()
+  private cat=new THREE.Group()
+  private tail=new THREE.Group()
+  private legs:THREE.Group[]=[]
   private vehicles: THREE.Group[] = []
   private elapsed = 0
   private district: District
@@ -98,7 +103,7 @@ export class Scene25D {
     this.scene.background = new THREE.Color('#0d1a26')
     this.scene.fog = new THREE.FogExp2(0x0d1a26, 0.028)
 
-    this.camera = new THREE.PerspectiveCamera(28, this.aspect, 0.1, 120)
+    this.camera = new THREE.OrthographicCamera(-5,5,4,-4,.1,120)
     this.camera.position.set(0, 2.35, 13.5)
     this.camera.lookAt(0, 1.6, 0)
 
@@ -244,15 +249,26 @@ export class Scene25D {
     this.marker.add(pointer)
     this.marker.position.y=2.16
     this.scene.add(this.marker)
-    const cat=new THREE.Group()
+    const cat=this.cat
     part(cat,ink,0,.18,0,.44,.28,.24)
     part(cat,ink,.19,.36,0,.23,.21,.24)
     for(const side of [-1,1]){
       part(cat,ink,.2,.5,side*.09,.08,.1,.055)
       part(cat,0xffd166,.31,.38,side*.055,.03,.04,.04)
-      part(cat,ink,side*.15,.06,0,.07,.12,.19)
+      for(const depth of [-1,1]){
+        const leg=new THREE.Group(),paw=new THREE.Group()
+        leg.position.set(side*.15,.16,depth*.08)
+        part(leg,ink,0,-.04,0,.065,.09,.065)
+        paw.position.y=-.08
+        part(paw,ink,.015,-.04,0,.075,.08,.065)
+        leg.add(paw)
+        this.legs.push(leg)
+        cat.add(leg)
+      }
     }
-    part(cat,ink,-.23,.34,0,.06,.35,.06)
+    this.tail.position.set(-.23,.18,0)
+    part(this.tail,ink,0,.16,0,.06,.35,.06)
+    cat.add(this.tail)
     cat.position.set(-3.95,0,.24)
     cat.rotation.y=-.65
     this.scene.add(cat,f)
@@ -498,7 +514,7 @@ export class Scene25D {
     const head=new THREE.MeshBasicMaterial({color:0xffedbd})
     const tail=new THREE.MeshBasicMaterial({color:0xff4135})
     const tire=new THREE.CylinderGeometry(.32,.32,1.89,12)
-    for(let i=0;i<this.traffic.cars.length;i++){
+    for(let i=0;i<FLEET_SIZE;i++){
       const group=new THREE.Group()
       const paint=new THREE.MeshStandardMaterial({roughness:.36,metalness:.24})
       const part=(material:THREE.Material,y:number,w:number,h:number,d:number,x=0)=>{
@@ -522,17 +538,17 @@ export class Scene25D {
         return wheel
       })
       group.visible=false
-      group.userData={body,cabin,roof,taxi,lights,wheels,paint}
+      const door=part(glass,.97,.85,1.7,1.81,2.4)
+      group.userData={door,body,cabin,roof,taxi,lights,wheels,paint}
       this.vehicles.push(group)
       this.scene.add(group)
     }
   }
 
-  private drive(dt:number,host:SceneHost){
-    this.traffic.step(dt,this.camX,Math.max(9,this.camera.aspect*3),host.p.time,host.weather,host.state==='PLAYING'?host.sound:()=>{})
-    this.traffic.cars.forEach((v,i)=>{
+  private drive(host:SceneHost){
+    host.traffic.cars.forEach((v,i)=>{
       const group=this.vehicles[i]
-      group.visible=v.active
+      group.visible=v.active&&Math.abs(v.x-this.camX)<20
       if(!v.active)return
       const {body,cabin,roof,taxi,lights,wheels,paint}=group.userData
       if(group.userData.color!==v.paint||group.userData.kind!==v.type){
@@ -551,7 +567,9 @@ export class Scene25D {
           wheels[j].position.x=(j-.5)*(v.length-1.55)
         }
       }
-      group.position.set(v.x,0,v.direction===1?7.1:4.85)
+      group.userData.door.visible=v.door
+      for(const wheel of wheels)wheel.rotation.y=-v.direction*v.x/.32
+      group.position.set(v.x,0,i===FLEET_SIZE-1?2.65:v.direction===1?7.1:4.85)
       group.rotation.y=v.direction===1?0:Math.PI
     })
   }
@@ -580,7 +598,7 @@ export class Scene25D {
     this.renderer.shadowMap.enabled = this.quality > 0
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, [1,1.5,2][this.quality] ?? 1.5))
     this.renderer.setSize(w, h, false)
-    this.camera.aspect = Math.max(0.4, w / Math.max(1, h))
+
     this.camera.updateProjectionMatrix()
   }
 
@@ -622,9 +640,15 @@ export class Scene25D {
     if(!this.still)this.camX += (targetX - this.camX) * Math.min(1, dt * 3.2)
     const focus = host.state === 'NIGHT_EVENT' || host.state === 'BUILDING_MODAL'
     if(!this.still)this.targetFov += ((focus ? 24 : menu ? 28 : 26) - this.targetFov) * Math.min(1, dt * 2.4)
-    this.camera.fov = this.targetFov
-    this.camera.position.set(this.camX + (menu ? 1.7 : .55), menu ? 2.25 : 3.05, 13.5)
-    this.camera.lookAt(this.camX, 1.93, 0)
+    const halfHeight=this.targetFov/7
+    const pixel=2*halfHeight/Math.max(1,this.renderer.domElement.height)
+    const snapped=Math.round(this.camX/pixel)*pixel
+    this.camera.top=halfHeight
+    this.camera.bottom=-halfHeight
+    this.camera.right=halfHeight*this.aspect
+    this.camera.left=-this.camera.right
+    this.camera.position.set(snapped,4.9,13.5)
+    this.camera.lookAt(snapped,1.93,0)
     this.camera.updateProjectionMatrix()
 
     const sky = this.skyColor(hour)
@@ -684,18 +708,32 @@ export class Scene25D {
     ;(fud.flame as THREE.Mesh).scale.set(1, flicker, 1)
     ;(fud.halo as THREE.Sprite).scale.setScalar(3.2 * flicker)
 
-    for (const ped of this.pedestrians) {
-      const d = ped.userData as { dir: number; speed: number }
-      const {left,right,umb,stick} = ped.userData
-      ped.rotation.y=d.dir*Math.PI/2
-      left.rotation.x=.4*Math.sin(this.elapsed*d.speed*5+ped.id)
+    const cat=host.street.cats[Math.floor(zone/5)]
+    this.cat.position.set(cat.x,cat.lift,.24)
+    this.cat.rotation.y=cat.dir===1?-.35:Math.PI+.35
+    this.cat.rotation.z=cat.activity==='temizleniyor'?-.15+.1*Math.sin(host.street.time*6):0
+    this.legs.forEach((leg,i)=>{
+      const swing=cat.activity==='yürüyor'?Math.sin(cat.phase+(i===1||i===2?Math.PI:0)):0
+      leg.rotation.z=cat.activity==='geriniyor'&&i>1?.9:swing*.65
+      leg.children[1].rotation.z=cat.jump?.8:Math.max(0,-swing)*.6
+    })
+    this.tail.rotation.z=.4*Math.sin(host.street.time*3)
+    let visible=0
+    for(const w of host.street.walkers){
+      if(Math.abs(w.x-this.camX)>16||visible>=this.pedestrians.length)continue
+      const ped=this.pedestrians[visible++]
+      ped.visible=true
+      const {left,right,umb,stick}=ped.userData
+      ped.rotation.y=w.dir*Math.PI/2
+      left.rotation.x=w.pause>0?0:.4*Math.sin(w.phase)
       right.rotation.x=-left.rotation.x
       umb.visible=stick.visible=host.weather!==0
-      ped.position.x += d.dir * d.speed * dt
-      if (ped.position.x > this.camX + 26) ped.position.x = this.camX - 26
-      if (ped.position.x < this.camX - 26) ped.position.x = this.camX + 26
-      ped.position.y = Math.abs(Math.sin(this.elapsed*d.speed*5 + ped.id)) * 0.03
+      ped.position.z=-.69+9*w.depth
+      ped.position.x=w.x
+      ped.position.y=Math.abs(left.rotation.x)*.075
     }
+    this.pedestrianCount=visible
+    while(visible<this.pedestrians.length)this.pedestrians[visible++].visible=false
 
     const snow = host.weather >= 2
     const rainMat = this.rain.material as THREE.PointsMaterial
@@ -710,7 +748,7 @@ export class Scene25D {
       const arr = pos.array as Float32Array
       for (let i = 0; i < this.rainVel.length; i++) {
         arr[i * 3 + 1] -= this.rainVel[i] * dt * (snow ? .19 : 1)
-        arr[i * 3] -= dt * 2.2
+        arr[i * 3] -= dt * host.wind
         if (arr[i * 3 + 1] < 0 || Math.abs(arr[i*3]-this.camX)>31) {
           arr[i * 3 + 1] = 16 + Math.random() * 4
           arr[i * 3] = this.camX + (Math.random() - 0.5) * 60
@@ -720,14 +758,14 @@ export class Scene25D {
       pos.needsUpdate = true
     }
 
-    const wetness = Math.min(1, (p.wet[0] + p.wet[1] + p.wet[2]) / 220 + (rainOn ? 0.35 : 0))
+    const wetness = host.traffic.wetness
     for (const pud of this.puddles) {
       const mat = pud.material as THREE.MeshStandardMaterial
       mat.opacity = 0.35 + wetness * 0.5
     }
 
     this.entityCount = 1 + (p.dog ? 1 : 0) + this.pedestrians.length + this.chunks.size * 3
-    this.drive(host.state==='PAUSED'?0:dt,host)
+    this.drive(host)
     this.renderer.render(this.scene, this.camera)
   }
 

@@ -360,3 +360,42 @@ test('Yazma hatasından sonra son ilerleme yeniden kaydedilir',()=>{
   g.retrySave()
   assert.equal(new GameEngine().saved.cash,333)
 })
+
+test('Gerçek zamanlı yürüyüş ve sefer sonucu 30, 60 ve 120 FPS’de aynı',()=>{
+  const runs=[30,60,120].map(fps=>{
+    const g=game()
+    for(let i=0;i<fps*15;i++)g.tick(1/fps)
+    assert.ok(Math.abs(g.p.time-360.25)<1e-8)
+    assert.ok(Math.abs(g.busWait-9.75)<1e-8)
+    g.go('PAUSED')
+    assert.ok(g.ride(3))
+    assert.ok(Math.abs(g.p.time-380)<1e-8)
+    return [g.p.time,g.p.cash,g.p.stats,g.p.wet,g.p.x]
+  })
+  assert.deepEqual(runs[0],runs[1])
+  assert.deepEqual(runs[1],runs[2])
+})
+
+test('Sefer aracı durakta kapıyı açar, hareket edince kapatır',()=>{
+  const traffic=new Traffic()
+  const bus=traffic.cars.at(-1)
+  traffic.service(369.95,-4)
+  assert.ok(bus.active&&bus.x< -4&&bus.velocity>0)
+  traffic.service(370,-4)
+  assert.equal(bus.velocity,0)
+  assert.equal(bus.door,true)
+  traffic.service(370.25,-4)
+  assert.ok(!bus.door&&bus.x> -4&&bus.velocity>0)
+  traffic.service(1320,-4)
+  assert.equal(bus.active,false)
+})
+
+test('Durak, yaya ve kedi durumu görünüm değişiminden etkilenmez',()=>{
+  const g=game()
+  g.tick(.05)
+  const before=structuredClone([g.street,g.traffic.cars])
+  g.go('PAUSED')
+  g.pixel=!g.pixel
+  g.tick(.05)
+  assert.deepEqual(structuredClone([g.street,g.traffic.cars]),before)
+})

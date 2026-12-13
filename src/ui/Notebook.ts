@@ -1,4 +1,4 @@
-﻿import { BLOCK_COUNT, districts, districtOf, isStop, FARE, place, type GameEngine } from '../core/GameEngine.js'
+﻿import { clock, BLOCK_COUNT, districts, districtOf, isStop, FARE, place, type GameEngine } from '../core/GameEngine.js'
 import { buildings, events } from '../data/GameContent.js'
 import { read, write } from '../core/SaveManager.js'
 
@@ -33,7 +33,7 @@ export class Notebook {
   map(g:GameEngine,button:(label:string,click:()=>void,cls:string,reason?:string)=>string){
     const p=g.p
     const boarding=isStop(g.zone)
-    const hint=boarding?'Duraktasın. Bilet ₺'+FARE+' · Bakiye ₺'+p.cash:'Otobüse binmek için durak işaretli bir bloğa yürü.'
+    const hint=boarding?'Duraktasın. Bilet ₺'+FARE+' · Bakiye ₺'+p.cash+(g.busWait?' · Bekleme '+Math.ceil(g.busWait)+' dk':' · Kapılar açık'):'Otobüse binmek için durak işaretli bir bloğa yürü.'
     return '<p>Hedef seçmek ya da işareti kaldırmak için bloğa dokun.</p><small class="transit">'+hint+'</small>'+
       districts.map((name,j)=>{
         let stops=''
@@ -50,7 +50,7 @@ export class Notebook {
           const mins=g.travelTime(i)
           const disabled=p.cash<FARE?'Bakiye yetersiz':p.time+mins>1320?'Seferler bitti':''
           const ride=boarding&&isStop(i)&&g.zone!==i?
-            button('Bin · '+mins+' dk',()=>g.ride(i),'ride',disabled):''
+            button(disabled||'Bin · '+clock(p.time+mins)+' varış',()=>g.ride(i),'ride',disabled):''
           stops+='<div class="stop">'+mark+ride+'</div>'
         }
         return '<section class="district"><b>'+name+'</b><div class="stops">'+stops+'</div></section>'

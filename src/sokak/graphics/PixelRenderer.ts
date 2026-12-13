@@ -24,6 +24,22 @@ export class PixelRenderer {
   private readonly hopePass: ShaderPass;
 
   private pixelSize = 4;
+  private extraPixels = 0;
+  private sampleTime = 0;
+  private sampleFrames = 0;
+
+  public sampleFrame(dt:number):void {
+    this.sampleTime+=dt;
+    this.sampleFrames++;
+    if(this.sampleTime<4)return;
+    const fps=this.sampleFrames/this.sampleTime;
+    this.sampleFrames=this.sampleTime=0;
+    const next=Math.max(0,Math.min(3,this.extraPixels+(fps<29?1:fps>55?-1:0)));
+    if(next!==this.extraPixels){
+      this.extraPixels=next;
+      this.handleResize();
+    }
+  }
   private frustumHeight = 13.5;
   private smoothedTarget = new THREE.Vector3(0, 1.1, 0);
   private readonly camOffsetDir = new THREE.Vector3(0.32, 0.52, 0.79).normalize();
@@ -42,7 +58,7 @@ export class PixelRenderer {
     const height = Math.max(240, window.innerHeight + 16);
     const aspect = width / height;
 
-    this.pixelSize = window.innerWidth < 700 ? 3 : 4;
+    this.pixelSize = (window.innerWidth < 700 ? 3 : 4) + this.extraPixels;
 
     this.camera = new THREE.OrthographicCamera(
       (-this.frustumHeight * aspect) / 2,
@@ -94,7 +110,7 @@ export class PixelRenderer {
     const height = Math.max(240, window.innerHeight + 16);
     const aspect = width / height;
 
-    this.pixelSize = window.innerWidth < 700 ? 3 : 4;
+    this.pixelSize = (window.innerWidth < 700 ? 3 : 4) + this.extraPixels;
     this.pixelatedPass.setPixelSize(this.pixelSize);
 
     this.camera.left = (-this.frustumHeight * aspect) / 2;

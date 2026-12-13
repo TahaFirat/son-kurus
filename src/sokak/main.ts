@@ -38,6 +38,30 @@ export function bootstrapGame(): void {
   const playerRig = new ActorRig(0x6b4f3b, 0x28323c);
   pixelRenderer.scene.add(playerRig.root);
 
+  const cart=new THREE.Group();
+  const frameMaterial=new THREE.MeshStandardMaterial({color:0x46736d});
+  const frameBox=new THREE.BoxGeometry();
+  function cartPart(x:number,y:number,z:number,w:number,h:number,d:number){
+    const piece=new THREE.Mesh(frameBox,frameMaterial);
+    piece.scale.set(w,h,d);
+    piece.position.set(x,y,z);
+    cart.add(piece);
+  }
+  cartPart(0,.36,0,1,.08,.68);
+  const wheels:THREE.Mesh[]=[];
+  for(const side of [-1,1]){
+    cartPart(side*.48,.58,0,.05,.45,.68);
+    cartPart(0,.58,side*.33,1,.45,.05);
+    cartPart(.72,.75,side*.27,.55,.05,.05);
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.08,10),
+      new THREE.MeshStandardMaterial({color:0x23212a}));
+    wheel.rotation.x=Math.PI/2;
+    wheel.position.set(-.17,.22,side*.39);
+    cart.add(wheel);
+    wheels.push(wheel);
+  }
+  pixelRenderer.scene.add(cart);
+
   let activeNeighborhoodId: NeighborhoodId | null = null;
   let facingDir: 1 | -1 = 1;
   const pressedKeys = new Set<string>();
@@ -220,12 +244,40 @@ export function bootstrapGame(): void {
   let lastTime = performance.now();
   let autoSaveTimer = 0;
 
+  let buttons=0;
+  function readPad(){
+    if(document.hidden||!document.hasFocus()||!navigator.getGamepads)return null;
+    const pad=Array.from(navigator.getGamepads()).find(p=>p?.connected);
+    if(!pad){buttons=0;return null}
+    let mask=0;
+    pad.buttons.forEach((button,i)=>{if(button.pressed)mask|=1<<i});
+    const edge=mask&~buttons;
+    buttons=mask;
+    const modal=dialogueUI.isOpen()?dialogueBackdrop:notebookUI.isOpen()?notebookBackdrop:null;
+    if(modal){
+      const options=Array.from(modal.querySelectorAll<HTMLButtonElement>('button:enabled'));
+      const index=options.indexOf(document.activeElement as HTMLButtonElement);
+      if(edge&2){dialogueUI.close();notebookUI.close()}
+      else if(edge&1)options[Math.max(0,index)]?.click();
+      else if(edge&0x3000)options[(Math.max(0,index)+(edge&0x1000?-1:1)+options.length)%options.length]?.focus();
+    }else if(!engine.getState().escapedStreets){
+      if(edge&1){
+        const spot=engine.findNearestSpot();
+        if(spot)dialogueUI.open(engine,spot);
+      }else if(edge&4)ui.showToast(engine.toggleBegging(),'info');
+      else if(edge&8)ui.showToast(engine.cycleBeggingPosture(),'info');
+      else if(edge&512)notebookUI.toggle(engine);
+    }
+    return pad;
+  }
+
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
     const s = engine.getState();
+    const pad=readPad();
     const modalPaused = dialogueUI.isOpen() || notebookUI.isOpen() || s.escapedStreets || document.hidden;
     uiRoot.inert = dialogueUI.isOpen() || notebookUI.isOpen();
     if (modalPaused) resetInput();
@@ -233,6 +285,13 @@ export function bootstrapGame(): void {
     let moveX = 0;
     let moveZ = 0;
     if (!modalPaused) {
+      pixelRenderer.sampleFrame(dt);
+      if(pad){
+        moveX=Math.abs(pad.axes[0])>.22?pad.axes[0]:0;
+        moveZ=Math.abs(pad.axes[1])>.22?pad.axes[1]:0;
+        moveX+=Number(!!pad.buttons[15]?.pressed)-Number(!!pad.buttons[14]?.pressed);
+        moveZ+=Number(!!pad.buttons[13]?.pressed)-Number(!!pad.buttons[12]?.pressed);
+      }
       if (drag.id !== -1 && Math.hypot(drag.dx, drag.dy) > 10) {
         moveX = drag.dx;
         moveZ = drag.dy;
@@ -298,6 +357,12 @@ export function bootstrapGame(): void {
     const nearestSpot = engine.findNearestSpot();
     streetScene.updateTargetHighlight(nearestSpot, now * 0.001);
 
+    cart.visible=s.inventory.hasCart;
+    if(cart.visible){
+      cart.position.set(s.playerX-1.12*facingDir,0,s.playerZ);
+      cart.rotation.y=facingDir===1?0:Math.PI;
+      for(const wheel of wheels)wheel.rotation.y=-s.playerX*facingDir/.22;
+    }
     playerRig.root.position.set(s.playerX, 0, s.playerZ);
     playerRig.updateAnimation(dt, isMoving, s.isBegging, s.isShivering, facingDir);
 
@@ -328,8 +393,8 @@ export function bootstrapGame(): void {
 
 try {
   bootstrapGame();
-} catch (error) {
+} catch {
   document.getElementById('ui-root')!.innerHTML =
     '<div class="hud-bar">3B sahne açılamadı. WebGL 2 desteğini kontrol et. <a class="btn" href="./index.html">Ana menü</a></div>';
-  console.error(error);
+
 }

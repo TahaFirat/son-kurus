@@ -20,7 +20,7 @@ export interface DialoguePayload {
  * Her etkileşim noktası (StreetSpot) için oyuncunun anlık fizyolojik,
  * ekonomik ve saat durumuna duyarlı gerçekçi etkileşim menüsü üretir.
  */
-export function buildSpotDialogue(engine: GameEngine, spot: StreetSpot): DialoguePayload {
+function baseDialogue(engine: GameEngine, spot: StreetSpot): DialoguePayload {
   const s = engine.getState();
   const hour = Math.floor(s.hourFloat);
   const isOpen = spot.openHour === 0 && spot.closeHour === 24
@@ -231,7 +231,7 @@ export function buildSpotDialogue(engine: GameEngine, spot: StreetSpot): Dialogu
           },
           {
             id: 'help_clean_street',
-            label: 'Ocağın önünü süpürüp boş kartonları topla (30 dk · +6 Esnaf Güveni, +1.2 kg Karton)',
+            label: 'Ocağın önünü süpürüp boş kartonları topla (30 dk · +7 Esnaf Güveni, +1.2 kg Karton)',
             disabled: s.flags.helpedTeaStallToday,
             onSelect: (eng) => {
               const msg = eng.helpCleanTeaStall();
@@ -346,7 +346,7 @@ export function buildSpotDialogue(engine: GameEngine, spot: StreetSpot): Dialogu
           },
           {
             id: 'buy_cart',
-            label: s.inventory.hasCart ? 'Çekçekli Hurda Arabası (Alındı)' : 'İkinci El Hurda Arabası al (420,00 TL · 65 kg kapasite)',
+            label: s.inventory.hasCart ? 'Çekçekli Hurda Arabası (Alındı)' : `İkinci el hurda arabası al (420 TL · ${s.economy.maxCarryKg+(ITEMS.el_arabasi.carryBonusKg??43)} kg kapasite)`,
             disabled: s.inventory.hasCart || totalCash < ITEMS.el_arabasi.priceTL,
             onSelect: (eng) => {
               const msg = eng.buyEquipment('el_arabasi');
@@ -400,4 +400,50 @@ export function buildSpotDialogue(engine: GameEngine, spot: StreetSpot): Dialogu
       };
     }
   }
+}
+
+const trusted:Record<StreetSpot['kind'],string> = {
+  halk_ekmek:'Çaycı senden bahsetti. Sabahları hep ilk sen geliyormuşsun.',
+  fountain:'Şadırvanı temiz tutmana sevindim. Poliklinik için şu karşı sokağa dön.',
+  bakery:'Mahalle seni tanıyor artık. Yarın yedide gel, ilk tepsiyi beraber çıkaralım.',
+  soup_shop:'Tezgâhı sana bırakınca gözüm arkada kalmıyor. Kepçeyi astım, çorban hazır.',
+  tea_stall:'Senin süpürdüğün yerde tek yaprak kalmadı. Mahmut Usta bugün seni sordu.',
+  dumpster:'Bakkal sana ayırdığı kolilerin üstüne bir parça ip bırakmış.',
+  scrap_yard:'Yükün ağırlaşmış. Spotçuda hâlâ bir el arabası vardı, bir sor.',
+  hardware:'Oda için konuştuğumuz adam uğradı. Depozitoyu tamamlayınca anahtar burada.',
+  shelter:'Dün bıraktığın köşe boş. Sabah işe kalkacaksan kapıya yakın bir yatak seç.'
+};
+
+const voices:Record<StreetSpot['kind'],string[]> = {
+  halk_ekmek:['Sabah ilk kasayı ben indiriyorum. Sıra uzun görünür ama çabuk erir.','Son kasayı açtım. Yarın yine yedide buradayız.'],
+  fountain:['Çeşmenin solundaki musluk daha rahat açılıyor.','Akşam ayazında taşlar kaygan oluyor, yavaş bas.'],
+  bakery:['Un çuvalları geldi. Öğlene kadar bir çift ele daha ihtiyacım var.','Tezgâhı topluyorum. Bayat ekmek kaldıysa bakarım.'],
+  soup_shop:['Mercimeği yeni ocağa koydum. Karnın açsa arka kapıyı çal.','Masalar boşalınca bulaşık başlar. Önlük askıda.'],
+  tea_stall:['İlk dem benden, ama şu kapının önünü de biri süpürse…','Son bardaklar dönmeden semaveri söndürmem.'],
+  dumpster:['Sabah sevkiyatından kalan kolileri yağmurdan önce ayır.','Kartonun kuru yüzünü içe katla, gece işine yarar.'],
+  scrap_yard:['Kantarı sıfırladım. Kartonu ayrı koyalım.','Kamyon birazdan kalkacak. Yataklık payını ayırdın mı?'],
+  hardware:['Şantiyeye işçi sabah yazılır. Montun yanında olsun.','İş çıkışında herkes buradan geçer. Mendil satacaksan şimdi tam saati.'],
+  shelter:['Listeyi akşam açıyoruz. Gelmeden saatine bak.','Yatağını gösteririm. Islak giysilerini girişte asabilirsin.']
+};
+
+export function buildSpotDialogue(engine:GameEngine,spot:StreetSpot):DialoguePayload {
+  const payload=baseDialogue(engine,spot);
+  const s=engine.getState();
+  if(payload.choices[0]?.id==='leave')return payload;
+  const line=s.social.artisanTrust>=40?trusted[spot.kind]:voices[spot.kind]?.[s.hourFloat<14?0:1];
+  if(line)payload.body+='\n\n“'+line+'”';
+  if(spot.kind==='fountain'&&s.infection){
+    payload.choices.unshift({id:'clinic',label:'Belediye polikliniğine git · Ücretsiz · 30 dk · 08.00–17.00',
+      disabled:s.hourFloat<8||s.hourFloat>=17,onSelect:g=>({nextMessage:g.visitClinic()})});
+  }
+  if(spot.kind==='bakery'||spot.kind==='hardware'){
+    const kind=spot.kind==='bakery'?'bakery':'construction';
+    const job=engine.dayJob(kind);
+    const title=kind==='bakery'?'Fırın · 40 güven ve %50 hijyen':'İnşaat · 55 güven ve mont';
+    payload.choices.splice(-1,0,{id:kind+'_shift',disabled:!job.available,
+      label:`${title} · ${kind==='bakery'?'07':'08'}.00–12.00 · ${job.hours} sa · +${job.wage} TL`,
+      hint:s.infection?'Önce polikliniğe git.':'Günde bir vardiya. En az 900 kcal ve %55’in altında yorgunluk gerekir.',
+      onSelect:g=>({nextMessage:g.workDayJob(kind)})});
+  }
+  return payload;
 }

@@ -9,7 +9,7 @@ import {
   type WeatherCondition
 } from '../data/WorldData.js';
 
-export type BeggingPosture = 'silent_sit' | 'cardboard_sign' | 'verbal_plea' | 'sell_tissues';
+export type BeggingPosture = 'silent_sit' | 'cardboard_sign' | 'verbal_plea' | 'sell_tissues' | 'sell_water';
 
 export type PasserbyDemographic = 'youth' | 'working_adult' | 'elder';
 
@@ -64,6 +64,7 @@ export interface GameState {
   isShelteredUnderRoof: boolean;
   localHeatBonusC: number;
   isShivering: boolean;
+  infection?: boolean;
   gameOverReason: string | null;
   escapedStreets: boolean;
   physiology: PhysiologyState;
@@ -267,7 +268,7 @@ export class GameEngine {
    * Varsayılan ölçek: 1 gerçek saniye = 1 oyun dakikası (1/60 oyun saati).
    */
   public stepSimulation(gameHoursDelta: number, isWalking: boolean, sleeping = false): void {
-    if (this.state.gameOverReason || this.state.escapedStreets || gameHoursDelta <= 0) return;
+    if (this.state.gameOverReason || this.state.escapedStreets || !Number.isFinite(gameHoursDelta) || gameHoursDelta <= 0) return;
 
     const prevHour = this.state.hourFloat;
     this.state.hourFloat += gameHoursDelta;
@@ -404,6 +405,12 @@ export class GameEngine {
   }
 
   private onNewDay(): void {
+    if(this.state.physiology.hygienePct<20&&!this.state.infection){
+      this.state.infection=true;
+      const text='Enfeksiyon kaptın. Meydandaki şadırvandan belediye polikliniğine git.';
+      this.pushEvent({type:'warning',text});
+      this.addNotebookEntry(text,'warning');
+    }
     this.state.flags.askedBakeryToday = false;
     this.state.flags.askedSoupToday = false;
     this.state.flags.workedShiftToday = false;
@@ -466,6 +473,7 @@ export class GameEngine {
       case 'verbal_plea':
         prob *= p.coreTempC < 34.5 ? 1.25 : 1.45;
         break;
+      case 'sell_water':
       case 'sell_tissues':
         prob *= 1.90;
         break;
@@ -485,6 +493,20 @@ export class GameEngine {
         return { donated: false, amountTL: 0, reactionText: 'Yüzünü buruşturup uzaklaştı' };
       }
       return { donated: false, amountTL: 0 };
+    }
+
+    if (this.state.beggingPosture === 'sell_water') {
+      if (!this.state.inventory.filledWaterBottles) return { donated:false, amountTL:0 };
+      this.state.inventory.filledWaterBottles--;
+      const price = 10;
+      this.state.economy.pocketCashTL += price;
+      if (!this.state.inventory.filledWaterBottles) {
+        this.state.inventory.hasEmptyBottle = false;
+        this.state.isBegging = false;
+        this.state.beggingPosture = 'silent_sit';
+      }
+      this.pushEvent({ type:'donation', amountTL:price, text:'Bir şişe su sattın. +10 TL' });
+      return { donated:true, amountTL:price, reactionText:'+10 TL · Su' };
     }
 
     // Mendil satışı gerçekleştiyse
@@ -577,10 +599,13 @@ export class GameEngine {
   }
 
   public cycleBeggingPosture(): string {
-    const order: BeggingPosture[] = ['silent_sit', 'cardboard_sign', 'verbal_plea', 'sell_tissues'];
+    const order: BeggingPosture[] = ['silent_sit', 'cardboard_sign', 'verbal_plea', 'sell_tissues', 'sell_water'];
     const idx = order.indexOf(this.state.beggingPosture);
     let next = order[(idx + 1) % order.length];
     if (next === 'sell_tissues' && this.state.inventory.tissueUnits <= 0) {
+      next = 'sell_water';
+    }
+    if (next === 'sell_water' && !this.state.inventory.filledWaterBottles) {
       next = 'silent_sit';
     }
     this.state.beggingPosture = next;
@@ -595,6 +620,8 @@ export class GameEngine {
         return 'Karton Döviz: "İş & Ekmek" (Dengeli)';
       case 'verbal_plea':
         return 'Sözlü İsteme (Yüksek gelir, 2.2x Zabıta riski)';
+      case 'sell_water':
+        return `Su satışı (${this.state.inventory.filledWaterBottles} şişe)`;
       case 'sell_tissues':
         return `Mendil Satışı (${this.state.inventory.tissueUnits} adet kaldı)`;
     }
@@ -625,7 +652,7 @@ export class GameEngine {
   }
 
   public buyAndConsume(itemId: string): void {
-    const item = ITEMS[itemId];
+    const item = Object.hasOwn(ITEMS,itemId)?ITEMS[itemId]:undefined;
     if (!item) return;
     if (!this.spendCash(item.priceTL)) {
       this.pushEvent({ type: 'warning', text: `Yetersiz nakit (${item.priceTL.toFixed(2)} TL gerekiyor).` });
@@ -730,7 +757,12 @@ export class GameEngine {
   }
 
   public buyEquipment(itemId: string): string {
-    const item = ITEMS[itemId];
+    const item = Object.hasOwn(ITEMS,itemId)?ITEMS[itemId]:undefined;
+    const owned:Record<string,boolean>={
+      hurda_cuvali:this.state.inventory.hasSack,el_arabasi:this.state.inventory.hasCart,
+      ikinci_el_kazak:this.state.inventory.hasSweater,kislik_mont:this.state.inventory.hasWinterCoat
+    };
+    if(Object.hasOwn(owned,itemId)&&owned[itemId])return 'Bu eşya zaten sende.';
     if (!item || !this.spendCash(item.priceTL)) {
       return 'Nakit yeterli değil.';
     }
@@ -789,6 +821,7 @@ export class GameEngine {
   }
 
   public helpCleanTeaStall(): string {
+    if(this.state.flags.helpedTeaStallToday)return 'Bugün çay ocağını zaten temizledin.';
     this.state.flags.helpedTeaStallToday = true;
     this.stepSimulation(0.5, true);
     this.state.social.artisanTrust = clamp(this.state.social.artisanTrust + 7, 0, 100);
@@ -803,7 +836,51 @@ export class GameEngine {
     return `Çay ocağının önünü süpürdün. Çaycı ikram olarak sıcak çay verdi, +${addedCardboard.toFixed(1)} kg kuru karton ve +7 Esnaf Güveni kazandın!`;
   }
 
+  public dayJob(kind:'bakery'|'construction') {
+    const bakery=kind==='bakery';
+    const s=this.state;
+    const wage=bakery?720:900;
+    const hours=bakery?4:5;
+    const available=!s.flags.workedShiftToday && !s.infection &&
+      s.hourFloat>=(bakery?7:8) && s.hourFloat<12 && s.social.artisanTrust>=(bakery?40:55) &&
+      s.physiology.fatiguePct<55 && s.physiology.caloriesKcal>=900 &&
+      (bakery?s.physiology.hygienePct>=50:s.inventory.hasWinterCoat);
+    return {wage,hours,available};
+  }
+
+  public workDayJob(kind:'bakery'|'construction'):string {
+    const {hours,wage,available}=this.dayJob(kind);
+    if(!available)return 'Bugün bu vardiyaya giremezsin.';
+    const s=this.state, day=s.day;
+    s.flags.workedShiftToday=true;
+    s.isBegging=false;
+    const sheltered=s.isShelteredUnderRoof;
+    s.isShelteredUnderRoof=kind==='bakery';
+    for(let i=0;i<hours*4 && s.day===day;i++)this.stepSimulation(.25,true);
+    s.isShelteredUnderRoof=sheltered;
+    if(day!==s.day)return 'Vardiyayı tamamlayamadın.';
+    s.economy.pocketCashTL+=wage;
+    s.social.artisanTrust=Math.min(100,s.social.artisanTrust+4);
+    const message=`${kind==='bakery'?'Fırın':'İnşaat'} vardiyasını bitirdin. +${wage} TL`;
+    this.addNotebookEntry(message,'economy');
+    return message;
+  }
+
+  public visitClinic():string {
+    const s=this.state;
+    if(!s.infection||s.hourFloat<8||s.hourFloat>=17)return 'Poliklinik 08.00–17.00 arasında açık.';
+    s.isBegging=false;
+    s.infection=false;
+    s.physiology.hygienePct=Math.max(55,s.physiology.hygienePct);
+    this.stepSimulation(.5,false);
+    this.addNotebookEntry('Belediye polikliniğinde tedavi oldum.','survival');
+    return 'Tedavin tamamlandı. Sabah vardiyalarına yeniden girebilirsin.';
+  }
+
   public workDishwasherShift(): string {
+    if(this.state.flags.workedShiftToday||this.state.social.artisanTrust<35||
+       this.state.physiology.hygienePct<50||this.state.hourFloat<18||this.state.hourFloat>=22)
+      return 'Bu vardiyaya şu anda giremezsin.';
     this.state.flags.workedShiftToday = true;
     this.state.isBegging = false;
     // 3 saat sıcak mutfakta çalışma
@@ -895,6 +972,7 @@ export class GameEngine {
   }
 
   public travelToNeighborhood(targetId: NeighborhoodId): string {
+    if(!Object.hasOwn(NEIGHBORHOODS,targetId))return 'Mahalle bulunamadı.';
     if (targetId === this.state.neighborhoodId) {
       return `Zaten ${NEIGHBORHOODS[targetId].name} bölgesindesin.`;
     }
@@ -910,10 +988,12 @@ export class GameEngine {
   }
 
   public completeEscapeFromStreets(): string {
+    if(this.state.escapedStreets)return 'Odanın anahtarı sende.';
     if (!this.spendCash(REAL_WORLD_ECONOMY.ROOM_DEPOSIT_GOAL_TL)) {
       return 'Depozito için yeterli birikimin yok.';
     }
     this.state.escapedStreets = true;
+    if(this.state.day<=18)this.addNotebookEntry('18 günlük hedefi tamamladım.','survival');
     this.addNotebookEntry(
       `${this.state.day}. günde bekar odası depozitosunu ödeyip sıcak bir çatıya ve düzenli hayata kavuştum!`,
       'survival'
@@ -930,7 +1010,12 @@ export class GameEngine {
     let weatherMult = 1.0;
     if (this.state.weather === 'rain') weatherMult = 0.60;
     if (this.state.weather === 'snow') weatherMult = 0.48;
-    return Math.round(nb.baseFootTrafficPerHour * hourMult * weatherMult);
+    const {day,hourFloat,neighborhoodId}=this.state;
+    const friday=day%7===5&&neighborhoodId==='meydan_cami'&&hourFloat>=11&&hourFloat<15;
+    const market=day%7===0&&neighborhoodId==='esnaf_carsisi'&&hourFloat>=8&&hourFloat<16;
+    const payday=day%30===15&&hourFloat>=16&&hourFloat<20;
+    return Math.round(nb.baseFootTrafficPerHour * hourMult * weatherMult *
+      (friday?1.85:market?1.6:payday?1.4:1));
   }
 
   public findNearestSpot(maxDist = 3.2): StreetSpot | null {

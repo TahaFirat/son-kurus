@@ -1,3 +1,4 @@
+import type { Traffic } from '../graphics/Traffic.js'
 ﻿type Ctx = AudioContext
 
 interface Tone {
@@ -165,32 +166,59 @@ export class ProceduralAudio {
     this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.15)
   }
 
-  private passBy(direction:number) {
-    const ctx=this.ctx
-    if(!ctx || !this.master)return
-    const now=ctx.currentTime
-    const motor=ctx.createOscillator()
+  private motors:ReturnType<ProceduralAudio['createMotor']>[]=[]
+  private createMotor(ctx:AudioContext){
+    const pan=ctx.createStereoPanner()
     const filter=ctx.createBiquadFilter()
     const volume=ctx.createGain()
-    const pan=ctx.createStereoPanner()
-    motor.type='sawtooth'
-    motor.frequency.setValueAtTime(84,now)
-    motor.frequency.linearRampToValueAtTime(76,now+.46)
-    motor.frequency.exponentialRampToValueAtTime(48,now+1.45)
-    filter.frequency.value=285
-    volume.gain.setValueAtTime(.0001,now)
-    volume.gain.linearRampToValueAtTime(.052,now+.45)
-    volume.gain.exponentialRampToValueAtTime(.0001,now+1.6)
-    pan.pan.setValueAtTime(-direction*.8,now)
-    pan.pan.linearRampToValueAtTime(direction*.8,now+1.2)
-    motor.connect(filter).connect(volume).connect(pan).connect(this.ambient!)
-    motor.start(now)
-    motor.stop(now+1.65)
+    volume.gain.value=0
+    filter.connect(volume).connect(pan).connect(this.ambient!)
+    const idle=ctx.createOscillator(),motor=ctx.createOscillator()
+    motor.type='triangle'
+    const load=ctx.createGain()
+    idle.connect(filter)
+    motor.connect(load).connect(filter)
+    const road=ctx.createBufferSource(),tires=ctx.createGain(),spray=ctx.createGain()
+    const hiss=ctx.createBiquadFilter()
+    hiss.type='highpass'
+    hiss.frequency.value=1100
+    road.buffer=this.rainSource!.buffer
+    road.loop=true
+    road.connect(tires).connect(filter)
+    road.connect(hiss).connect(spray).connect(filter)
+    idle.start()
+    motor.start()
+    road.start(0,Math.random())
+    return {pan,filter,volume,idle,motor,load,tires,spray,road}
+  }
+
+  updateTraffic(traffic:Traffic,x:number,speed:number,active:boolean,indoors:boolean){
+    const ctx=this.ctx
+    if(!ctx||!this.rainSource)return
+    const now=ctx.currentTime
+    traffic.cars.forEach((v,i)=>{
+      const distance=v.x-x
+      const audible=active&&v.active&&Math.abs(distance)<32&&!this.muted
+      if(!audible&&!this.motors[i])return
+      const m=this.motors[i]??=this.createMotor(ctx)
+      const set=(param:AudioParam,value:number)=>param.setTargetAtTime(value,now,.045)
+      set(m.volume.gain,audible?.04/(1+(distance/6)**2):0)
+      if(!audible)return
+      const relative=(v.direction*v.velocity-speed)*Math.tanh(distance/3)
+      const pitch=343/(343+relative)
+      const base={car:65,taxi:75,van:53,minibus:48,bus:39}[v.type]
+      set(m.pan.pan,Math.tanh(distance/7))
+      set(m.filter.frequency,indoors?300:2100)
+      set(m.idle.frequency,base*pitch)
+      set(m.motor.frequency,(base*1.5+v.velocity*5)*pitch)
+      set(m.load.gain,.16+v.load*.65+v.velocity*.025)
+      set(m.tires.gain,v.velocity*.11)
+      set(m.spray.gain,v.velocity*traffic.wetness*.55)
+    })
   }
 
   play(name: string) {
     if (!this.ctx || this.muted) return
-    if(name==='driveLeft'||name==='driveRight')return this.passBy(name==='driveLeft'?-1:1)
     const volume=this.levels[name==='voice'?1:2]
     if(!volume)return
     const tones = TONES[name]
@@ -230,6 +258,13 @@ export class ProceduralAudio {
     } catch {
       /* zaten durmuş */
     }
+    for(const m of this.motors){
+      if(!m)continue
+      m.idle.stop()
+      m.motor.stop()
+      m.road.stop()
+    }
+    this.motors=[]
     void this.ctx?.close()
     this.ctx = null
   }

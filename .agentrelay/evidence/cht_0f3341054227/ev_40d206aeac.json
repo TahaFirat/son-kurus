@@ -1,0 +1,9 @@
+{
+  "evidenceId": "ev_40d206aeac",
+  "kind": "goal_verify_fail",
+  "summary": "G-01 Tur 2: TESLİMAT KAPISI: Diskte hiçbir proje dosyası oluşturulmadı veya düzenlenmedi (0 dosya değişikliği)! Yalnızca sohbet yanıtı verme; write_file / edit_file ile gerçek kod dosyalarını diske yaz.",
+  "lineCount": 18,
+  "byteSize": 510,
+  "path": ".agentrelay/evidence/cht_0f3341054227/ev_40d206aeac.txt",
+  "createdAt": "2026-12-13T13:34:15.145Z"
+}

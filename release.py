@@ -97,7 +97,8 @@ def verify(files):
     chrome = chrome or "chromium"
     chrome_env = dict(os.environ, CHROME_CRASHPAD_PIPE_NAME="")
     headless_flag = "--headless" if "headless-shell" in chrome.lower() else "--headless=new"
-    process = subprocess.Popen([chrome, headless_flag,
+    process = subprocess.Popen([chrome, headless_flag, "--no-sandbox",
+        *(["--single-process", "--in-process-gpu"] if os.name == "nt" else []),
         "--disable-crash-reporter", "--disable-breakpad", "--noerrdialogs", "--disable-dev-shm-usage",
         "--no-first-run", "--no-default-browser-check",
         "--disable-background-networking", "--enable-unsafe-swiftshader", "--remote-debugging-port=0",
@@ -119,6 +120,7 @@ def verify(files):
         url = "http://%s:%s" % ServerCase.address
         report = profile / "report.json"
         env = dict(os.environ, PREVIEW_URL=url, CDP_PORT=str(port), PACKAGE_SHA256=sha, REPORT_PATH=str(report),
+                   RELEASE_SINGLE_PROCESS="1" if os.name == "nt" else "0",
                    MANIFEST_SHA256=digest(files[MANIFEST]))
         for script in ("tests/release.mjs", "tests/preview.spec.mjs"):
             try:

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
+import { releasePage } from './release-page.mjs'
 
 const url = new URL(process.env.PREVIEW_URL || `http://127.0.0.1:${process.env.PORT || '8000'}`)
 assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
@@ -18,7 +19,7 @@ test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t
   t.after(() => browser.close())
   for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
     await t.test(`${viewport.width} px`, async check => {
-      const page = await browser.newPage({ viewport, serviceWorkers: 'block' })
+      const { page } = await releasePage(browser, url, viewport)
       check.after(() => page.close())
       page.setDefaultTimeout(6000)
       const errors = new Set()

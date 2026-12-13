@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import { chromium } from 'playwright-core'
+import { releasePage } from './release-page.mjs'
 
 const { PREVIEW_URL, CDP_PORT, PACKAGE_SHA256, MANIFEST_SHA256, REPORT_PATH } = process.env
 const base = new URL(PREVIEW_URL)
@@ -33,16 +34,12 @@ const report = {
 }
 
 async function checkPage(path, views, target) {
-  const { width, height, dpr, touch } = target
-  const page = await browser.newPage({
-    viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch,
-    isMobile: touch, serviceWorkers: 'block'
-  })
+  const { width, height } = target
+  const { page, activate } = await releasePage(browser, base, target)
   page.setDefaultTimeout(20000)
   let failed = false
   page.on('pageerror', () => { failed = true })
   page.on('response', response => { if (response.status() >= 400) failed = true })
-  const activate = locator => touch ? locator.tap() : locator.click()
   try {
     await page.goto(new URL(path, base).href)
     assert.equal(await page.locator('meta[name="game-release"]').getAttribute('content'), manifest.id)

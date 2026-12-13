@@ -1,1 +1,2 @@
 - [2026-12-13T12:48:02.969Z] Goal başlatıldı (goal, 6 öğe, planlar: docs/01-RESEARCH.md, docs/02-ARCHITECTURE.md, docs/03-DESIGN-SPEC.md, docs/04-ROADMAP.md, docs/GERCEKCILIK_PLANI.md, max 10 tur)
+- [2026-12-13T12:53:53.831Z] Tur 1 (G-01, codex) GEÇTİ — 7 dosya

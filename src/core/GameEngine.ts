@@ -179,7 +179,15 @@ export class GameEngine{
    return true
  }
  tell(s:string,warm=false){this.notice=s;this.noticeTime=4;if(warm)this.glow=2}
- save(){write('meta',this.meta);if(this.p.seed&&!['MENU','ORIGIN_SELECT','SETTINGS','STORIES','GAME_OVER','VICTORY'].includes(this.state)){this.saved=structuredClone(this.p);write('run',this.saved)}return storageOK}
+ save(){
+   write('meta',this.meta)
+   if(this.p.seed&&!['MENU','ORIGIN_SELECT','SETTINGS','STORIES','GAME_OVER','VICTORY'].includes(this.state)){
+     this.saved=structuredClone(this.p)
+     write('run',this.saved)
+     this.autosave=0
+   }
+   return storageOK
+ }
  go(s:State){this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.p.visited[this.zone]=true;this.panel='';this.save()}}
  start(origin:number){
  if(!Number.isInteger(origin)||origin<0||origin>=4)return
@@ -389,7 +397,10 @@ export class GameEngine{
  if(reason || revision!==this.revision || p!==this.p || (this.state!=='BUILDING_MODAL'&&this.state!=='BAG'))return
  this.record(name)
  fn()
- if(this.state==='BUILDING_MODAL'||this.state==='BAG'){this.go('PLAYING');this.advance(mins,indoors);this.save()}
+ if(this.state==='BUILDING_MODAL'||this.state==='BAG'){
+   this.go('PLAYING')
+   if(mins>0){this.advance(mins,indoors);this.save()}
+ }
  },reason])
  const price=(n:number)=>p.cash<n?'Bakiye yetersiz':''
  if(this.state==='NIGHT_EVENT'){

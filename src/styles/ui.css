@@ -405,3 +405,5 @@ button,input,summary {scroll-margin:72px 6px 8px}
 @media(min-width:768px){#app:is(.building_modal,.journal){--gap:24px}}
 @media(min-width:1200px){#app:is(.building_modal,.journal){--gap:32px}}
 @media(max-width:767px){#app.journal{--gap:0px}}
+
+#savedAt {color:var(--mint);white-space:nowrap;margin-inline-start:4px}

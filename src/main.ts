@@ -1,6 +1,6 @@
-﻿import { write } from './core/SaveManager.js'
+﻿import { storageOK, write } from './core/SaveManager.js'
 import { PixelStreet } from './graphics/PixelStreet.js'
-import { GameEngine } from './core/GameEngine.js'
+import { block, GameEngine } from './core/GameEngine.js'
 import { ProceduralAudio } from './audio/ProceduralAudio.js'
 import type { Scene25D } from './graphics/Scene25D.js'
 import { UIManager } from './ui/UIManager.js'
@@ -75,6 +75,9 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- Test kancası ---------- */
 const debug = {
   release: document.querySelector<HTMLMetaElement>('meta[name="game-release"]')?.content ?? 'dev',
+  checkpoint: { status: 'missing', day: 0, minutes: 0, block: 0, catDecision: 0 },
+  site: '',
+  panel: '',
   view: 'pixel',
   state: 'MENU',
   engine: 'canvas2d',
@@ -170,6 +173,16 @@ function frame(now: number) {
   debug.engine = info ? 'three_webgl' : 'canvas2d'
   const p = engine.p
   debug.state = engine.state
+  debug.site = engine.site
+  debug.panel = engine.state==='BUILDING_MODAL'?engine.panel:''
+  const saved = engine.saved
+  const checkpoint = debug.checkpoint
+  checkpoint.status = !storageOK?'pending':engine.unreadable?'invalid':saved.seed?'saved':'missing'
+  const persisted = checkpoint.status==='saved'
+  checkpoint.day = persisted?saved.day:0
+  checkpoint.minutes = persisted?Math.floor(saved.time):0
+  checkpoint.block = persisted?block(saved.x)+1:0
+  checkpoint.catDecision = persisted?saved.catDecision:0
   debug.drawCalls = info?.calls ?? 0
   debug.triangles = info?.triangles ?? 0
   debug.entities = scene.entityCount

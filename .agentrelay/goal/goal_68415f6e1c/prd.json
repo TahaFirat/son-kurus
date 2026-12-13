@@ -1,10 +1,10 @@
 {
   "id": "goal_68415f6e1c",
   "mode": "goal",
-  "status": "running",
-  "iteration": 3,
+  "status": "completed",
+  "iteration": 4,
   "maxIterations": 8,
-  "costUsd": 0.721606,
+  "costUsd": 0.941746,
   "maxCostUsd": 5,
   "untilCondition": null,
   "planFiles": [
@@ -52,10 +52,12 @@
       "title": "Yeni Bir Hayat",
       "description": "Yeni Bir Hayat\nBirden fazla final planlıyorum.\n- Kendi odanı kiralamak.\n- Mahallede küçük bir işletme kurmak.\n- Başkalarına yardım eden bir yaşam kurmak.\n- Sonsuz hayatta kalma modunda devam etmek.\n(Kaynak: sohbet-planı)",
       "sourceDoc": "sohbet-planı",
-      "passes": false,
-      "attempts": 0,
-      "expectCodeDeliverable": true
+      "passes": true,
+      "attempts": 1,
+      "expectCodeDeliverable": true,
+      "lastAgent": "codex",
+      "lastError": null
     }
   ],
-  "updatedAt": "2026-12-13T18:38:37.965Z"
+  "updatedAt": "2026-12-13T18:46:44.592Z"
 }

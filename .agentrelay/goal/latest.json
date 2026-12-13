@@ -5,16 +5,16 @@
   "messageId": "msg_9180d6ea9a7f",
   "mode": "goal",
   "prompt": "uygula",
-  "status": "running",
-  "iteration": 3,
+  "status": "completed",
+  "iteration": 4,
   "maxIterations": 8,
   "maxDurationMs": 2700000,
   "maxCostUsd": 5,
-  "costUsd": 0.721606,
+  "costUsd": 0.941746,
   "consecutiveFails": 0,
   "maxConsecutiveFails": 4,
   "untilCondition": null,
-  "lastGreenSha": "fb151638981bc0857abd3098bab3a8619b46ff92",
+  "lastGreenSha": "9889fec9b1006c4d537e391cd01d3eb00e9e615e",
   "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage2b_wiring_check: ✓ · stage2c_bundle_build: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓ (8 dosya)",
   "steeringNotes": [],
   "items": [
@@ -56,9 +56,11 @@
       "title": "Yeni Bir Hayat",
       "description": "Yeni Bir Hayat\nBirden fazla final planlıyorum.\n- Kendi odanı kiralamak.\n- Mahallede küçük bir işletme kurmak.\n- Başkalarına yardım eden bir yaşam kurmak.\n- Sonsuz hayatta kalma modunda devam etmek.\n(Kaynak: sohbet-planı)",
       "sourceDoc": "sohbet-planı",
-      "passes": false,
-      "attempts": 0,
-      "expectCodeDeliverable": true
+      "passes": true,
+      "attempts": 1,
+      "expectCodeDeliverable": true,
+      "lastAgent": "codex",
+      "lastError": null
     }
   ],
   "planFiles": [
@@ -68,7 +70,7 @@
     "docs/04-ROADMAP.md"
   ],
   "startedAt": "2026-12-13T18:29:58.714Z",
-  "updatedAt": "2026-12-13T18:38:37.965Z",
-  "finishedAt": null,
+  "updatedAt": "2026-12-13T18:46:44.592Z",
+  "finishedAt": "2026-12-13T18:46:44.602Z",
   "errorMessage": null
 }

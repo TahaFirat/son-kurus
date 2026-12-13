@@ -369,6 +369,7 @@ export function bootstrapGame(): void {
     pixelRenderer.setPhysiologyVisuals(s.physiology.coreTempC, s.physiology.caloriesKcal);
     pixelRenderer.updateCameraFollow(s.playerX, s.playerZ, dt);
     pixelRenderer.render();
+    if (!canvasContainer.dataset.view) canvasContainer.dataset.view = 'street3d';
 
     for (let i = floatingLabels.length - 1; i >= 0; i--) {
       const fl = floatingLabels[i];

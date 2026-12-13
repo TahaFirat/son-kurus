@@ -268,6 +268,14 @@ export class UIManager{
  html=panel(s==='VICTORY'?'Yeni bir hayat':'Yolun sonu','<p>'+(s==='VICTORY'?'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.':'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break
  }
  this.app.innerHTML=html
+ if(s==='SETTINGS'){
+  const release=document.querySelector?.<HTMLMetaElement>('meta[name="game-release"]')
+  if(release){
+   const label=document.createElement('small')
+   label.textContent='Sürüm · '+release.content
+   this.app.querySelector('.panel')?.append(label)
+  }
+ }
  const reply=this.app.querySelector?.<HTMLElement>('.reply')
  if(reply)this.showReply(reply)
  if(s==='DAY_SUMMARY' && $('summary'))$('summary').textContent=p.summary

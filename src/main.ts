@@ -74,6 +74,8 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Test kancası ---------- */
 const debug = {
+  release: document.querySelector<HTMLMetaElement>('meta[name="game-release"]')?.content ?? 'dev',
+  view: 'pixel',
   state: 'MENU',
   engine: 'canvas2d',
   webglActive: false,
@@ -161,6 +163,8 @@ function frame(now: number) {
   }
 
   const info = scene.renderer?.info.render
+  // Piksel görünümü de WebGL ile ölçeklenebilir.
+  debug.view = scene instanceof PixelStreet ? 'pixel' : 'scene25d'
   debug.webglActive = !!info
   debug.engine = info ? 'three_webgl' : 'canvas2d'
   const p = engine.p

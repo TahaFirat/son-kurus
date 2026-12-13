@@ -18,7 +18,7 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
 beforeEach(()=>storage.clear())
 function game(){
   const g=new GameEngine()
-  g.start(2)
+  g.start(2,'morning')
   g.p.seed=12
   g.save()
   return g
@@ -30,6 +30,43 @@ function visit(g,building,panel='door'){
   g.panel=panel
   g.go('BUILDING_MODAL')
 }
+test('İlk Gece her geçmişte yağmurlu İskele’de başlar ve barınakta biter',()=>{
+  for(let origin=0;origin<4;origin++){
+    const g=new GameEngine()
+    g.meta.best=2
+    g.start(origin)
+    g.tick(.05)
+    assert.deepEqual([g.zone,g.building,g.weather,g.p.cash,g.p.event],[0,2,1,3,3])
+    assert.equal(g.noticeTime<=0,true)
+    const loaded=new GameEngine()
+    loaded.resume()
+    assert.equal(loaded.p.firstNight,true)
+    assert.equal(loaded.p.time,1170)
+    assert.equal(loaded.weather,1)
+    loaded.walkTo(12)
+    for(let frame=0;frame<100&&loaded.walkingTo!==null;frame++)loaded.tick(.05)
+    assert.equal(loaded.building,0)
+    loaded.nearby()[0][1]()
+    const stay=loaded.choices().find(([title])=>title.startsWith('Gecele'))
+    assert.ok(stay&&!stay[2])
+    stay[1]()
+    assert.equal(loaded.state,'DAY_SUMMARY')
+    assert.equal(loaded.p.firstNight,false)
+    assert.equal(loaded.p.cash,13)
+    loaded.morning()
+    assert.deepEqual([loaded.p.day,loaded.p.time],[2,360])
+  }
+})
+test('Eski sabah kaydı yeni açılışa taşınmaz',()=>{
+  const g=game()
+  const old={...g.p}
+  delete old.firstNight
+  storage.set('sonkurus.1.run',JSON.stringify(old))
+  const loaded=new GameEngine()
+  loaded.resume()
+  assert.equal(loaded.state,'PLAYING')
+  assert.deepEqual(loaded.p,{...old,firstNight:false})
+})
 test('Tamir kesilince parçalar ikinci kez harcanmaz, ürün bir kez verilir',()=>{
   const g=game()
   g.p.bag[5]=g.p.bag[6]=1

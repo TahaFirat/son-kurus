@@ -317,6 +317,7 @@ export class UIManager{
  }
  sync(){
  const g=this.g,p=g.p,s=g.state,m=g.meta,key=s+g.revision
+ if(s!=='PLAYING')g.waking=false
  this.book.observe(g)
  if(s!=='PAUSED'){this.book.page='';this.book.selected=-1}
  if(s==='ORIGIN_SELECT')this.book.scroll=0
@@ -356,6 +357,7 @@ export class UIManager{
  html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.viewButton()+['Ortam','Konuşma','Geri bildirim'].map((label,i)=>`<label class="mix">${label}<input type="range" min="0" max="100" data-channel="${i}" value="${this.mix[i]}"></label>`).join('')+this.btn('Replik gösterimi · '+(this.reveal?'Harf harf':'Anında'),()=>{this.reveal=!this.reveal;write('reveal',this.reveal);g.revision++})+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
  case 'PLAYING':
  if(!p){html='';break}
+ if(g.waking)this.app.classList.add('waking')
  html=`<aside class="glass stats" aria-label="Karakter durumu"><strong id="place"></strong>${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter aria-label="${n}" id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
  <aside class="corner"><div class="glass clock"><i class="dial" id="dial" aria-hidden="true"></i><strong id="clock"></strong><small><span id="weather"></span> <span id="savedAt" role="status"></span></small></div><div class="row"><div class="glass money">${icon('coin')}<b id="cash"></b></div>${this.btn('Çanta',nav('BAG'),'bag','square')}${this.btn('Yetenekler',nav('SKILLS'),'skill','square')}${this.btn('Mahalle haritası',()=>this.openPage('map'),'map','square')}${this.btn('Görev günlüğü',()=>this.openPage('journal'),'book','square')}${this.sound()}${this.btn('Duraklat',nav('PAUSED'),'pause','square')}</div></aside>
  <div id="saveError" hidden><span role="alert">İlerleme kaydedilemedi.</span>${this.btn('Yeniden dene',()=>g.retrySave())}</div><div id="traffic" aria-hidden="true"></div><div id="route" role="status"></div><div id="stick"><i id="thumb"></i></div><div id="zoomControls" aria-label="Kamera mesafesi">
@@ -363,6 +365,7 @@ export class UIManager{
  <span id="zoomLabel"></span>
  ${this.zoomButton(true)}</div>
  <div id="controls"><span><kbd>A</kbd><kbd>D</kbd> Yürü</span><span><kbd>Shift</kbd> Koş</span><span><kbd>E</kbd> Etkileşim</span><span><kbd>M</kbd> Harita</span><span class="mouseHelp">Tıkla · Yürü / Sürükle · Bak</span></div>
+ ${g.waking?this.btn('🌙 Geceyi geçirecek bir yer bul.',()=>g.walkTo(12),undefined,'nightGoal'):''}
  <div id="ask">${this.btn('Yardım iste',()=>g.requestHelp(),'chat')}</div>
  <div id="walk" hidden>${this.btn('Dur',()=>g.stopWalking(),'pause')}</div><div id="actions" aria-live="polite"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
@@ -502,6 +505,10 @@ export class UIManager{
  if(res)res.textContent='İsabet '+g.mini.hits+' · Seri ×'+g.mini.combo+' · '+Math.ceil((g.mini.type?8:12)-g.mini.time)+' sn'
  }
  if(g.state!=='PLAYING')return
+ if(g.waking&&(p.x!==0||g.walkingTo!==null||g.axis||!storageOK)){
+   g.waking=false
+   this.app.classList.remove('waking')
+ }
  if(this.trafficUntil&&performance.now()>this.trafficUntil){$('traffic').textContent='';this.trafficUntil=0}
  if($('saveError').hidden!==storageOK)$('saveError').hidden=storageOK
  const key=g.zone+String(g.site)+String(p.searched[g.zone])
@@ -550,7 +557,8 @@ export class UIManager{
      if(title.textContent!==label)title.textContent=label
    }
  }
- put('route',[g.route,g.deliveryRoute].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • '))
+ const route=[g.route,g.deliveryRoute].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • ')
+ put('route',route||(p.firstNight&&p.time<1260?'🌙 Geceyi geçirecek bir yer bul.':''))
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',g.exposed&&g.weather?'Rüzgâr · '+g.feelsLike+'°C':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }

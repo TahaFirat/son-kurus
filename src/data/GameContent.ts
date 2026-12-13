@@ -1,10 +1,10 @@
-﻿export const buildings=['BARINAK','KÜTÜPHANE','FIRIN','GERİ DÖNÜŞÜM DEPOSU','HALK KLİNİĞİ','SOSYAL DESTEK & İŞ OFİSİ','EMLAK & KİRALIK ODA']
+export const buildings=['BARINAK','KÜTÜPHANE','FIRIN','GERİ DÖNÜŞÜM DEPOSU','HALK KLİNİĞİ','SOSYAL DESTEK & İŞ OFİSİ','EMLAK & KİRALIK ODA']
 export const traits=['Hayvan dostu','Sıcak duşlu','Sıkı denetimli','Kalabalık ve gürültülü']
 export const origins=[
-['İflas Eden Tamirci','₺60 ve alet çantası. Zanaat deneyimi %25 fazla. Borç kaygısı ilk üç gün umudu 80 ile sınırlar.'],
-['Eski Sokak Müzisyeni','₺30 ve kırık gitar. Onarımdan sonra bahşişler %50 fazla. Soğuktan %25 daha hızlı etkilenir.'],
-['Kentsel Dönüşümzede','₺30, termos, battaniye ve 25 evrak. Başvurularda 10 puan indirim. İş deneyimi yok.'],
-['Mevsimlik İşçi','₺30 ve tam dayanıklılık. Yevmiye %25 fazla. Evrak sıfırdan başlar ve %25 yavaş ilerler.']]
+['İflas Eden Tamirci','₺3 ve alet çantası. Zanaat deneyimi %25 fazla. Borç kaygısı ilk üç gün umudu 80 ile sınırlar.'],
+['Eski Sokak Müzisyeni','₺3 ve kırık gitar. Onarımdan sonra bahşişler %50 fazla. Soğuktan %25 daha hızlı etkilenir.'],
+['Kentsel Dönüşümzede','₺3, termos, battaniye ve 25 evrak. Başvurularda 10 puan indirim. İş deneyimi yok.'],
+['Mevsimlik İşçi','₺3 ve tam dayanıklılık. Yevmiye %25 fazla. Evrak sıfırdan başlar ve %25 yavaş ilerler.']]
 export const stats=['Açlık','Hijyen','Umut','Sıcaklık','Dayanıklılık']
 export const weather=['Bulutlu','Sağanak Yağmur','Sulusepken','Kar Fırtınası']
 export const gear=['Palto','Ayakkabı','Bere','Battaniye']

@@ -29,7 +29,7 @@ assert.match(ui.app.innerHTML, /Sokakta Hayatta Kalma/)
 game.go('ORIGIN_SELECT')
 ui.sync()
 assert.match(ui.app.innerHTML, /Nereden/)
-game.start(0)
+game.start(0,'morning')
 ui.update()
 assert.equal(elements.get('cash').textContent, '₺60')
 let padCalls=0
@@ -243,7 +243,7 @@ globalThis.localStorage = {
 for(let start=0;start<7;start++){
   memory.clear()
   const job = new GameEngine()
-  job.start(0)
+  job.start(0,'morning')
   job.p.seed=7
   job.p.x=start*12
   const client=job.building
@@ -375,8 +375,9 @@ for(const branch of [0,1]){
   key('Space')
   view.update()
   const initial=JSON.parse(memory.get('sonkurus.1.run'))
-  assert.deepEqual([initial.day,initial.time,initial.x,initial.cash,initial.catDecision],[1,360,0,60,0])
-  assert.equal(elements.get('savedAt').textContent,'✓ Kaydedildi 06:00')
+  assert.deepEqual([initial.day,initial.time,initial.x,initial.cash,initial.catDecision],[1,1170,0,3,0])
+  assert.equal(elements.get('savedAt').textContent,'✓ Kaydedildi 19:30')
+  assert.match(view.app.innerHTML,/🌙 Geceyi geçirecek bir yer bul\./)
   assert.match(elements.get('actions').innerHTML,/Konuş · Çiçekçi Lale/)
   view.keys.add('KeyD')
   key(branch?'Space':'KeyE')

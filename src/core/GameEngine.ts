@@ -18,7 +18,7 @@ const newMini=(type=-1)=>({type,time:0,hits:0,last:-1,combo:0,target:0})
 function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
- return {version:3,mini:newMini(),catDecision:0,asked:Array<boolean>(WALKER_COUNT).fill(false),visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
+ return {version:3,firstNight:false,mini:newMini(),catDecision:0,asked:Array<boolean>(WALKER_COUNT).fill(false),visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
  shared:Array<boolean>(WALKER_COUNT).fill(false),journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
@@ -284,6 +284,7 @@ export class GameEngine{
  get building(){return place(this.zone,this.p.seed)}
  // Aynı kayıt ve saat her zaman aynı hava cephesini verir.
  get weather(){
+   if(this.p.firstNight)return 1
    const {seed,day,time}=this.p
    const base=(seed+day*3)%4
    const front=Math.floor((time-360)/180)
@@ -318,22 +319,30 @@ export class GameEngine{
    return storageOK
  }
  go(s:State){this.stopWalking();this.running=false;this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.p.visited[this.zone]=true;this.panel='';this.save()}}
- start(origin:number){
+ waking=false
+ start(origin:number,opening:'night'|'morning'='night'){
  if(!Number.isInteger(origin)||origin<0||origin>=4)return
  this.accumulator=this.autosave=0
  this.unreadable=false
  this.street=new StreetLife();this.traffic=new Traffic()
- this.p=fresh(origin,1+Math.floor(Math.random()*99999))
+ this.waking=opening==='night'
+ // Çift tohumda place adımı 5. İlk iki kapı fırın (2) ve barınak (0).
+ const seed=this.waking?2+14*Math.floor(Math.random()*7143):1+Math.floor(Math.random()*99999)
+ this.p=fresh(origin,seed)
+ if(this.waking)Object.assign(this.p,{firstNight:true,time:1170,cash:3,event:3})
  this.syncService()
- this.p.cash+=Math.min(50,this.meta.best*5)
+ if(!this.waking)this.p.cash+=Math.min(50,this.meta.best*5)
  if(this.meta.wins)this.p.bag[2]++
- this.go('PLAYING');this.tell('İskele’de çiçekçi Lale kedisini arıyor. Kapıda Konuş’u seç.')
+ this.noticeTime=0
+ this.go('PLAYING')
  }
  resume(){
    if(!this.canContinue)return
    this.accumulator=this.autosave=0
    this.street=new StreetLife();this.traffic=new Traffic()
    this.p=structuredClone(this.saved)
+   this.waking=false
+   this.noticeTime=0
    this.syncService()
    this.p.discovered[this.district]=true
    this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':this.mini.type>=0?'MINIGAME':'PLAYING')
@@ -405,6 +414,11 @@ export class GameEngine{
  if(changes.length)p.summary+=' · Güven '+changes.join(', ')
  const recent=p.journal.filter(Boolean).slice(-2)
  if(recent.length)p.summary+=' · '+recent.join(' · ')
+ if(p.firstNight){
+   const bonus=Math.min(50,this.meta.best*5)
+   if(bonus){p.cash+=bonus;p.summary+=' · Kalıcı bonus ₺'+bonus}
+   p.firstNight=false
+ }
  p.time=1380;p.ended=true;this.meta.best=Math.max(this.meta.best,p.day);this.go('DAY_SUMMARY');this.save()
  }
  morning(){

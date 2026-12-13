@@ -33,6 +33,7 @@ export function read<T>(key:string,base:T):T{
      const defaults=base as {asked?:boolean[],shared?:boolean[]}
      if(raw.asked===undefined)raw.asked=defaults.asked
      if(raw.shared===undefined)raw.shared=defaults.shared
+     if(raw.firstNight===undefined)raw.firstNight=false
    }
    if(key==='run' && raw && typeof raw==='object'){
      if(raw.mini===undefined)raw.mini=(base as Record<string,unknown>).mini

@@ -94,6 +94,18 @@ em{font-style:normal;color:var(--gold)}
  .brand nav button{font-size:15px;gap:7px}
 }
 /* Sokak */
+.playing:not(.waking) .nightGoal,#app.playing.waking>:not(.nightGoal){display:none}
+#app.waking .nightGoal{
+ position:absolute;top:max(var(--t),9vh);justify-self:center;width:max-content;
+ max-width:calc(100% - var(--l) - var(--r));min-height:48px;
+ padding:10px clamp(12px,3vw,26px);background:#19182eee;border:2px solid var(--gold);
+ color:var(--paper);font:700 clamp(16px,2vw,21px)/1.35 var(--ui);box-shadow:var(--shade)
+}
+#app.waking .nightGoal:hover{background:var(--blue)}
+@media(prefers-reduced-motion:no-preference){
+ #app.waking::before{content:"";position:absolute;inset:0;pointer-events:none;background:var(--ink);animation:wakeUp 1.4s ease-out forwards}
+ @keyframes wakeUp{from{opacity:1}to{opacity:0}}
+}
 #app.playing{
  background:none;touch-action:none;align-content:start;gap:11px;
  grid-template:"tools" auto "stats" auto "messages" auto / minmax(0,1fr)

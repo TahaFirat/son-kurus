@@ -212,7 +212,7 @@ export class PixelStreet {
     b(x-61,top-12,16,3,'#554059')
     for(let j=0;j<115;j++) b(x-75+hash(j+31)*142,top+4+hash(j+11)*(y-top-6),7,2,'#473957')
     for(let j=-2;j<=2;j++){
-      const a=x+j*28,lit=hash(i*11+j)>(night ? .28 : .57)
+      const a=x+j*28,lit=(night&&kind===2)||hash(i*11+j)>(night ? .28 : .57)
       b(a-10,y-99,21,29,ink)
       b(a-8,y-97,17,24,lit?'#da785a':'#4d6084')
       b(a-7,y-96,14,17,lit?cream:'#6687a7')
@@ -278,7 +278,7 @@ export class PixelStreet {
         b(l-2+k*5,y-38,5,2,k%2?'#442c48':'#f0aa78')
       }
       if(kind===4){b(l+19,y-30,12,4,'#c43543');b(l+23,y-34,4,12,'#c43543')}
-      this.glow(l+25,y-25,27)
+      this.glow(l+25,y-25,night&&kind===2?44:27)
       for(let k=0;k<36;k++)b(l+hash(k)*46,y+12+hash(k+7)*43,3+k%8,1,k%3?'#eb875744':'#ffc97955')
     }
     if(kind===0||kind===2||kind===6)for(let k=-84;k<84;k++){

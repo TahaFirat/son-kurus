@@ -30,7 +30,7 @@ const browser = await chromium.connectOverCDP('http://127.0.0.1:' + Number(CDP_P
 const report = {
   release: manifest.id, packageSha256: PACKAGE_SHA256, manifestSha256: MANIFEST_SHA256,
   platform: [os.platform(), os.release(), os.arch()].join(' '),
-  chromium: browser.version(), emulated: true, checks: []
+  chromium: browser.version(), emulated: true, checks: [], targets: manifest.targets, pages: manifest.pages
 }
 
 async function checkPage(path, views, target) {
@@ -57,20 +57,20 @@ async function checkPage(path, views, target) {
         const debug = window.__GAME_DEBUG__
         return debug?.view === expected && (expected === 'pixel' || debug.drawCalls > 0)
       }, view)
-      const canvas = page.locator(view === 'street3d' ? '#pixel-canvas-container canvas' : '#stage canvas')
+      const canvas = page.locator(view === 'street3d' ? '#pixel-canvas-container canvas:visible' : '#stage canvas:visible')
       await canvas.waitFor()
       const observed = await canvas.evaluate(node => {
         const view = node.parentElement.dataset.view || window.__GAME_DEBUG__?.view
-        const gl = view === 'pixel' ? null : node.getContext('webgl2')
+        const gl = node.getContext('webgl2')
         return {
           width: innerWidth, height: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints > 0,
-          view, ready: node.width > 0 && node.height > 0 && (gl ? !gl.isContextLost() : !!node.getContext('2d')),
+          view, ready: node.width > 0 && node.height > 0 && (gl ? !gl.isContextLost() : view === 'pixel' && !!node.getContext('2d')),
           fits: document.documentElement.scrollWidth <= innerWidth
         }
       })
       assert.deepEqual(observed, { ...target, view, ready: true, fits: true })
       assert.ok(!failed)
-      report.checks.push({ path, ...observed })
+      report.checks.push({ path, ...observed, release: manifest.id, deviceMatched: true })
     }
   } finally {
     await page.close()

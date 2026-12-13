@@ -1,0 +1,98 @@
+﻿<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Son Kuruş · Paket kontrolü</title>
+<style>
+body{background:#101820;color:#fff4da;font:1rem/1.5 system-ui;margin:1rem}
+h1,output{color:#ffd166}section{overflow:hidden;height:40vh}iframe{transform-origin:top left;border:none}
+</style>
+<main>
+<h1>Paket kontrolü</h1>
+<output aria-live="polite">Sürüm okunuyor…</output>
+<section></section>
+<ol></ol>
+</main>
+<script type="module">
+const status = document.querySelector('output')
+const host = document.querySelector('section')
+const rows = []
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function until(test) {
+  const deadline = performance.now() + 12000
+  do {
+    if (test()) return true
+    await sleep(80)
+  } while (performance.now() < deadline)
+  return false
+}
+async function check(path, views, target, id) {
+  const frame = document.createElement('iframe')
+  frame.width = target.width
+  frame.height = target.height
+  frame.style.transform = 'scale(' + Math.min(host.clientWidth / target.width, host.clientHeight / target.height) + ')'
+  frame.src = '/' + path
+  const loaded = new Promise(resolve => frame.onload = resolve)
+  host.replaceChildren(frame)
+  await loaded
+  const w = frame.contentWindow
+  const doc = frame.contentDocument
+  const release = doc.querySelector('meta[name="game-release"]')?.content
+  if (release !== id) throw Error()
+  const button = name => [...doc.querySelectorAll('button')].find(b => b.textContent.includes(name))
+  for (const view of views) {
+    const label = target.width + ' × ' + target.height + ' · ' + view
+    status.textContent = label
+    if (view === 'pixel') {
+      await until(() => button('Ses ve Grafik Kalitesi'))
+      button('Ses ve Grafik Kalitesi')?.click()
+    }
+    if (view === 'scene25d') button('Görünüm · Piksel sanatı')?.click()
+    const ready = await until(() => {
+      const street = view === 'street3d'
+      const stage = doc.querySelector(street ? '#pixel-canvas-container' : '#stage')
+      const debug = w.__GAME_DEBUG__
+      if (street ? stage?.dataset.view !== view :
+          debug?.view !== view || debug.release !== id || !doc.body.textContent.includes('Sürüm · ' + id)) return false
+      if (view === 'scene25d' && !debug.drawCalls) return false
+      const visible = [...stage.querySelectorAll('canvas')].filter(c =>
+        c.clientWidth && c.clientHeight && w.getComputedStyle(c).visibility === 'visible')
+      if (visible.length !== 1 || !visible[0].width || !visible[0].height) return false
+      const gl = visible[0].getContext('webgl2')
+      return gl ? !gl.isContextLost() : view === 'pixel' && !!visible[0].getContext('2d')
+    })
+    const fits = doc.documentElement.scrollWidth <= w.innerWidth
+    rows.push({path, view, release, ready, fits, width:w.innerWidth, height:w.innerHeight,
+      dpr:w.devicePixelRatio, touch:w.navigator.maxTouchPoints > 0})
+    const item = document.createElement('li')
+    item.textContent = label + (ready && fits ? ' · Görünüm açıldı' : ' · Kontrol başarısız')
+    document.querySelector('ol').append(item)
+  }
+  frame.remove()
+}
+try {
+  const manifest = await (await fetch('/assets/release.json')).json()
+  const key = 'sonkurus.1.pixel'
+  const original = localStorage.getItem(key)
+  try {
+    for (const target of manifest.targets) {
+      localStorage.setItem(key, 'true')
+      for (const [path, views] of Object.entries(manifest.pages)) await check(path, views, target, manifest.id)
+    }
+  } finally {
+    if (original === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, original)
+  }
+  host.remove()
+  const response = await fetch(location.href, {method:'POST', body:JSON.stringify(rows)})
+  if (!response.ok) throw Error()
+  const result = await response.json()
+  const passed = result.checks.filter(c => c.deviceMatched && c.ready && c.fits).length
+  status.textContent = manifest.id + ' · Hedefle eşleşen ' + passed + '/' + rows.length +
+    ' · Piksel oranı ' + devicePixelRatio + ' · Dokunmatik ' + (navigator.maxTouchPoints ? 'var' : 'yok')
+} catch {
+  status.textContent = 'Doğrulama tamamlanamadı. Paket ve test sunucusunu kontrol edin.'
+}
+</script>
+</html>

@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite --configLoader native",
     "build": "tsc --noEmit && vite build --configLoader native && python -B release.py",
+    "preview:release": "python -B release_preview.py",
     "test:release": "python -B release.py --verify",
     "test:package": "python -B -m unittest test_package",
-    "release": "npm run build && npm test && python -B -m unittest test_api_smoke test_static_assets test_package && npm run test:release",
+    "release": "npm run build && npm test && python -B -m unittest test_api_smoke test_static_assets test_package && npm run preview:release && npm run test:release",
     "preview": "vite preview --host 127.0.0.1 --configLoader native",
     "test": "node tests/core/engine.test.mjs && node tests/content/world_data.spec.mjs && node tests/smoke.mjs",
     "test:integration": "npm run build && python -B -m unittest test_api_smoke test_static_assets"

@@ -1,4 +1,4 @@
-﻿// Run with Node and Playwright against the running preview:
+// Run with Node and Playwright against the running preview:
 // PREVIEW_URL=http://127.0.0.1:8000 node tests/preview.spec.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -10,12 +10,8 @@ assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includ
 
 test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t => {
   const { chromium } = createRequire(import.meta.url)('playwright-core')
-  const browser = process.env.CDP_PORT
-    ? await chromium.connectOverCDP("http://127.0.0.1:" + Number(process.env.CDP_PORT))
-    : await chromium.launch({
-        executablePath: process.env.CHROME_PATH,
-        args: ['--no-sandbox', '--disable-crash-reporter', '--disable-breakpad', '--noerrdialogs', '--disable-dev-shm-usage'],
-      })
+  assert.match(process.env.CDP_PORT ?? '', /^[0-9]{1,5}$/, 'Açık test tarayıcısının bağlantı noktası gerekli')
+  const browser = await chromium.connectOverCDP('http://127.0.0.1:' + Number(process.env.CDP_PORT))
   t.after(() => browser.close())
   for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
     await t.test(`${viewport.width} px`, async check => {

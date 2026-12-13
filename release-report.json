@@ -1,0 +1,47 @@
+{
+  "release": "1.0.0-bcef8e985e9fce90",
+  "packageSha256": "05570846448ea2278cde1848f03bba53fc7b904ab6e5c7b3019d086a98ca11a2",
+  "manifestSha256": "57985fcd6e08d29cb1a66fdb9d515357e297399df5b39de35e53e2b1706e31c4",
+  "archiveMatched": true,
+  "filesMatched": 42,
+  "targets": [
+    {
+      "dpr": 2,
+      "height": 844,
+      "touch": true,
+      "width": 390
+    },
+    {
+      "dpr": 1,
+      "height": 768,
+      "touch": false,
+      "width": 1366
+    },
+    {
+      "dpr": 1,
+      "height": 900,
+      "touch": false,
+      "width": 1440
+    },
+    {
+      "dpr": 1,
+      "height": 1080,
+      "touch": false,
+      "width": 1920
+    }
+  ],
+  "pages": {
+    "index.html": [
+      "pixel",
+      "scene25d"
+    ],
+    "sokakta-hayatta-kalma.html": [
+      "street3d"
+    ]
+  },
+  "verified": false,
+  "checks": [],
+  "status": "blocked",
+  "reason": "AgentRelay tarayıcı erişimi onay ayarı nedeniyle engellendi.",
+  "recordedAt": "2026-12-13T13:05:04.175745+00:00"
+}

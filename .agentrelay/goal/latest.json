@@ -6,16 +6,16 @@
   "mode": "goal",
   "prompt": "hatasız bir şekilde uygulay şu md leri",
   "status": "running",
-  "iteration": 1,
+  "iteration": 2,
   "maxIterations": 10,
   "maxDurationMs": 2700000,
   "maxCostUsd": 5,
-  "costUsd": 0.31919,
+  "costUsd": 0.550865,
   "consecutiveFails": 0,
   "maxConsecutiveFails": 4,
   "untilCondition": null,
-  "lastGreenSha": "8b724c8fda78720e60bd78789bdd4b17367bc390",
-  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓ (9 dosya)",
+  "lastGreenSha": "294494c5b0dededb0d891bf746309b468dcaf9ab",
+  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓ (5 dosya)",
   "steeringNotes": [],
   "items": [
     {
@@ -34,9 +34,11 @@
       "title": "Her testin sonucu, ortamı, beklenen ve gözlenen davranışı, kanıtı ve sorumlusu kayıtlı. Engelli ve kapsam dışı testlerin gerekçesi",
       "description": "Her testin sonucu, ortamı, beklenen ve gözlenen davranışı, kanıtı ve sorumlusu kayıtlı. Engelli ve kapsam dışı testlerin gerekçesi var. (Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
-      "passes": false,
-      "attempts": 0,
-      "expectCodeDeliverable": true
+      "passes": true,
+      "attempts": 1,
+      "expectCodeDeliverable": true,
+      "lastAgent": "codex",
+      "lastError": null
     },
     {
       "id": "G-03",
@@ -83,7 +85,7 @@
     "docs/GERCEKCILIK_PLANI.md"
   ],
   "startedAt": "2026-12-13T13:00:06.729Z",
-  "updatedAt": "2026-12-13T13:00:07.077Z",
+  "updatedAt": "2026-12-13T13:05:12.863Z",
   "finishedAt": null,
   "errorMessage": null
 }

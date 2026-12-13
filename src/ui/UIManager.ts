@@ -303,7 +303,7 @@ export class UIManager{
      answers+=this.actions(g.choices())
      if(g.site==='door')answers+=back
    }else if(g.panel==='door'){
-     if(g.floristHere)answers+=this.btn(p.catDecision?'Lale’ye uğra':'Çiçekçi Lale · Tekir nerede?',()=>this.talk('cat'),'book','quest')
+     if(g.floristHere)answers+=this.btn(g.breakfastReady?'Lale’nin simidi · 12.00’ye kadar':p.catDecision?'Lale’ye uğra':'Çiçekçi Lale · Tekir nerede?',()=>this.talk('cat'),'book','quest')
      if(p.delivery===-1 || g.destination===g.building){
        answers+=this.btn(p.delivery<0?'Bugün yardıma ihtiyacın var mı?':'Paketi teslim etmek istiyorum',()=>this.talk('delivery'),'bag','quest')
      }
@@ -421,7 +421,7 @@ export class UIManager{
    break
  }
  const local=['door','advice','delivery','cat'].includes(g.panel)
- const title=g.panel==='cat'?'Tekir nerede?':g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
+ const title=g.panel==='cat'?(p.laleTrust<0?'Tekir nerede?':'Çiçekçi Lale · Güven '+p.laleTrust+'/3'):g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
  const info='<div class="ledger">'+clock(p.time)+' · ₺'+sign(p.cash)+' · '+sign(p.docs)+' evrak · '+p.rep+' itibar</div>'
  const extra=g.panel==='door'&&!g.building?'<small>'+g.shelter.map(i=>traits[i]).join(' · ')+'</small>':g.panel==='door'&&g.building===6?goal:''
  html=panel(title,info+extra+(local?this.conversation():'<div class="answers">'+this.actions(g.choices())+'</div>')+this.btn('Sokağa dön',nav('PLAYING'),'back','exit'),true)
@@ -517,7 +517,7 @@ export class UIManager{
    this.handlers.length=this.base
    const box=$('actions'),actions=g.nearby()
    if(g.site==='door'){
-     const firstMeeting=g.floristHere&&!p.catDecision&&g.destination!==g.building
+     const firstMeeting=g.floristHere&&(!p.catDecision||g.breakfastReady)&&g.destination!==g.building
      actions[0][0]+=' · '+(firstMeeting?'Çiçekçi Lale':buildings[g.building])
    }
    if(box){

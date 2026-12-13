@@ -19,6 +19,7 @@ function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
  return {version:3,firstNight:false,mini:newMini(),catDecision:0,asked:Array<boolean>(WALKER_COUNT).fill(false),visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
+ laleTrust:-1,laleBreakfast:false,
  shared:Array<boolean>(WALKER_COUNT).fill(false),journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
@@ -34,6 +35,8 @@ function validRun(p:ReturnType<typeof fresh>){
     (m.type>=0&&(p.ended||p.time>=1320)))return false
  return p.version===3&&Number.isInteger(p.delivery)&&p.delivery>=-2&&p.delivery<=6&&
    [0,1,2].includes(p.catDecision)&&count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
+   [-1,0,1,2,3].includes(p.laleTrust)&&(p.laleTrust===-1||!!p.catDecision)&&
+   (p.laleTrust!==0||p.catDecision===2)&&(!p.laleBreakfast||p.catDecision===1&&p.laleTrust>=1)&&
    count(p.day)&&p.day>0&&p.x>=-5&&p.x<=STREET_END&&p.time>=360&&(p.ended?p.time===1380:p.time<=1320)&&
    count(p.event)&&p.event<=4&&count(p.card)&&p.card<nights.length&&percent(p.docs)&&
    [p.cash,p.earned,p.spent,p.rep,...p.bag].every(count)&&
@@ -427,6 +430,14 @@ export class GameEngine{
  p.asked.fill(false)
  p.shared.fill(false)
  p.relationshipBase=p.relationships.slice();p.spent=0;p.journal.fill('');p.summary=''
+ p.laleBreakfast=false
+ if(p.catDecision&&p.laleTrust===-1){
+   p.laleBreakfast=p.catDecision===1
+   p.laleTrust=p.laleBreakfast?1:0
+   const news=p.laleBreakfast?'Lale İskele’de ilk kapıya senin için simit bıraktı. Öğleden önce al.':'Tekir gece kendi dönmüş. Lale İskele’de ilk kapıda.'
+   p.journal[p.journal.length-1]='06.00 · '+news
+   this.tell(news,true)
+ }
  p.day++;p.delivery=-1;p.time=360;p.ended=p.shift=p.free=p.tea=false;p.pet=p.earned=p.event=0;p.base=p.xp.slice();p.searched.fill(false);this.go('PLAYING')
  }
  tick(dt:number){
@@ -511,7 +522,9 @@ export class GameEngine{
  if(!m.type){const l=this.level(1),n=Math.floor((5+(l?2:0)+(l>=5?5:0)+m.combo)*(this.p.origin===1?1.5:1));this.money(n);this.stat(2,l>=3?2:1);this.tell('+₺'+n+'  ×'+m.combo,true)}
  this.save()
  }
- get floristX(){return this.p.catDecision===1?-4.6:1}
+ get atStop(){return this.p.catDecision===1&&this.p.laleTrust===-1}
+ get breakfastReady(){return this.p.laleBreakfast&&this.p.time<720}
+ get floristX(){return this.atStop?-4.6:1}
  get markerX(){
    if(this.floristHere)return this.floristX
    if(this.site==='door')return this.zone*12
@@ -519,14 +532,21 @@ export class GameEngine{
    if(['fire','work','bench'].includes(this.site))return this.zone*12+2.6
    return null
  }
- get floristHere(){return this.zone===0 && (this.p.catDecision===1?this.site==='stop':this.site==='door')}
+ get floristHere(){return this.zone===0 && (this.atStop?this.site==='stop':this.site==='door')}
  get catNote(){
+   const trust=this.p.laleTrust
+   if(trust>=0){
+     const next=['Tekir gece kendi döndü. Lale’yle kayıp ilanlarını topla.',
+       'Lale’ye çiçekleri sularken yardım et.','Lale tezgâhını sana emanet etmek istiyor.',
+       'Lale’nin tezgâhına baktım. Artık mahallede beni tanıyorlar.'][trust]
+     return 'İskele · İlk kapı · Güven '+trust+'/3. '+(this.breakfastReady?'Simitini 12.00’den önce al. ':'')+next
+   }
    return ['Çiçekçi Lale, Tekir’i arıyor. İskele’de ilk kapıya git.',
-     'Tekir’in yerini söyledim. Lale şimdi İskele’de ilk kapının solundaki durakta.',
-     'Tekir’in yerini söylemedim. Lale İskele’de ilk kapıda bekliyor.'][this.p.catDecision]
+     'Tekir’in yerini söyledim. Lale şimdi İskele’de ilk kapının solundaki durakta. Yarın sabah ilk kapıya uğra.',
+     'Tekir’in yerini söylemedim. Lale İskele’de ilk kapıda bekliyor. Yarın yine uğra.'][this.p.catDecision]
  }
  get site(){
-   if(this.p.catDecision===1&&this.p.x< -3.6)return 'stop'
+   if(this.atStop&&this.p.x< -3.6)return 'stop'
    if(isStop(this.zone)&&this.offset< -4.35)return 'bus'
    return Math.abs(this.offset)<1.55?'door':this.offset< -2.1?'bin':this.offset>2.1?['fire','bench','work'][this.zone%3]:''
  }
@@ -594,6 +614,19 @@ export class GameEngine{
          this.tell('✓ Deftere eklendi. '+this.catNote,true)
        })
      }
+   }else if(this.floristHere&&p.laleTrust>=0){
+     if(this.breakfastReady)add('Lale’nin simidini al · +1 simit',0,()=>{
+       p.laleBreakfast=false;b[0]++;this.tell('Lale’nin bıraktığı simit çantanda.',true)
+     })
+     const task=(label:string,minutes:number,effort:number,message:string)=>add(label+' · −'+effort+' dayanıklılık',minutes,()=>{
+       p.laleTrust++
+       this.stat(4,-effort)
+       if(p.laleTrust===3){this.money(45);p.rep++}
+       this.tell(message,true)
+     },p.time+minutes>1200?'Dükkân 20.00’de kapanıyor':s[4]<effort?'Dinlenmen gerek':'')
+     if(p.laleTrust===0)task('İlanları topla · +1 güven',20,4,'Lale gülümsedi. “Şu saksılara da el atar mısın?”')
+     if(p.laleTrust===1)task('Çiçekleri sula · +1 güven',15,3,'Lale artık tezgâhı sana emanet edebilir.')
+     if(p.laleTrust===2)task('Tezgâha bak · +₺45, +1 itibar, +1 güven',45,10,'Lale ücretini verdi. Mahallede adın duyuluyor.')
    }
    return a
  }

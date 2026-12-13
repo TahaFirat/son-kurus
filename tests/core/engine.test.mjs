@@ -400,6 +400,59 @@ test('Eski defterin işareti ve keşifleri bir kez taşınır',()=>{
   assert.equal(new GameEngine().saved.target,-1)
 })
 
+for(const branch of [1,2])test('Lale ertesi sabah kararı hatırlar ve tezgâhı bir defa emanet eder · '+branch,()=>{
+  let g=game()
+  function visitLale(){
+    g.nearby()[0][1]()
+    g.panel='cat'
+    return g.choices()
+  }
+  visitLale()[branch-1][1]()
+  g.rest(true,'Gece')
+  g=new GameEngine()
+  g.resume()
+  g.morning()
+  assert.equal(g.floristX,1)
+  assert.equal(g.breakfastReady,branch===1)
+  const bag=g.p.bag[0]
+  const first=visitLale()[0]
+  assert.match(first[0],branch===1?/simidini/:/İlanları/)
+  first[1]();first[1]()
+  g=new GameEngine()
+  g.resume()
+  assert.equal(g.p.bag[0],bag+(branch===1?1:0))
+  assert.equal(g.p.laleTrust,1)
+  assert.equal(g.breakfastReady,false)
+  const water=visitLale()
+  assert.equal(water.length,1)
+  assert.match(water[0][0],/Çiçekleri sula/)
+  water[0][1]()
+  const cash=g.p.cash,rep=g.p.rep
+  const stall=visitLale()[0]
+  assert.match(stall[0],/Tezgâha bak/)
+  stall[1]();stall[1]()
+  assert.deepEqual([g.p.laleTrust,g.p.cash,g.p.rep,g.p.time],[3,cash+45,rep+1,branch===1?420:440])
+  g.rest(true,'Gece')
+  g.morning()
+  assert.deepEqual(visitLale(),[])
+})
+test('Eski Tekir kaydında simit yalnızca ilk sabah ve öğlene kadar alınabilir',()=>{
+  let g=game()
+  const old={...g.p,catDecision:1}
+  delete old.laleTrust
+  delete old.laleBreakfast
+  storage.set('sonkurus.1.run',JSON.stringify(old))
+  g=new GameEngine()
+  g.resume()
+  g.rest(true,'Gece')
+  g.morning()
+  assert.ok(g.breakfastReady)
+  g.p.time=720
+  assert.equal(g.breakfastReady,false)
+  g.rest(true,'Gece')
+  g.morning()
+  assert.equal(g.breakfastReady,false)
+})
 for(const branch of [1,2])test('Tekir kararı yalnız bir kez uygulanır ve sokağa yansır · '+branch,()=>{
   const g=game()
   g.p.x=0

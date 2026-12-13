@@ -711,6 +711,15 @@ export class PixelStreet {
         if(i>0)b(point-i+1,y+13-i,2*i-1,1,'#80efbe')
       }
     }
+    if(!camp&&!menu&&g.breakfastReady){
+      const x=center-16
+      b(x-1,y+9,13,4,ink)
+      b(x,y+9,11,3,'#fff1cc')
+      b(x+1,y+5,9,6,'#99451d')
+      b(x+2,y+4,7,6,'#ffa841')
+      b(x+4,y+6,3,2,ink)
+      for(let i=0;i<3;i++)b(x+3+i*2,y+5+i%2,1,1,'#fff1cc')
+    }
     if(!camp)this.cat(g,center,y+10)
     if(!menu&&p.dog)this.companion(p.x*14,y+2,dt)
     else this.dogX=NaN

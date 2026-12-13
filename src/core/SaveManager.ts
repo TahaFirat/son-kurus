@@ -34,6 +34,10 @@ export function read<T>(key:string,base:T):T{
      if(raw.asked===undefined)raw.asked=defaults.asked
      if(raw.shared===undefined)raw.shared=defaults.shared
      if(raw.firstNight===undefined)raw.firstNight=false
+     if(raw.laleTrust===undefined&&raw.laleBreakfast===undefined){
+       raw.laleTrust=-1
+       raw.laleBreakfast=false
+     }
    }
    if(key==='run' && raw && typeof raw==='object'){
      if(raw.mini===undefined)raw.mini=(base as Record<string,unknown>).mini

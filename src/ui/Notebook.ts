@@ -75,7 +75,11 @@ export class Notebook {
       {title:'Tekir nerede?',done:!!p.catDecision,text:g.catNote},
       {title:'Esnafın paketi',done:p.delivery===-2,text:p.delivery===-2?'Paketi teslim ettim.':p.delivery<0?'Bir kapıda esnafa yardım teklif et.':g.deliveryRoute+' · En geç 21.50'},
       {title:'Bir oda kirala',done:false,text:'Emlakçıya gitmeden önce 1.500 lira, 100 evrak ve düzenli iş ya da ustalık edin.'}
-    ].sort((a,b)=>Number(a.done)-Number(b.done))
+    ]
+    if(p.laleTrust>=0){
+      tasks[0]={title:'Çiçekçi Lale · Güven '+p.laleTrust+'/3',done:p.laleTrust===3&&!g.breakfastReady,text:g.catNote}
+    }
+    tasks.sort((a,b)=>Number(a.done)-Number(b.done))
     const active=this.selected<0?0:this.selected
     const list=tasks.map((t,i)=>button((t.done?'✓ Tamamlandı · ':'')+t.title,()=>{
       this.selected=i

@@ -30,7 +30,13 @@ export function dialogue(g:GameEngine){
  const i=g.building,p=g.p,[name,role,greeting]=locals[i]
  let line=greeting
  if(g.panel==='cat'){
-   const reply=['Tekir sabah çiçek arabasından atladı. Sol kulağında küçük bir çentik var. Nerede saklandığını gördün mü?',
+   const memory=p.catDecision===1?'Tekir’i bulmama yardım ettiğin günü unutmadım. ':'Tekir gece kendi döndü. '
+   const reply=p.laleTrust>=0?memory+(g.breakfastReady?'Kapının önündeki simit senin. ':'')+[
+     'Seni beklerken bütün mahalleye ilan astım. Birlikte toplar mıyız?',
+     'Şu menekşeleri sulamama yardım eder misin?',
+     'Sana güveniyorum. Ben çiçek haline gidene kadar tezgâha bakar mısın?',
+     'Dünya kadar buket satmışsın! Tekir de senin taburede uyuyakaldı.'
+   ][p.laleTrust]:['Tekir sabah çiçek arabasından atladı. Sol kulağında küçük bir çentik var. Nerede saklandığını gördün mü?',
      'İyi ki durağı tarif ettin. Bak, bankın altından çıktı bile. Şimdi eve birlikte gideriz.',
      'Burada beklememi istemiştin. Kepengi açık bıraktım, belki kokumu alıp döner.'][p.catDecision]
    return '<div class="speech">'+portrait(6)+'<div><strong>Lale</strong><small>Çiçekçi</small></div></div><p class="reply">'+reply+'</p>'

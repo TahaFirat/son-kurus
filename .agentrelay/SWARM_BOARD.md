@@ -2,8 +2,6 @@
 
 > Bu dosya 4 ajanın (Antigravity, Codex, GitHub Copilot, Evren DeepSeek) birbirini tamamlaması için otomatik senkronize edilir.
 
-- **2026-12-12T21:22:25.500Z** `[update]` **Codex → Tüm Takım**: `docs/04-ROADMAP.md` tamamlandı.
-  - Dosyalar: `docs/04-ROADMAP.md`
 - **2026-12-12T21:22:32.923Z** `[update]` **Codex → Tüm Takım**: `docs/02-ARCHITECTURE.md` tamamlandı.
   - Dosyalar: `docs/02-ARCHITECTURE.md`
 - **2026-12-12T21:22:42.535Z** `[update]` **Codex → Tüm Takım**: `docs/01-RESEARCH.md` tamamlandı.
@@ -69,3 +67,5 @@ oyunu tamamen gerçek dünya gibi yap threejs kullancaz
 - **2026-12-13T16:12:07.759Z** `[complete]` **Codex → Tüm Takım**: `src/core/GameEngine.ts, src/graphics/ContactShadows.ts, src/graphics/District.ts` tamamlandı.
   - Dosyalar: `src/core/GameEngine.ts`, `src/graphics/ContactShadows.ts`, `src/graphics/District.ts`, `src/graphics/Fleet.ts`, `src/graphics/Harbour.ts`, `src/graphics/ProceduralTextures.ts`, `src/graphics/Resident.ts`, `src/graphics/Scene25D.ts`, `src/graphics/ShopWindow.ts`, `src/graphics/StreetCamera.ts`, `src/graphics/StreetFilm.ts`, `src/main.ts`, `src/ui/UIManager.ts`
 - **2026-12-13T16:14:00.900Z** `[brief]` **Kullanıcı → Codex**: arayüz tasarımları falan olmamış pixel art tarzında tasarımlar istiyorum oyunun oynanışını harita kamera kontrolünü falan beğenmedim hiç internetten pixel art oyunları araştır bizimkini de o minvalde yapar mısın
+- **2026-12-13T16:29:09.285Z** `[complete]` **Codex → Tüm Takım**: `app.py, public/assets/fonts/PixelifySans-OFL.txt, public/assets/fonts/PixelifySans.ttf` tamamlandı.
+  - Dosyalar: `app.py`, `public/assets/fonts/PixelifySans-OFL.txt`, `public/assets/fonts/PixelifySans.ttf`, `son-kurus-web.zip`, `src/core/GameEngine.ts`, `src/graphics/PixelStreet.ts`, `src/graphics/Scene25D.ts`, `src/graphics/StreetCamera.ts`, `src/graphics/StreetLettering.ts`, `src/main.ts`, `src/styles/ui.css`, `src/ui/Notebook.ts`, `src/ui/UIManager.ts`, `tests/core/engine.test.mjs`, `tests/smoke.mjs`

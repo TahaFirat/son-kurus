@@ -569,3 +569,28 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 
 - **Karakterler:** Yaklaşınca kaybolmalarına neden olan görünürlük hatalarını düzelttim.
 - **Dilenme:** `H` tuşuyla yayalardan para veya yiyecek isteyebilirsin. Her karakter yardım edebilir veya reddedebilir. Aynı kişid
+
+## [crun_ed021d64f7] Task CHAT: karakter hareketlerinde buglar var npc nin yanında geçerken npc havaya f
+- **Agent:** codex (Direct Chat)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `294dfa3ab0c6267100b91f249033fdd19490d996`
+- **Tokens Used:** 0 (Input: 0 | Output: 0)
+- **Files Changed:**
+  - `release-report.json`
+  - `son-kurus-web.zip`
+  - `src/core/GameEngine.ts`
+  - `src/core/SaveManager.ts`
+  - `src/data/StreetLayout.ts`
+  - `src/graphics/PixelStreet.ts`
+  - `src/graphics/Scene25D.ts`
+  - `src/graphics/Traffic.ts`
+  - `src/main.ts`
+  - `src/styles/ui.css`
+  - `src/ui/UIManager.ts`
+  - `tests/core/engine.test.mjs`
+  - `tests/smoke.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** Koordineli sohbet düzenlemesi
+- **Notes:**
+  - 

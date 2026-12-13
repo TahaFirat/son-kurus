@@ -29,11 +29,18 @@ export function read<T>(key:string,base:T):T{
  if(!text||text.length>262144)return base
  try{
    const raw=JSON.parse(text)
+   if(key==='meta'&&raw&&typeof raw==='object'){
+     if(raw.shop===undefined)raw.shop=0
+     if(raw.kitchen===undefined)raw.kitchen=0
+   }
    if((key==='run'||key==='backup')&&raw&&typeof raw==='object'){
      const defaults=base as {asked?:boolean[],shared?:boolean[]}
      if(raw.asked===undefined)raw.asked=defaults.asked
      if(raw.shared===undefined)raw.shared=defaults.shared
      if(raw.firstNight===undefined)raw.firstNight=false
+     if(raw.meals===undefined)raw.meals=Array.isArray(raw.shared)?raw.shared.filter(Boolean).length:0
+     if(raw.endless===undefined)raw.endless=false
+     if(raw.completed===undefined)raw.completed=false
      if(raw.windbreak===undefined)raw.windbreak=false
      if(raw.laleTrust===undefined&&raw.laleBreakfast===undefined){
        raw.laleTrust=-1

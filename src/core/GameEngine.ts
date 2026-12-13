@@ -15,10 +15,11 @@ export const districtAt=(x:number)=>districtOf(block(x))
 const fronts=[0,1,0,-1,0,1]
 const weights=[.12,.3,.4,.9,.15,.6,.8,.1,.1,.45,.5,2,3,1.5,2,.6]
 const newMini=(type=-1)=>({type,time:0,hits:0,last:-1,combo:0,target:0})
+type Ending='room'|'shop'|'kitchen'
 function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
- return {version:3,firstNight:false,mini:newMini(),catDecision:0,asked:Array<boolean>(WALKER_COUNT).fill(false),visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
+ return {version:3,firstNight:false,meals:0,endless:false,completed:false,mini:newMini(),catDecision:0,asked:Array<boolean>(WALKER_COUNT).fill(false),visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
  laleTrust:-1,laleBreakfast:false,windbreak:false,
  shared:Array<boolean>(WALKER_COUNT).fill(false),journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
@@ -33,7 +34,7 @@ function validRun(p:ReturnType<typeof fresh>){
     !Number.isInteger(m.last)||m.last< -1||m.last>Math.floor(m.time/(m.type?1:1.2))||
     !count(m.hits)||m.hits>m.last+1||!count(m.combo)||m.combo>m.hits||
     (m.type>=0&&(p.ended||p.time>=1320)))return false
- return p.version===3&&Number.isInteger(p.delivery)&&p.delivery>=-2&&p.delivery<=6&&
+ return count(p.meals)&&(!p.completed||p.endless)&&p.version===3&&Number.isInteger(p.delivery)&&p.delivery>=-2&&p.delivery<=6&&
    [0,1,2].includes(p.catDecision)&&count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
    [-1,0,1,2,3].includes(p.laleTrust)&&(p.laleTrust===-1||!!p.catDecision)&&
    (p.laleTrust!==0||p.catDecision===2)&&(!p.laleBreakfast||p.catDecision===1&&p.laleTrust>=1)&&
@@ -47,7 +48,7 @@ export type Action=[string,()=>void,string?]
 export class GameEngine{
  state:State='MENU'
  p=fresh()
- meta=read('meta',{best:0,wins:0,stories:nights.map(()=>false),dog:false,quality:1,mute:false,music:true})
+ meta=read('meta',{best:0,wins:0,shop:0,kitchen:0,stories:nights.map(()=>false),dog:false,quality:1,mute:false,music:true})
  saved=read('run',fresh(0,0))
  unreadable=runStatus!=='missing'&&!validRun(this.saved)
  get backup(){
@@ -130,6 +131,7 @@ export class GameEngine{
    if(!w||p.shared[w.id]||item<0)return false
    p.bag[item]--
    p.shared[w.id]=true
+   p.meals++
    this.stat(2,3)
    this.sound('tap')
    return this.finishConversation('Sağ ol, ben de henüz bir şey yememiştim.','Bir '+items[item].toLocaleLowerCase('tr-TR')+' paylaştın.',2)
@@ -372,9 +374,35 @@ export class GameEngine{
    if(this.state==='PLAYING')this.go('PAUSED')
    if(['PAUSED','MINIGAME','BAG','SKILLS','BUILDING_MODAL','NIGHT_EVENT','DAY_SUMMARY'].includes(this.state))this.save()
  }
+ ending:Ending='room'
+ get paths(){
+   const p=this.p
+   return [
+     {id:'room',name:'Kendi odam',action:'Anahtarı teslim al · ₺1.500',cost:1500,
+       progress:'₺'+p.cash+'/1.500 · Evrak '+Math.floor(p.docs)+'/100 · '+(p.job?'Düzenli iş':this.level(0)===5?'Usta zanaatkâr':'Düzenli iş veya 5. seviye zanaat gerekli'),
+       ready:p.cash>=1500&&p.docs>=100&&(p.job||this.level(0)===5)},
+     {id:'shop',name:'Mahalle tamircisi',action:'Tamir dükkânı aç · ₺1.000',cost:1000,
+       progress:'₺'+p.cash+'/1.000 · Zanaat '+this.level(0)+'/3 · İtibar '+p.rep+'/4',
+       ready:p.cash>=1000&&this.level(0)>=3&&p.rep>=4},
+     {id:'kitchen',name:'Mahalle sofrası',action:'Mahalle sofrasını kur · Ücretsiz',cost:0,
+       progress:'Paylaşılan öğün '+p.meals+'/6 · İtibar '+p.rep+'/3',
+       ready:p.meals>=6&&p.rep>=3}
+   ] as const
+ }
+ toggleEndless(){
+   const p=this.p
+   if(this.state==='VICTORY')p.completed=true
+   else if(this.state!=='PAUSED'||p.completed)return
+   p.endless=!p.endless
+   this.go('PLAYING')
+   this.tell(p.endless?'Sonsuz mod · Umudunu koru.':'Hikâyeye döndün. Final için emlakçıya uğra.',true)
+ }
  finish(win:boolean){
  this.meta.best=Math.max(this.meta.best,this.p.day)
- if(win)this.meta.wins++
+ if(win){
+   this.meta.wins++
+   if(this.ending!=='room')this.meta[this.ending]++
+ }
  this.go(win?'VICTORY':'GAME_OVER');this.saved=fresh(0,0);write('run');write('meta',this.meta)
  }
  advance(minutes:number,indoors=false){
@@ -722,7 +750,15 @@ export class GameEngine{
  add((p.job?'Vardiya':'Yevmiye')+' · ₺'+wage,240,()=>{this.bond(5,1);this.money(wage);p.shift=true;p.rep++;this.stat(4,-30);this.xp(2,18)},p.shift?'Günde bir vardiya':h>=18?'Vardiya için geç oldu':s[4]<30?'30 dayanıklılık gerekli':req(25,45))
  if(!p.blanket)add('Destek battaniyesi al',10,()=>{p.blanket=true;p.worn[3]=true})
  break}
- case 6:add('Anahtarı teslim al · ₺1.500',0,()=>{this.money(-1500);this.finish(true)},price(1500)|| (p.docs<100?'100 evrak gerekli':!p.job&&this.level(0)<5?'Düzenli iş veya usta zanaatkârlık gerekli':''));break
+ case 6:
+   if(!p.endless)for(const path of this.paths){
+     add(path.action,0,()=>{
+       if(!this.paths.some(route=>route.id===path.id&&route.ready)||p.endless||!this.money(-path.cost))return
+       this.ending=path.id
+       this.finish(true)
+     },path.ready?'':path.progress)
+   }
+   break
  }
  if(this.panel==='door'&&this.weather&&p.time<1300){
    add('Saçağın altında bekle',20,()=>{

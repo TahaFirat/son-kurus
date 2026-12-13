@@ -335,7 +335,9 @@ export class UIManager{
  const close=this.btn('Kapat',nav(['ORIGIN_SELECT','SETTINGS','STORIES'].includes(s)?'MENU':'PLAYING'),'close','square')
  const panel=(title:string,body:string,right=false,exit=true)=>`<section role="dialog" aria-modal="true" aria-label="${title}" class="glass panel ${right?'drawer':''}"><header><h2>${title}</h2>${exit?close:''}</header>${body}</section>`
  const primary=(label:string,fn:()=>void)=>this.btn(label,fn,'arrow','gold')
- const goal=p?`<p>₺${sign(p.cash)} / 1.500 · Evrak ${sign(p.docs)}/100 · ${p.job?'Düzenli iş':g.level(0)===5?'Usta zanaatkâr':'Düzenli iş veya ustalık gerekli'}</p>`:''
+ const goal=()=>p.endless?'<p>Sonsuz mod · Umudunu koru. Gün sınırı yok.</p>':
+   '<h3>Yeni Bir Hayat</h3>'+g.paths.map(path=>'<article><b>'+(path.ready?'✓ ':'')+path.name+'</b><small>'+path.progress+'</small></article>').join('')
+ const modes=()=>goal()+(p.completed?'':primary(p.endless?'Hikâyeye dön':'Sonsuz moda geç',()=>g.toggleEndless()))
  let html=''
  this.app.className=s.toLowerCase()
  switch(s){
@@ -352,7 +354,7 @@ export class UIManager{
  case 'ORIGIN_SELECT':
  html=panel('Nereden başlıyorsun?',this.ask?'<p>Yeni bir yolculuk mevcut gün kaydının üzerine yazacak. Kalıcı kazanımların korunur.</p>'+primary('Karakter seçimine geç',()=>{this.ask=false;g.revision++})+(g.canContinue?this.btn('Kayda dön',()=>g.resume()):this.btn('Vazgeç',nav('MENU'))):'<div class="grid">'+origins.map(([name,text],i)=>this.btn('<b>'+name+'</b><small>'+text+'</small>',()=>g.start(i),(['tool','music','home','bolt'] as Icon[])[i],'origin')).join('')+'</div>');break
  case 'STORIES':
- html=panel('Hikâyeler ve Başarımlar',`<p>En uzun yolculuk · ${m.best} gün<br>Anahtar teslimi · ${m.wins} kez<br>Sadık dost · ${m.dog?'Tanıştınız':'Henüz tanışmadınız'}</p><h3>Gece defteri · ${m.stories.filter(Boolean).length}/24</h3>`+nights.map(([name,text],i)=>m.stories[i]?'<details><summary>'+name+'</summary><p>'+text+'</p></details>':'').join(''));break
+ html=panel('Hikâyeler ve Başarımlar',`<p>En uzun yolculuk · ${m.best} gün<br>Kendi odam · ${m.wins-m.shop-m.kitchen}<br>Mahalle tamircisi · ${m.shop}<br>Mahalle sofrası · ${m.kitchen}<br>Sadık dost · ${m.dog?'Tanıştınız':'Henüz tanışmadınız'}</p><h3>Gece defteri · ${m.stories.filter(Boolean).length}/24</h3>`+nights.map(([name,text],i)=>m.stories[i]?'<details><summary>'+name+'</summary><p>'+text+'</p></details>':'').join(''));break
  case 'SETTINGS':
  html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.viewButton()+['Ortam','Konuşma','Geri bildirim'].map((label,i)=>`<label class="mix">${label}<input type="range" min="0" max="100" data-channel="${i}" value="${this.mix[i]}"></label>`).join('')+this.btn('Replik gösterimi · '+(this.reveal?'Harf harf':'Anında'),()=>{this.reveal=!this.reveal;write('reveal',this.reveal);g.revision++})+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
  case 'PLAYING':
@@ -376,11 +378,11 @@ export class UIManager{
  }
  if(this.book.page==='journal'){
    this.app.classList.add('journal')
-   html=panel('Görev günlüğü',this.book.tasks(g,(n,f,c)=>this.btn(n,f,undefined,c))+this.book.journal(g)+'<h3>Bir oda kirala</h3>'+goal+primary('Haritada hedef seç',()=>this.openPage('map')))
+   html=panel('Görev günlüğü',this.book.tasks(g,(n,f,c)=>this.btn(n,f,undefined,c))+this.book.journal(g)+modes()+primary('Haritada hedef seç',()=>this.openPage('map')))
    break
  }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
- html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Sokakta hareket</h3><small>Yürümek için sokağa dokun ya da A ve D tuşlarını kullan. Uzağa bakmak için sürükle. Koşmak için Shift tuşuna basılı tut ya da kolu sonuna kadar it. Haritada bir blok seçerek oraya yürüyebilirsin. H tuşuyla bir yayaya yaklaş veya yanındakinden yiyecek ya da para iste.</small><h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
+ html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+modes()+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Sokakta hareket</h3><small>Yürümek için sokağa dokun ya da A ve D tuşlarını kullan. Uzağa bakmak için sürükle. Koşmak için Shift tuşuna basılı tut ya da kolu sonuna kadar it. Haritada bir blok seçerek oraya yürüyebilirsin. H tuşuyla bir yayaya yaklaş veya yanındakinden yiyecek ya da para iste.</small><h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
  if(g.panel==='bus'){
    const wait=g.busWait?'Sonraki otobüs '+Math.ceil(g.busWait)+' dakika sonra.':'Otobüs durakta.'
@@ -423,21 +425,27 @@ export class UIManager{
  const local=['door','advice','delivery','cat'].includes(g.panel)
  const title=g.panel==='cat'?(p.laleTrust<0?'Tekir nerede?':'Çiçekçi Lale · Güven '+p.laleTrust+'/3'):g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
  const info='<div class="ledger">'+clock(p.time)+' · ₺'+sign(p.cash)+' · '+sign(p.docs)+' evrak · '+p.rep+' itibar</div>'
- const extra=g.panel==='door'&&!g.building?'<small>'+g.shelter.map(i=>traits[i]).join(' · ')+'</small>':g.panel==='door'&&g.building===6?goal:''
+ const extra=g.panel==='door'&&!g.building?'<small>'+g.shelter.map(i=>traits[i]).join(' · ')+'</small>':g.panel==='door'&&g.building===6?(p.endless?goal():'<small>Yeni Bir Hayat · Seçimin hikâyeyi bitirir. Ardından sonsuz modda devam edebilirsin.</small>'):''
  html=panel(title,info+extra+(local?this.conversation():'<div class="answers">'+this.actions(g.choices())+'</div>')+this.btn('Sokağa dön',nav('PLAYING'),'back','exit'),true)
  break}
  case 'SKILLS':
  html=panel('Yetenekler ve Yaşam Gelişimi',skills.map(([n,...list],i)=>`<article><b>${n} · ${g.level(i)}/5</b><small>${sign(p.xp[i])} / 100 deneyim</small><meter max="100" value="${p.xp[i]}"></meter>${list.map((a,k)=>'<small class="'+(k<g.level(i)?'done':'')+'">'+(k<g.level(i)?'✓ ':k+1+' · ')+a+'</small>').join('')}</article>`).join(''),true);break
  case 'BAG':
- html=panel('Çanta ve Kıyafet',goal+this.actions(g.companionActions())+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+g.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+g.capacity+' kg</h3><small>'+(g.weight>g.capacity?'Fazla yük yürüyüşünü yavaşlatıyor. ':'')+'Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
+ html=panel('Çanta ve Kıyafet',goal()+this.actions(g.companionActions())+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+g.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+g.capacity+' kg</h3><small>'+(g.weight>g.capacity?'Fazla yük yürüyüşünü yavaşlatıyor. ':'')+'Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
  case 'MINIGAME':
  html=`<section class="glass mini"><h2>${g.mini.type?items[g.mini.type]+' · 3 isabet gerekiyor':'Sokak Müziği'}</h2><p id="result"></p><button id="tap" aria-label="Ritmi yakala"><i style="width:${g.width*200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`;break
  case 'NIGHT_EVENT':
  html=panel('GECE KARARI',`<div class="nightArt">${icon(p.card?'moon':'heart')}<small>KÖPRÜ ALTI KAMPI · 22.00</small></div><h3>${nights[p.card][0]}</h3><p>${nights[p.card][1]}</p>${g.winter?`<p class="frostNote">Don uyarısı · ${g.winterNote}</p>`:""}<small>♥ Umut &nbsp; ♨ Sıcaklık &nbsp; ▤ Evrak &nbsp; ₺${sign(p.cash)}</small>`+this.actions(g.choices())+'<small>'+(p.dog?'Dostun eşyalarını koruyor.':'Yalnız uyursan %35 olasılıkla en fazla ₺35 kaybedersin.')+'</small>',true,false);break
  case 'DAY_SUMMARY':
  html=panel('Gün '+p.day+' · 23.00','<p id="summary"></p>'+this.book.journal(g,true)+stats.map((n,i)=>'<small>'+n+' · '+sign(p.stats[i])+'</small>').join('')+skills.map(([n],i)=>'<small>'+n+' +'+sign(p.xp[i]-p.base[i])+' deneyim</small>').join('')+primary('Sabaha uyan',()=>g.morning()),true,false);break
- case 'VICTORY':case 'GAME_OVER':
- html=panel(s==='VICTORY'?'Yeni bir hayat':'Yolun sonu','<p>'+(s==='VICTORY'?'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.':'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break
+ case 'VICTORY':case 'GAME_OVER':{
+ const story={
+   room:'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.',
+   shop:'Kepengi ilk kez ben kaldırdım. Lale, yıllardır susan radyosunu getirdi. Öğleye doğru bütün sokak aynı şarkıyı dinliyordu.',
+   kitchen:'Kapının önüne iki masa çıkardım. Biri ekmek getirdi, biri bir tencere çorba. Akşam olunca yarının menüsünü birlikte yazdık.'
+ }
+ const victory=s==='VICTORY'
+ html=panel(victory?'Yeni Bir Hayat · '+g.paths.find(path=>path.id===g.ending)!.name:'Yolun sonu','<p>'+(victory?story[g.ending]:'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+(victory?'<small>Hikâyen tamamlandı. Aynı gün ve kalan kaynaklarınla devam edebilirsin. Umudun tükenirse oyun biter.</small>'+primary('Sonsuz modda devam et',()=>g.toggleEndless()):'')+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break}
  }
  this.app.innerHTML=html
  if(this.noticeEl?.nodeType===1)(s==='PLAYING'?this.app:document.body).append(this.noticeEl)

@@ -74,7 +74,7 @@ export class Notebook {
     const tasks=[
       {title:'Tekir nerede?',done:!!p.catDecision,text:g.catNote},
       {title:'Esnafın paketi',done:p.delivery===-2,text:p.delivery===-2?'Paketi teslim ettim.':p.delivery<0?'Bir kapıda esnafa yardım teklif et.':g.deliveryRoute+' · En geç 21.50'},
-      {title:'Bir oda kirala',done:false,text:'Emlakçıya gitmeden önce 1.500 lira, 100 evrak ve düzenli iş ya da ustalık edin.'}
+      {title:p.endless?'Sonsuz mod':'Yeni Bir Hayat',done:false,text:p.endless?'Gün sınırı yok. Umudun tükenirse yolculuğun biter.':'Emlakçıda bir final seç. Tamir yaparak zanaatını geliştir, çalışarak itibar kazan veya H ile yayalara yemek ver.'}
     ]
     if(p.laleTrust>=0){
       tasks[0]={title:'Çiçekçi Lale · Güven '+p.laleTrust+'/3',done:p.laleTrust===3&&!g.breakfastReady,text:g.catNote}

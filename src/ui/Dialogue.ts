@@ -8,7 +8,7 @@ const locals=[
  ['Cem','Depo ustası','Hurdaları tartarım. İstersen bir hurdayı bant ve telle takas edebilirsin.'],
  ['Suna','Hemşire','Önce ellerini ısıtalım. Lavaboyu ücretsiz kullanabilirsin.'],
  ['Deniz','İş danışmanı','Önce bir yevmiye al. Evrakın hazır olunca düzenli işe başvurabiliriz.'],
- ['Orhan','Ev sahibi','Oda küçük ama güneş alıyor. Düzenli gelirin ya da ustalığın varsa kontratı konuşalım.']
+ ['Orhan','Ev sahibi','Üst katta güneş alan bir oda var. Alt katı da tamir dükkânı ya da mahalle sofrası için ayırabiliriz.']
 ]
 const parcels=['battaniyeler','kitaplar','ekmekler','yedek parçalar','ilk yardım çantası','başvuru dosyaları','anahtarlar']
 

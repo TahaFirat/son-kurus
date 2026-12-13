@@ -31,7 +31,7 @@ function profile() {
   return game
 }
 
-function encounter() {
+function encounter(onReady) {
   const game = profile()
   const ui = new UIManager(game)
   game.nearby()[0][1]()
@@ -40,6 +40,7 @@ function encounter() {
   ui.talk('cat')
   assert.equal(game.p.catDecision, 0)
   assert.equal(game.choices().length, 2)
+  onReady?.(ui)
   return game
 }
 
@@ -66,10 +67,23 @@ check('T01', () => {
 })
 check('T02', () => {
   for (const branch of [0, 1]) {
-    const game = encounter()
+    let ui
+    const game = encounter(view => { ui = view })
     const options = game.choices()
-    options[branch][1]()
+    const before = structuredClone(game.p)
+    const buttons = [...ui.app.innerHTML.matchAll(/data-i="(\d+)"[^>]*><span>(Tekir durağın|Şimdilik)/g)]
+    const button = {dataset:{i:buttons[branch][1]}, classList:{contains:()=>false},
+      closest:selector=>selector.includes('.answers') ? button : null}
+    ui.app.closest = selector => selector==='button' ? button : button.closest(selector)
+    ui.app.dispatchEvent(Object.assign(new Event('click'), {detail:1}))
     const after = structuredClone(game.p)
+    ui.app.dispatchEvent(Object.assign(new Event('click'), {detail:2}))
+    for (const code of ['Space','KeyE','Enter']) {
+      const event = Object.assign(new Event('keydown',{cancelable:true}),{code})
+      window.dispatchEvent(event)
+      assert.ok(event.defaultPrevented)
+    }
+    assert.deepEqual(after, {...before, catDecision:branch+1, journal:after.journal})
     options[branch][1]()
     options[1 - branch][1]()
     assert.deepEqual(game.p, after)
@@ -77,7 +91,7 @@ check('T02', () => {
     assert.equal(game.p.journal.filter(Boolean).length, 1)
     assert.equal(game.state, 'PLAYING')
   }
-  return 'Her iki dalda da üç ardışık çağrı tek karar ve tek defter girdisi üretti. Sokak açık kaldı.'
+  return 'İki dalda da çift tıklama, art arda onay ve eski seçenek çağrıları tek karar ve tek defter girdisi üretti. Sokak açık kaldı.'
 })
 check('T03', () => {
   for (const branch of [0, 1]) {
@@ -106,10 +120,12 @@ check('T04', () => {
     const game = encounter()
     game.choices()[branch][1]()
     game.p.x = 12
-    assert.ok(game.save())
+    game.go('PLAYING')
+    const saved = JSON.parse(memory.get(key))
     const next = new GameEngine()
     next.resume()
-    for (const field of ['x', 'time', 'catDecision', 'journal', 'bag']) assert.deepEqual(next.p[field], game.p[field])
+    assert.deepEqual(next.p, saved)
+    assert.deepEqual(saved, game.p)
     next.p.x = next.floristX
     next.nearby()[0][1]()
     assert.equal(next.state, 'BUILDING_MODAL')
@@ -123,19 +139,27 @@ check('T05', () => {
   const good = memory.get(key)
   const missing = JSON.parse(good)
   delete missing.cash
-  for (const bad of ['{', JSON.stringify(missing)]) {
+  for (const bad of ['{', JSON.stringify(missing), JSON.stringify({...JSON.parse(good), catDecision:3})]) {
     memory.set(key, bad)
     const game = new GameEngine()
     game.resume()
     assert.ok(game.unreadable && !game.canContinue)
     assert.equal(game.state, 'MENU')
-    assert.match(new UIManager(game).app.innerHTML, /Yeniden dene/)
+    const ui = new UIManager(game)
+    assert.match(ui.app.innerHTML, /Yeniden dene/)
     assert.equal(memory.get(key), bad)
-    memory.set(key, good)
-    game.reloadSave()
+    const restore = ui.app.innerHTML.match(/data-i="(\d+)"[^>]*><span>Yedeği geri yükle/)
+    assert.ok(restore)
+    ui.handlers[Number(restore[1])]()
     game.resume()
-    assert.equal(game.p.catDecision, 1)
+    assert.deepEqual(game.p, JSON.parse(good))
   }
+  memory.set(key, '{')
+  memory.set('sonkurus.1.backup', JSON.stringify({...JSON.parse(good), cash:-1}))
+  const broken = new GameEngine()
+  assert.doesNotMatch(new UIManager(broken).app.innerHTML, /Yedeği geri yükle/)
+  broken.restoreBackup()
+  assert.equal(memory.get(key), '{')
   return 'Okunamayan ve bakiyesi eksik kopyalar korunarak yeniden deneme sunuldu. Sağlam kopyada ilk karar geri geldi.'
 })
 check('T06', () => {

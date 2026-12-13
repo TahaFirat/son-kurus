@@ -1,4 +1,4 @@
-﻿import {Notebook} from './Notebook.js'
+import {Notebook} from './Notebook.js'
 import {dialogue} from './Dialogue.js'
 import {BLOCK_COUNT,isStop,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
@@ -32,6 +32,7 @@ export class UIManager{
  book=new Notebook()
  private returnIndex=''
  private lastChoice=-Infinity
+ private get confirming(){return performance.now()-this.lastChoice<280}
  private reveal=read('reveal',false)
  private line?:{node:HTMLElement,text:string,start:number}
  private completeLine(){
@@ -89,7 +90,7 @@ export class UIManager{
  const btn=(e.target as Element).closest('button')
  if((e.target as Element).closest('.reply,.answers')&&this.completeLine()){this.lastChoice=performance.now();return}
  if(btn&&!btn.disabled){
- if(performance.now()-this.lastChoice<280&&(btn.closest('.answers,.night_event,#actions')||e.detail>1))return
+ if(this.confirming&&(btn.closest('.answers,.night_event,#actions')||e.detail>1))return
  const answer=btn.closest('.answers')
  if(btn.closest('.night_event')||answer&&(!btn.classList.contains('quest')||e.detail>0))this.lastChoice=performance.now()
  if(game.state==='PLAYING'||game.state==='MENU')this.returnIndex=btn.dataset.i??''
@@ -97,7 +98,10 @@ export class UIManager{
  })
  window.addEventListener('keydown',e=>{
  if(e.repeat){if(['Space','Enter','KeyE'].includes(e.code))e.preventDefault();return}
- if(['Space','Enter','KeyE'].includes(e.code)&&this.completeLine()){e.preventDefault();return}
+ if(['Space','Enter','KeyE','NumpadEnter'].includes(e.code)){
+   if(this.confirming){e.preventDefault();return}
+   if(this.completeLine()){this.lastChoice=performance.now();e.preventDefault();return}
+ }
  if(e.code==='Tab'&&game.state!=='PLAYING'){
    const controls=[...this.app.querySelectorAll<HTMLElement>('button:enabled,input,summary')].filter(el=>el.getClientRects().length)
    const next=controls.indexOf(document.activeElement as HTMLElement)+(e.shiftKey?-1:1)
@@ -143,7 +147,7 @@ export class UIManager{
  this.app.addEventListener('pointerdown',e=>{
  const target=e.target as Element
  if(target.closest('#stick')){this.pointer=e.pointerId;$('stick').setPointerCapture(e.pointerId);this.drag(e)}
- if(target.closest('#tap')){e.preventDefault();game.tap()}
+ if(target.closest('#tap')){e.preventDefault();if(!this.confirming)game.tap()}
  })
  this.app.addEventListener('pointermove',e=>this.drag(e))
  for(const k of ['pointerup','pointercancel','lostpointercapture'])this.app.addEventListener(k,e=>{if((e as PointerEvent).pointerId===this.pointer)this.release()})
@@ -164,7 +168,7 @@ export class UIManager{
  }
  const a=cp?.axes[0]||0
  const press=!!cp?.buttons[0]?.pressed
- if(press&&!this.pad){if(g.state==='PLAYING')g.nearby()[0]?.[1]();else if(g.state==='MINIGAME')g.tap()}
+ if(press&&!this.pad&&!this.confirming){if(g.state==='PLAYING')g.nearby()[0]?.[1]();else if(g.state==='MINIGAME')g.tap()}
  this.pad=press
  const down=(a:string,b:string)=>+(this.keys.has(a)||this.keys.has(b))
  if(Math.abs(a)<=.16)this.neutral=false
@@ -227,8 +231,9 @@ export class UIManager{
  this.app.className=s.toLowerCase()
  switch(s){
  case 'MENU':
+ const backup=g.backup
  html=`<div class="brand"><h1><span class="sr-only">SON KURUŞ</span><svg class="wordmark" viewBox="0 0 55 10" aria-hidden="true" shape-rendering="crispEdges"><path fill="#fff0ce" d="M1 0h4v2H2v1h3v4H0V5h3V4H0V1h1zM6 0h5v7H6zM8 2v3h1V2zM12 0h2v1h1v2h1V0h2v7h-2V6h-1V4h-1v3h-2z" fill-rule="evenodd"/><path fill="#ffbd62" fill-rule="evenodd" d="M21 0h2v3h1V1h1V0h2v2h-1v1h-1v1h1v1h1v2h-2V6h-1V5h-1v2h-2zM28 0h2v5h2V0h2v7h-6zM35 0h6v4h-1v1h1v2h-2V5h-2v2h-2zM37 2v1h2V2zM42 0h2v5h2V0h2v7h-6zM50 0h4v2h-3v1h3v4h-1v2h-3V8h1V7h-2V5h3V4h-3V1h1z"/></svg></h1><div class="subtitle">YENİ BİR BAŞLANGIÇ</div>
- <nav>${g.unreadable?'<p role="alert">Kayıt açılamadı. Yeniden dene.</p>'+this.btn('Yeniden dene',()=>g.reloadSave()):''}${this.btn('Yeni Oyun',()=>this.newGame(),'play','gold')}${this.btn('Sokakta Hayatta Kalma',()=>location.assign('./sokakta-hayatta-kalma.html'),'arrow')}${this.btn(g.canContinue?'Devam Et · Gün '+g.saved.day:'Devam Et',()=>g.resume(),'arrow','',g.canContinue?'':'Kayıt yok')}${this.btn('Hikâyeler ve Başarımlar',nav('STORIES'),'book')}${this.btn('Ses ve Grafik Kalitesi',nav('SETTINGS'),'settings')}</nav><small class="shortcut">BOŞLUK · ${g.unreadable?'Yeni oyun onayı':g.canContinue?'Kayda dön':'Tamirci olarak başla'}</small></div><div class="corner">${this.sound()}</div>`;break
+ <nav>${g.unreadable?'<p role="alert">Kayıt açılamadı. Yeniden dene.</p>'+this.btn('Yeniden dene',()=>g.reloadSave())+(backup?this.btn('Yedeği geri yükle · Gün '+backup.day+' · '+clock(backup.time),()=>g.restoreBackup()):''):''}${this.btn('Yeni Oyun',()=>this.newGame(),'play','gold')}${this.btn('Sokakta Hayatta Kalma',()=>location.assign('./sokakta-hayatta-kalma.html'),'arrow')}${this.btn(g.canContinue?'Devam Et · Gün '+g.saved.day:'Devam Et',()=>g.resume(),'arrow','',g.canContinue?'':'Kayıt yok')}${this.btn('Hikâyeler ve Başarımlar',nav('STORIES'),'book')}${this.btn('Ses ve Grafik Kalitesi',nav('SETTINGS'),'settings')}</nav><small class="shortcut">BOŞLUK · ${g.unreadable?'Yeni oyun onayı':g.canContinue?'Kayda dön':'Tamirci olarak başla'}</small></div><div class="corner">${this.sound()}</div>`;break
  case 'ORIGIN_SELECT':
  html=panel('Nereden başlıyorsun?',this.ask?'<p>Yeni bir yolculuk mevcut gün kaydının üzerine yazacak. Kalıcı kazanımların korunur.</p>'+primary('Karakter seçimine geç',()=>{this.ask=false;g.revision++})+(g.canContinue?this.btn('Kayda dön',()=>g.resume()):this.btn('Vazgeç',nav('MENU'))):'<div class="grid">'+origins.map(([name,text],i)=>this.btn('<b>'+name+'</b><small>'+text+'</small>',()=>g.start(i),(['tool','music','home','bolt'] as Icon[])[i],'origin')).join('')+'</div>');break
  case 'STORIES':

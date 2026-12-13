@@ -35,7 +35,8 @@ function validRun(p:ReturnType<typeof fresh>){
     !Number.isInteger(m.last)||m.last< -1||m.last>Math.floor(m.time/(m.type?1:1.2))||
     !count(m.hits)||m.hits>m.last+1||!count(m.combo)||m.combo>m.hits||
     (m.type>=0&&(p.ended||p.time>=1320)))return false
- return [0,1,2].includes(p.catDecision)&&count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
+ return p.version===3&&Number.isInteger(p.delivery)&&p.delivery>=-2&&p.delivery<=6&&
+   [0,1,2].includes(p.catDecision)&&count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
    count(p.day)&&p.day>0&&p.x>=-5&&p.x<=STREET_END&&p.time>=360&&(p.ended?p.time===1380:p.time<=1320)&&
    count(p.event)&&p.event<=4&&count(p.card)&&p.card<nights.length&&percent(p.docs)&&
    [p.cash,p.earned,p.spent,p.rep,...p.bag].every(count)&&
@@ -49,9 +50,23 @@ export class GameEngine{
  meta=read('meta',{best:0,wins:0,stories:nights.map(()=>false),dog:false,quality:1,mute:false,music:true})
  saved=read('run',fresh(0,0))
  unreadable=runStatus!=='missing'&&!validRun(this.saved)
+ get backup(){
+   if(!this.unreadable||this.state!=='MENU')return
+   const copy=read('backup',fresh(0,0))
+   if(validRun(copy))return copy
+ }
+ restoreBackup(){
+   const copy=this.backup
+   if(!copy)return
+   this.reloadSave()
+   if(!this.unreadable)return
+   write('run',copy)
+   this.reloadSave()
+ }
  reloadSave(){
    this.saved=read('run',fresh(0,0))
    this.unreadable=runStatus!=='missing'&&!validRun(this.saved)
+   if(this.unreadable)this.saved=fresh(0,0)
    this.revision++
  }
  retrySave(){

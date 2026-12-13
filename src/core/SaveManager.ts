@@ -65,8 +65,18 @@ export function read<T>(key:string,base:T):T{
 
 export function write(key:string,data?:unknown){
  try{
-   if(data===undefined)localStorage.removeItem(prefix+key)
-   else localStorage.setItem(prefix+key,JSON.stringify(data))
+   const text=JSON.stringify(data)
+   if(text===undefined)localStorage.removeItem(prefix+key)
+   else localStorage.setItem(prefix+key,text)
+   // Yedek için yer kalmasa da ana kayıt kullanılabilir.
+   if(key==='run'){
+     try{
+       if(text===undefined)localStorage.removeItem(prefix+'backup')
+       else localStorage.setItem(prefix+'backup',text)
+     }catch{
+       try{localStorage.removeItem(prefix+'backup')}catch{}
+     }
+   }
    failed.delete(key)
  }catch{failed.set(key,data)}
  storageOK=failed.size===0

@@ -6,16 +6,16 @@
   "mode": "goal",
   "prompt": "`docs/01-RESEARCH.md` — Araştırma ve görsel yön: Şehir coğrafyasının kapsamını, görsel hedefi ve referans kaynaklarını netleştirmek. Önerilen yön, mevcut oyunun piksel kimliğini koruyan, daha zengin ve tutarlı bir 2.5D sunum. Gerçek harita verisi kullanılırsa kaynak ve lisans koşullarını belgelemek.\n`docs/02-ARCHITECTURE.md` — Mevcut teknik durum: Aktif çizim yollarını, ortak oyun durumunu, blok/durak düzenini ve kullanılmayan görünen eski bileşenleri güncel kaynak koda göre tarif etmek. Kilitli API kontratını değiştirmemek.\n`docs/03-DESIGN-SPEC.md` — Görsel ve harita spesifikasyonu: Semt siluetleri, sokak genişliği, kaldırım ve kavşak okunaklılığı, tabelalar, ışık, yağmur, zemin yansımaları, karakter/araç animasyonları ve arayüzün sahneyle ilişkisini tanımlamak. Mobilde 390 px genişlikten başlayarak okunabilirlik ve dokunma hedeflerini belirtmek.\n`docs/04-ROADMAP.md` — Aşamalar ve kabul ölçütleri: Önce mevcut sahne için görsel temel ölçümü; sonra harita blok taslağı, görsel iyileştirme, hareket/hava efektleri ve son olarak performans/uyumluluk doğrulaması. Kare hızı ve ekran boyutu hedeflerini ölçülmüş sonuç değil, sonraki doğrulama ölçütleri olarak yazmak.\ntum bu md leri uyguklar mısın",
   "status": "running",
-  "iteration": 2,
+  "iteration": 3,
   "maxIterations": 10,
   "maxDurationMs": 2700000,
   "maxCostUsd": 5,
   "costUsd": 0,
-  "consecutiveFails": 2,
+  "consecutiveFails": 3,
   "maxConsecutiveFails": 4,
   "untilCondition": null,
   "lastGreenSha": "e408d17e5ca7cf992bffb775ceb9254e7806317c",
-  "lastEvidenceSummary": "[Evidence ev_40d206aeac] TESLİMAT KAPISI: Diskte hiçbir proje dosyası oluşturulmadı veya düzenlenmedi (0 dosya değişikliği)! Yalnızca sohbet yanıtı verme; write_file / edit_file ile gerçek kod dosyalarını diske yaz.",
+  "lastEvidenceSummary": "[Evidence ev_cd1bce58c4] TESLİMAT KAPISI: Diskte hiçbir proje dosyası oluşturulmadı veya düzenlenmedi (0 dosya değişikliği)! Yalnızca sohbet yanıtı verme; write_file / edit_file ile gerçek kod dosyalarını diske yaz.",
   "steeringNotes": [],
   "items": [
     {
@@ -24,7 +24,7 @@
       "description": "Sürüm kimliği, hedef cihazlar, desteklenen görünümler ve test edilen paket eşleşiyor. (Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
       "passes": false,
-      "attempts": 2,
+      "attempts": 3,
       "expectCodeDeliverable": true,
       "lastAgent": "codex",
       "lastError": "TESLİMAT KAPISI: Diskte hiçbir proje dosyası oluşturulmadı veya düzenlenmedi (0 dosya değişikliği)! Yalnızca sohbet yanıtı verme; write_file / edit_file ile gerçek kod dosyalarını diske yaz."
@@ -83,7 +83,7 @@
     "docs/GERCEKCILIK_PLANI.md"
   ],
   "startedAt": "2026-12-13T13:34:13.520Z",
-  "updatedAt": "2026-12-13T13:34:14.450Z",
+  "updatedAt": "2026-12-13T13:34:15.149Z",
   "finishedAt": null,
   "errorMessage": null
 }

@@ -2,8 +2,6 @@
 
 > Bu dosya 4 ajanın (Antigravity, Codex, GitHub Copilot, Evren DeepSeek) birbirini tamamlaması için otomatik senkronize edilir.
 
-- **2026-12-12T21:22:42.535Z** `[update]` **Codex → Tüm Takım**: `docs/01-RESEARCH.md` tamamlandı.
-  - Dosyalar: `docs/01-RESEARCH.md`
 - **2026-12-12T21:22:42.706Z** `[update]` **Codex → Tüm Takım**: `docs/03-DESIGN-SPEC.md` tamamlandı.
   - Dosyalar: `docs/03-DESIGN-SPEC.md`
 - **2026-12-12T21:22:45.351Z** `[update]` **Sistem → Tüm Takım**: 🔀 4 izole worktree dalı sıfır çakışmayla ana dala birleştirildi.
@@ -68,3 +66,5 @@ oyunu tamamen gerçek dünya gibi yap threejs kullancaz
 - **2026-12-13T16:29:09.285Z** `[complete]` **Codex → Tüm Takım**: `app.py, public/assets/fonts/PixelifySans-OFL.txt, public/assets/fonts/PixelifySans.ttf` tamamlandı.
   - Dosyalar: `app.py`, `public/assets/fonts/PixelifySans-OFL.txt`, `public/assets/fonts/PixelifySans.ttf`, `son-kurus-web.zip`, `src/core/GameEngine.ts`, `src/graphics/PixelStreet.ts`, `src/graphics/Scene25D.ts`, `src/graphics/StreetCamera.ts`, `src/graphics/StreetLettering.ts`, `src/main.ts`, `src/styles/ui.css`, `src/ui/Notebook.ts`, `src/ui/UIManager.ts`, `tests/core/engine.test.mjs`, `tests/smoke.mjs`
 - **2026-12-13T16:38:33.886Z** `[brief]` **Kullanıcı → Codex**: oyun içi buglar var karakterler falan kayboluyor ayrıca dilenme falan da gelsin diğer npc lerden  oyunu tamamen gerçekçi yap diyorum arayüzleri de pixel art yapar mısın ama yazı tipi anlaışılır olsun
+- **2026-12-13T16:50:05.765Z** `[complete]` **Codex → Tüm Takım**: `release-report.json, son-kurus-web.zip, src/core/GameEngine.ts` tamamlandı.
+  - Dosyalar: `release-report.json`, `son-kurus-web.zip`, `src/core/GameEngine.ts`, `src/core/SaveManager.ts`, `src/graphics/PixelStreet.ts`, `src/graphics/Scene25D.ts`, `src/graphics/StreetCamera.ts`, `src/graphics/Traffic.ts`, `src/styles/ui.css`, `src/ui/Dialogue.ts`, `src/ui/UIManager.ts`, `test_package.py`, `tests/core/engine.test.mjs`, `tests/recovery.html`, `tests/release.html`, `tests/release.mjs`, `tests/smoke.mjs`

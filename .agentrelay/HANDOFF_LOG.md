@@ -537,3 +537,35 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 - **Contract Compliance:** Koordineli sohbet düzenlemesi
 - **Notes:**
   - 
+
+## [crun_239925d5db] Task CHAT: oyun içi buglar var karakterler falan kayboluyor ayrıca dilenme falan da
+- **Agent:** codex (Direct Chat)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `b70f0c7547e0a2a1b469b53ea0722a2ddb9516f6`
+- **Tokens Used:** 21,314,465 (Input: 21,222,651 | Output: 81,359)
+- **Files Changed:**
+  - `release-report.json`
+  - `son-kurus-web.zip`
+  - `src/core/GameEngine.ts`
+  - `src/core/SaveManager.ts`
+  - `src/graphics/PixelStreet.ts`
+  - `src/graphics/Scene25D.ts`
+  - `src/graphics/StreetCamera.ts`
+  - `src/graphics/Traffic.ts`
+  - `src/styles/ui.css`
+  - `src/ui/Dialogue.ts`
+  - `src/ui/UIManager.ts`
+  - `test_package.py`
+  - `tests/core/engine.test.mjs`
+  - `tests/recovery.html`
+  - `tests/release.html`
+  - `tests/release.mjs`
+  - `tests/smoke.mjs`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** Koordineli sohbet düzenlemesi
+- **Notes:**
+  - Oyunu güncelledim. [Yeni sürümü aç](http://127.0.0.1:8000/)
+
+- **Karakterler:** Yaklaşınca kaybolmalarına neden olan görünürlük hatalarını düzelttim.
+- **Dilenme:** `H` tuşuyla yayalardan para veya yiyecek isteyebilirsin. Her karakter yardım edebilir veya reddedebilir. Aynı kişid

@@ -52,6 +52,7 @@ export class StreetCamera {
     this.zoom+=(Number(focus&&!still)-this.zoom)*mix
     const portrait=Math.max(0,1-this.aspect)
     const base=(3.23+.16*this.framing+portrait*1.18-.41*this.zoom)*(menu?1:scale)
+    const pathZ=1.55*(1-this.framing)
     if(side){
       const camera=this.side
       const pixel=2*base/this.target.height
@@ -60,8 +61,8 @@ export class StreetCamera {
       camera.bottom=-base
       camera.right=base*this.aspect
       camera.left=-camera.right
-      camera.position.set(snapped,5.9,13.5)
-      camera.lookAt(snapped,1.81,0)
+      camera.position.set(snapped,5.9,13.5+pathZ)
+      camera.lookAt(snapped,1.81,pathZ)
       camera.updateProjectionMatrix()
       return camera
     }
@@ -72,8 +73,8 @@ export class StreetCamera {
     const dz=11.8-tilt*3.3
     // Portrait leaves the lower third of the title shot free for touch controls.
     const y=1.78-tilt*.23+this.zoom*.18-portrait*tilt*2.5
-    camera.position.set(x+dx,y+dy,dz)
-    camera.lookAt(x,y,0)
+    camera.position.set(x+dx,y+dy,dz+pathZ)
+    camera.lookAt(x,y,pathZ)
     camera.aspect=this.aspect
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(base/Math.hypot(dx,dy,dz)))
     camera.updateProjectionMatrix()

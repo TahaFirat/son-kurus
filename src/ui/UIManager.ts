@@ -1,10 +1,11 @@
 import {Notebook} from './Notebook.js'
-import {dialogue} from './Dialogue.js'
+import {dialogue,portrait} from './Dialogue.js'
 import {BLOCK_COUNT,isStop,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
 import {storageOK,write,read} from '../core/SaveManager.js'
 import type {Scene25D} from '../graphics/Scene25D.js'
 const pixels={
+ chat:'M1 1h14v1h1v9h-1v1H8v1H6v1H4v1H2v-3H1v-1H0V2h1zm1 2v7h2v2h1v-1h2v-1h7V3zm1 2h2v2H3zm4 0h2v2H7zm4 0h2v2h-2z',
  home:'M0 7h2V5h2V3h2V1h4v2h2v2h2v2h2v2h-2v6H9v-5H7v5H2V9H0z',
  back:'M8 1H6v2H4v2H2v2H0v2h2v2h2v2h2v2h2v-3H6v-2h9V6H6V4h2z',
  coin:'M4 0h8v1h2v2h1v2h1v6h-1v2h-1v2h-2v1H4v-1H2v-2H1v-2H0V5h1V3h1V1h2zm1 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2zM7 4h2v8H7z',
@@ -153,6 +154,12 @@ export class UIManager{
  }
  if(game.state==='PAUSED'&&((e.code==='KeyM'&&this.book.page==='map')||(e.code==='KeyJ'&&this.book.page==='journal'))){
    game.go('PLAYING');this.sync();return
+ }
+ if(game.state==='PLAYING'&&e.code==='KeyH'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   e.preventDefault()
+   game.requestHelp()
+   this.sync()
+   return
  }
  if(game.state==='PLAYING' && ['KeyM','KeyJ'].includes(e.code)){
    this.openPage(e.code==='KeyM'?'map':'journal')
@@ -348,6 +355,7 @@ export class UIManager{
  <span id="zoomLabel"></span>
  ${this.zoomButton(true)}</div>
  <div id="controls"><span><kbd>A</kbd><kbd>D</kbd> Yürü</span><span><kbd>Shift</kbd> Koş</span><span><kbd>E</kbd> Etkileşim</span><span><kbd>M</kbd> Harita</span><span class="mouseHelp">Tıkla · Yürü / Sürükle · Bak</span></div>
+ <div id="ask">${this.btn('Yardım iste',()=>g.requestHelp(),'chat')}</div>
  <div id="walk" hidden>${this.btn('Dur',()=>g.stopWalking(),'pause')}</div><div id="actions" aria-live="polite"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
  if(this.book.page==='map'){
@@ -361,8 +369,21 @@ export class UIManager{
    break
  }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
- html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Sokakta hareket</h3><small>Yürümek için sokağa dokun ya da A ve D tuşlarını kullan. Uzağa bakmak için sürükle. Koşmak için Shift tuşuna basılı tut ya da kolu sonuna kadar it. Haritada bir blok seçerek oraya yürüyebilirsin.</small><h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
+ html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Sokakta hareket</h3><small>Yürümek için sokağa dokun ya da A ve D tuşlarını kullan. Uzağa bakmak için sürükle. Koşmak için Shift tuşuna basılı tut ya da kolu sonuna kadar it. Haritada bir blok seçerek oraya yürüyebilirsin. H tuşuyla bir yayaya yaklaş veya yanındakinden yiyecek ya da para iste.</small><h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
+ if(g.panel==='aid'||g.panel==='aidResult'){
+   const result=g.panel==='aidResult'
+   const intro='<div class="speech">'+portrait(g.helperId%7)+'<div><strong>'+g.helperName+'</strong><small>Yoldan geçen biri</small></div></div>'
+   const response=result?g.aidReply:'Merhaba, bir şey mi soracaktın?'
+   const body=result?
+     '<p class="receipt" role="status">'+g.aidReceipt+'</p>'+primary('Sokağa dön',nav('PLAYING')):
+     '<small>Konuşma 2 dakika sürer. Aynı kişiden günde bir kez yardım isteyebilirsin.</small><div class="answers">'+
+       this.btn('Biraz bozuk paranız var mı?',()=>g.askFor('money'),'coin')+
+       this.btn('Yiyecek bir şeyiniz var mı?',()=>g.askFor('food'),'food')+
+     '</div>'+this.btn('Vazgeç',nav('PLAYING'),'back','exit')
+   html=panel('Yardım iste',intro+'<p class="reply">'+response+'</p>'+body)
+   break
+ }
  const local=['door','advice','delivery','cat'].includes(g.panel)
  const title=g.panel==='cat'?'Tekir nerede?':g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
  const info='<div class="ledger">'+clock(p.time)+' · ₺'+sign(p.cash)+' · '+sign(p.docs)+' evrak · '+p.rep+' itibar</div>'
@@ -476,6 +497,15 @@ export class UIManager{
  put('place',this.book.name(g.zone)+' · '+(g.zone+1)+'. blok'+(isStop(g.zone)?' · Durak':''))
  put('weather',weather[g.weather])
  put('savedAt',storageOK&&g.saved.seed?'✓ Kaydedildi '+clock(g.saved.time):'')
+ const ask=$('ask')
+ if(ask){
+   ask.hidden=g.walkingTo!==null
+   const label=ask.querySelector?.('span')
+   const text=g.helper?'Yardım iste':'Birine yaklaş'
+   if(label&&label.textContent!==text)label.textContent=text
+   const button=ask.querySelector?.('button')
+   if(button&&button.title!==text+' (H)')button.title=text+' (H)'
+ }
  const walk=$('walk')
  if(walk){
    walk.hidden=g.walkingTo===null

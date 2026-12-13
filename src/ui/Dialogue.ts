@@ -12,7 +12,7 @@ const locals=[
 ]
 const parcels=['battaniyeler','kitaplar','ekmekler','yedek parçalar','ilk yardım çantası','başvuru dosyaları','anahtarlar']
 
-function portrait(i:number){
+export function portrait(i:number){
  const hair=['#bfa6a1','#482c40','#742d38','#26253e','#442238','#824533','#bda28b'][i]
  const coat=['#469890','#827bc4','#c65b48','#569672','#72bdc7','#aa6183','#c58549'][i]
  const face=['#efa972','#c78056','#ffbe88','#db925f','#b97352','#f4a673','#df9462'][i]

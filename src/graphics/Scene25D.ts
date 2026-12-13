@@ -1,7 +1,7 @@
 import { Resident } from './Resident.js'
 import { Tabby } from './Tabby.js'
 import { Fleet } from './Fleet.js'
-import { type Traffic,type StreetLife } from './Traffic.js'
+import { FLEET_SIZE, WALKER_COUNT, type Traffic,type StreetLife } from './Traffic.js'
 import { BLOCK_COUNT, STREET_END } from '../core/GameEngine.js'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -12,7 +12,6 @@ import { StreetCamera } from './StreetCamera.js'
 import { StreetSurface } from './StreetSurface.js'
 import { District } from './District.js'
 import { ContactShadows } from './ContactShadows.js'
-import { FLEET_SIZE } from './Traffic.js'
 
 export interface SceneHost {
   p: {
@@ -31,6 +30,7 @@ export interface SceneHost {
   street:StreetLife
   floristX:number
   markerX:number|null
+  helper?:{id:number}
   zone: number
   speed: number
   offset: number
@@ -49,6 +49,7 @@ const BLOCK = 12
 const midStreet=(BLOCK_COUNT-1)*BLOCK/2
 const span=BLOCK_COUNT*BLOCK+64
 const VISIBLE = 2
+const PLAYER_LANE=1.97
 
 interface Chunk {
   group: THREE.Group
@@ -61,7 +62,7 @@ export class Scene25D {
   private cameras=new StreetCamera()
   private currentCamera:THREE.Camera=this.cameras.perspective
   worldX(fraction:number){
-    const point=new THREE.Vector3(0,0,.29)
+    const point=new THREE.Vector3(0,0,PLAYER_LANE)
     point.x=this.camX
     point.project(this.currentCamera)
     point.x=fraction*2-1
@@ -75,6 +76,7 @@ export class Scene25D {
   reduced=false
   private florist=new Resident(1)
   private marker=new THREE.Group()
+  private talkHint!:THREE.Sprite
   quality = 1
   entityCount = 0
   pedestrianCount = 0
@@ -105,7 +107,7 @@ export class Scene25D {
   private rim!: THREE.DirectionalLight
   private rain!: THREE.Points
   private rainVel!: Float32Array
-  private pedestrians=Array.from({length:6},(_,i)=>new Resident(i+2))
+  private pedestrians=new Array<Resident|undefined>(WALKER_COUNT)
   private disposables: Array<{ dispose: () => void }> = []
   private walkPhase = 0
   private camX = 0
@@ -142,7 +144,6 @@ export class Scene25D {
 
     this.buildLights()
     this.scene.add(this.player.root,this.florist.root,this.cat.root)
-    for(const ped of this.pedestrians)this.scene.add(ped.root)
     this.buildEncounter()
     this.buildDog()
     this.buildFire()
@@ -233,6 +234,24 @@ export class Scene25D {
     this.marker.add(pointer)
     this.marker.position.y=2.16
     this.scene.add(this.marker)
+    const bubble=document.createElement('canvas')
+    bubble.width=17
+    bubble.height=13
+    const c=bubble.getContext('2d')!
+    c.fillStyle='#151327'
+    c.fillRect(0,0,17,10)
+    c.fillRect(6,10,5,3)
+    c.fillStyle='#90e2c1'
+    c.fillRect(1,1,15,8)
+    c.fillRect(7,9,3,3)
+    c.fillStyle='#151327'
+    for(let j=0;j<3;j++)c.fillRect(3+j*4,4,3,2)
+    const texture=this.track(new THREE.CanvasTexture(bubble))
+    texture.colorSpace=THREE.SRGBColorSpace
+    texture.minFilter=texture.magFilter=THREE.NearestFilter
+    this.talkHint=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,toneMapped:false,depthWrite:false}))
+    this.talkHint.scale.set(.48,.37,1)
+    this.scene.add(this.talkHint)
   }
 
   private buildDog() {
@@ -418,11 +437,14 @@ export class Scene25D {
     this.pavementLight.position.set(Math.round((renderX-4.59)/12)*12+4.59,3.76,.95)
     this.shopLight.position.set(zone*12,2.54,-.18)
 
-    const targetX=menu?-5.67-Math.min(.78,this.aspect*.34):renderX+(this.still?0:host.speed*.095)+host.pan*Math.min(15,this.aspect*6)
+    const lead=(this.still?0:host.speed*.095)+host.pan*Math.min(15,this.aspect*6)
+    const margin=this.aspect*2.08
+    const targetX=menu?-5.67-Math.min(.78,this.aspect*.34):renderX+THREE.MathUtils.clamp(lead,-margin,margin)
     const cut=menu!==this.wasMenu||Math.abs(this.camX-targetX)>9
     this.wasMenu=menu
     if(this.still||dt===0||cut)this.camX=targetX
     else this.camX+=(targetX-this.camX)*(1-Math.exp(-5.1*dt))
+    if(!menu)this.camX=THREE.MathUtils.clamp(this.camX,renderX-margin,renderX+margin)
     const focus=host.state==='NIGHT_EVENT'||host.state==='BUILDING_MODAL'
     const camera=this.currentCamera=this.cameras.frame(this.camX,cut?0:dt,menu,focus,this.still,host.sideView,[1.28,1,.84][host.zoom])
     const sun=this.harbour.update(this.still?0:dt,this.camX,menu?1:p.day,menu?1004:p.time,host.wind,weather,menu)
@@ -453,7 +475,8 @@ export class Scene25D {
     const player=this.player.root
     const yaw=menu?-1.02:this.facing
     player.rotation.y+=(yaw-player.rotation.y)*(cut||this.still?1:1-Math.exp(-12*dt))
-    player.position.set(renderX,0,menu?1.89:.29)
+    // Keep the player's path in front of the bins, benches and lamp posts.
+    player.position.set(renderX,0,menu?1.89:PLAYER_LANE)
     this.player.pose(this.walkPhase,stride,ambientTime,!menu&&p.umbrella&&!!weather,menu?.12:Math.max(...p.wet)/100)
     this.florist.root.visible=!menu
     this.florist.root.position.set(host.floristX,0,-.38)
@@ -467,7 +490,7 @@ export class Scene25D {
       const dogTarget=renderX-dir*1.04
       this.dog.position.x += (dogTarget - this.dog.position.x)*(cut||this.still?1:1-Math.exp(-6*dt))
       this.dog.scale.x=dir
-      this.dog.position.z = 0.7
+      this.dog.position.z = PLAYER_LANE+.38
       const dud = this.dog.userData
       dud.tail.rotation.y = Math.sin(ambientTime*7) * 0.6
       dud.head.rotation.y = Math.sin(this.walkPhase * 0.7) * 0.2
@@ -499,41 +522,56 @@ export class Scene25D {
     this.cat.update(cat,ambientTime,this.still)
     if(menu)this.cat.root.position.set(-5.38,0,2.02)
     let visible=0
+    this.talkHint.visible=false
+    const helperId=host.state==='PLAYING'?host.helper?.id:undefined
+    const radius=Math.max(18,Math.ceil(this.aspect*9+6))
     for(const w of host.street.walkers){
-      if(menu)break
-      if(w.depth<.1&&Math.abs(w.x-renderX)<.49)continue
-      if(Math.abs(w.x-this.camX)>16||visible>=this.pedestrians.length)continue
-      if(w.depth===0&&Math.abs(w.x-host.floristX)<.62)continue
-      const ped=this.pedestrians[visible++]
+      let ped=this.pedestrians[w.id]
+      if(menu||Math.abs(w.x-this.camX)>radius){
+        if(ped)ped.root.visible=false
+        continue
+      }
+      if(!ped){
+        ped=this.pedestrians[w.id]=new Resident(w.id+2)
+        this.scene.add(ped.root)
+      }
+      visible++
       ped.root.visible=true
       ped.root.rotation.y=w.crossing>0?(w.crossing>3?0:Math.PI):w.dir*Math.PI/2
-      const z=-.38+10*w.depth
+      const aroundLale=1-THREE.MathUtils.smoothstep(Math.abs(w.x-host.floristX),.2,1.6)
+      const z=-.61+10*w.depth+aroundLale*1.7*(1-w.depth)
       ped.root.position.set(w.x,z>3.52?-.095:0,z)
-      ped.pose(w.phase,w.pause>0&&!w.crossing?0:.68,ambientTime+w.pace,!!weather)
+      const umbrella=!!weather&&w.id%3===1
+      ped.pose(w.phase,w.pause>0&&!w.crossing?0:.68,ambientTime+w.pace,umbrella)
+      if(w.id===helperId){
+        this.talkHint.visible=true
+        this.talkHint.position.set(w.x,umbrella?2.63:2.16,z+.19)
+      }
     }
     this.pedestrianCount=visible
-    while(visible<this.pedestrians.length)this.pedestrians[visible++].root.visible=false
 
     const snow = weather >= 2
     const rainMat = this.rain.material as THREE.PointsMaterial
     rainMat.map = snow ? this.snowTex : this.rainTex
-    rainMat.size = (snow ? .075 : .35)*(host.sideView?42:1)
+    rainMat.size = (weather===3?.118:snow?.081:.36)*(host.sideView?42:1)
     this.rainTex.center.set(.5,.5)
     this.rainTex.rotation = -Math.atan(host.wind/13)
     rainMat.opacity = snow ? .8 : .55
-    this.rain.geometry.setDrawRange(0,this.reduced||this.quality===0?450:1400)
+    const amount=this.reduced||this.quality===0?560:weather===3?1400:950
+    this.rain.geometry.setDrawRange(0,amount)
     const rainOn = weather >= 1
     this.rain.visible = rainOn
     if (rainOn) {
       const pos = this.rain.geometry.getAttribute('position') as THREE.BufferAttribute
       const arr = pos.array as Float32Array
-      for (let i = 0; i < this.rainVel.length; i++) {
+      for (let i = 0; i < amount; i++) {
         arr[i * 3 + 1] -= this.rainVel[i] * (this.still?0:dt) * (snow ? .19 : 1)
         arr[i * 3] -= (this.still?0:dt) * host.wind
-        if (arr[i * 3 + 1] < 0 || Math.abs(arr[i*3]-this.camX)>31) {
-          arr[i * 3 + 1] = 16 + Math.random() * 4
-          arr[i * 3] = this.camX + (Math.random() - 0.5) * 60
-          arr[i * 3 + 2] = (Math.random() - 0.5) * 26
+        const relocate=cut||Math.abs(arr[i*3]-this.camX)>17
+        if (arr[i * 3 + 1] < 0 || relocate) {
+          arr[i * 3 + 1] = relocate?Math.random()*9:8+Math.random()*2
+          arr[i * 3] = this.camX + (Math.random() - 0.5) * 32
+          arr[i * 3 + 2] = Math.random()*11-2
         }
       }
       pos.needsUpdate = true
@@ -546,7 +584,7 @@ export class Scene25D {
     this.contacts.place(this.cat.root,.96,.49)
     this.contacts.place(this.dog,1.26,.62)
     this.contacts.place(this.fire,1.92,1.62)
-    for(const ped of this.pedestrians)this.contacts.place(ped.root,1.22,.93)
+    for(const ped of this.pedestrians)if(ped?.root.visible)this.contacts.place(ped.root,1.22,.93)
     this.fleet.update(host.traffic,this.camX,night,host.interpolation,this.contacts,menu)
     this.contacts.finish()
     this.renderer.info.reset()

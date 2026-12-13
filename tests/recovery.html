@@ -34,7 +34,7 @@ try {
   frame.contentDocument.querySelector('button.origin').click()
   await wait('İlk kayıt', () => debug()?.state === 'PLAYING' && save()?.seed)
   const initial = save()
-  localStorage.setItem('sonkurus.1.pixel','false')
+  localStorage.setItem('sonkurus.1.pixelMode','false')
   frame.src = '/'
   await wait('Yedek model', () => debug()?.release === manifest.id && debug().modelStatus === 'fallback' && debug().drawCalls > 0)
   await wait('Modelin geri gelmesi', () => debug()?.modelStatus === 'ready' && debug().glbModelsLoaded > 0)

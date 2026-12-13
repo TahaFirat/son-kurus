@@ -312,6 +312,12 @@ for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,10
   pixels.update(0,game)
   assert.ok(pixels.worldX(.5)>game.p.x)
   game.pan=0
+  const walkers=game.street.walkers
+  const original=walkers.map(w=>w.x)
+  walkers.forEach((w,i)=>w.x=i%2 ? game.p.x : game.floristX)
+  pixels.update(0,game)
+  assert.equal(pixels.pedestrianCount,walkers.filter(w=>Math.abs(w.x-game.p.x)*14<=pixels.canvas.width/2+24).length)
+  walkers.forEach((w,i)=>w.x=original[i])
   for(const weather of [0,1,2,3]){
     game.p.seed=weather+1
     game.p.dog=game.p.umbrella=true

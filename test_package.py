@@ -15,7 +15,8 @@ class PackageTests(ServerCase):
         manifest = json.loads(files[release.MANIFEST])
         types = {".html": "text/html", ".json": "application/json", ".css": "text/css",
                  ".js": "application/javascript", ".mjs": "application/javascript",
-                 ".glb": "model/gltf-binary", ".hdr": "image/vnd.radiance"}
+                 ".glb": "model/gltf-binary", ".hdr": "image/vnd.radiance",
+                 ".ttf": "font/ttf", ".txt": "text/plain"}
         for name, data in {**files, "": files["index.html"]}.items():
             path = "/" + quote(name)
             with self.subTest(path=path):

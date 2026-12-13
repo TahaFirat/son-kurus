@@ -152,15 +152,27 @@ export function pawOffset(phase:number,leg:number){
   return {x:(-.27+.54*t*t*(3-2*t))*STRIDE,lift:.082*Math.sin(Math.PI*t)}
 }
 
+export const WALKER_COUNT=36
+export const HELP_RANGE=3.2
 export class StreetLife {
   readonly cats=Array.from({length:6},(_,i)=>({
     x:i*60-3.95,home:i*60-3.95,dir:1,phase:0,lift:0,activity:'dinleniyor',jump:0,
     jumpStart:0,landing:0,hunger:.16,curiosity:.4+i*.06
   }))
-  readonly walkers=Array.from({length:36},(_,i)=>({
-    x:i*10,crossing:0,depth:0,dir:i%2?1:-1,pace:1+i%5*.14,phase:i,pause:0,target:i*10
+  readonly walkers=Array.from({length:WALKER_COUNT},(_,i)=>({
+    id:i,x:i===0?-2:i*10,crossing:0,depth:0,dir:i%2||i===0?1:-1,pace:1+i%5*.14,phase:i,pause:i===0?4:0,target:i===0?-2:i*10
   }))
   time=0
+
+  closest(x:number,asked:readonly boolean[],range=Infinity){
+    let distance=range,nearest
+    for(const w of this.walkers){
+      if(w.crossing>0||w.depth>0||asked[w.id])continue
+      const gap=Math.abs(w.x-x)
+      if(gap<=distance){nearest=w;distance=gap}
+    }
+    return nearest
+  }
 
   update(dt:number,player:number,trust:number,weather:number,cars:Vehicle[]){
     this.time+=dt
@@ -184,7 +196,8 @@ export class StreetLife {
         w.pause=1+w.pace
         continue
       }
-      w.x+=w.dir*w.pace*dt
+      const distance=w.target-w.x
+      w.x+=Math.sign(distance)*Math.min(Math.abs(distance),w.pace*dt)
       w.phase+=w.pace*dt*5
     }
     for(const cat of this.cats){

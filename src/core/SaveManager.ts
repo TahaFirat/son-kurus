@@ -29,6 +29,9 @@ export function read<T>(key:string,base:T):T{
  if(!text||text.length>262144)return base
  try{
    const raw=JSON.parse(text)
+   if((key==='run'||key==='backup')&&raw&&typeof raw==='object'&&raw.asked===undefined){
+     raw.asked=(base as {asked?:boolean[]}).asked
+   }
    if(key==='run' && raw && typeof raw==='object'){
      if(raw.mini===undefined)raw.mini=(base as Record<string,unknown>).mini
      if(raw.catDecision===undefined)raw.catDecision=0

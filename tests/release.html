@@ -75,7 +75,7 @@ async function check(path, views, target, id) {
   host.replaceChildren(frame)
   await loaded
   const first = await inspect(frame, path, views, target, id, false)
-  if (views.includes('pixel')) localStorage.setItem('sonkurus.1.pixel', 'true')
+  if (views.includes('pixel')) localStorage.setItem('sonkurus.1.pixelMode', 'true')
   const refreshed = new Promise(resolve => frame.onload = resolve)
   frame.contentWindow.location.reload()
   await refreshed
@@ -85,7 +85,7 @@ async function check(path, views, target, id) {
 }
 try {
   const manifest = await (await fetch('/assets/release.json')).json()
-  const key = 'sonkurus.1.pixel'
+  const key = 'sonkurus.1.pixelMode'
   const original = localStorage.getItem(key)
   try {
     for (const target of manifest.targets) {

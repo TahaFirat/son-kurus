@@ -510,10 +510,13 @@ export class PixelStreet {
     const y=round(h*(w<h?(menu?.566:.686):.716))
     const lead=Math.max(-1,Math.min(1,g.speed/4))*Math.min(36,w*.13)
     this.lookAhead+=((this.still||menu?0:lead)-this.lookAhead)*(1-Math.exp(-dt*4.4))
-    const target=menu?-(w>h?w*.27:w*.18):p.x*14+this.lookAhead+g.pan*w-(g.state==='NIGHT_EVENT'?w*.19:0)
+    const framing=Math.max(0,w*.5-22)
+    const offset=Math.max(-framing,Math.min(framing,this.lookAhead+g.pan*w))
+    const target=menu?-(w>h?w*.27:w*.18):p.x*14+offset-(g.state==='NIGHT_EVENT'?w*.19:0)
     const delta=target-this.camera
     if(this.still||(!dt&&!paused)||Math.abs(delta)>Math.max(100,w*.65)||menu!==this.wasMenu)this.camera=target
     else if(Math.abs(delta)>1.1)this.camera+=delta*(1-Math.exp(-dt*(g.pan?22:9)))
+    if(!menu)this.camera=Math.max(p.x*14-framing,Math.min(p.x*14+framing,this.camera))
     this.wasMenu=menu
     const center=this.center=round(w/2-this.camera)
     const sky=c.createLinearGradient(0,0,0,y)
@@ -591,24 +594,36 @@ export class PixelStreet {
       }
     }
     this.pedestrianCount=0
+    const helper=g.helper
     for(let j=0;!camp&&!menu&&j<g.street.walkers.length;j++){
       const walker=g.street.walkers[j]
-      if(walker.depth<.18&&(Math.abs(walker.x-p.x)<1.33||Math.abs(walker.x-g.floristX)<1.35))continue
       const x=round(walker.x*14)+center
       if(x< -24||x>w+24)continue
       this.pedestrianCount++
-      const ground=y+2+round(walker.depth*(h-y-8))
-      this.person(x,ground,walker.dir,walker.pause>0?0:Math.sin(walker.phase),trim[(j+3)%7],j+1)
-      if(g.weather && j%2===0){
+      // Move into the back lane when passing someone. Never discard a nearby sprite.
+      const gap=Math.min(Math.abs(walker.x-p.x),Math.abs(walker.x-g.floristX))
+      const sideStep=Math.max(0,1-gap/1.7)*(1-walker.depth)
+      const ground=y+2+round(walker.depth*(h-y-8)-sideStep*13)
+      this.person(x,ground,walker.dir,walker.pause>0&&!walker.crossing?0:Math.sin(walker.phase),trim[(j+3)%7],j+1)
+      const umbrella=g.weather&&j%3===1
+      if(umbrella){
         b(x+6,ground-37,1,22,ink)
         for(let k=0;k<4;k++)b(x-6-k*3,ground-38+k*2,12+k*6,2,j%4?slate:'#813750')
+      }
+      if(helper===walker&&g.state==='PLAYING'){
+        const top=ground-(umbrella?50:44)
+        b(x-7,top,15,9,ink)
+        b(x-6,top+1,13,7,'#91edc2')
+        b(x-2,top+8,4,3,ink)
+        b(x-1,top+8,2,2,'#91edc2')
+        for(let dot=-1;dot<=1;dot++)b(x+dot*4-1,top+4,2,1,ink)
       }
     }
     if(Math.abs(g.speed)>.1)this.axis=Math.sign(g.speed)
     this.phase+=Math.abs(g.speed)*dt*2.7
     if(!camp&&!menu){
       const x=center+round(g.floristX*14)
-      this.person(x,y+4,1,0,'#c58549',6)
+      this.person(x,y+4-round(Math.max(0,1-Math.abs(g.floristX-p.x))*8),1,0,'#c58549',6)
 
       if(g.markerX!==null){
         const x=center+round(g.markerX*14)
@@ -645,7 +660,7 @@ export class PixelStreet {
       for(const dir of [-1,1]){
         const ground=Math.min(h-2,round(y+16+road*(dir<0 ? 0.48:.89)))
         for(const v of g.traffic.cars)if(!menu&&v.active&&v.direction===dir){
-          this.vehicle(v,center,v===g.traffic.cars.at(-1)?y+34:ground,night||menu,g.traffic.wetness>.1||menu)
+          this.vehicle(v,center,v===g.traffic.cars.at(-1)?y+42:ground,night||menu,g.traffic.wetness>.1||menu)
         }
       }
     }
@@ -658,10 +673,13 @@ export class PixelStreet {
     }
     if(menu||g.weather){
       const snow=!menu&&g.weather>=2
-      const count=Math.min(this.drops.length,Math.floor(w*h*(this.reduced?0.5:this.quality+1)/1100))
+      const density=!menu&&g.weather===3?2.2:1
+      const count=Math.min(this.drops.length,Math.floor(w*h*density*(this.reduced?0.65:this.quality+1)/1100))
       for(let i=0;i<count;i++){
         const [u,v,z]=this.drops[i]
-        b(((u*w-this.time*g.wind*(10+z*14)-this.camera*(.18+z*.32))%w+w)%w,(v*h+this.time*(snow?14:86)*(1+z))%h,1,snow?1:5,snow?'#fff6dfba':'#b4d7ff66')
+        const x=((u*w-this.time*g.wind*(10+z*14)-this.camera*(.18+z*.32))%w+w)%w
+        const size=snow&&z>.88?2:1
+        b(x,(v*h+this.time*(snow?14:86)*(1+z))%h,size,snow?size:5,snow?'#fff6dfba':'#b4d7ff66')
       }
     }
     this.screen?.draw(dt,['NIGHT_EVENT','DAY_SUMMARY','VICTORY','GAME_OVER'].includes(g.state))

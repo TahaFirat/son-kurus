@@ -47,7 +47,7 @@ async function run() {
       const checks = []
       for (const reload of [false, true]) {
         if (reload) {
-          if (views.includes('pixel')) await page.evaluate(() => localStorage.setItem('sonkurus.1.pixel', 'true'))
+          if (views.includes('pixel')) await page.evaluate(() => localStorage.setItem('sonkurus.1.pixelMode', 'true'))
           await page.reload()
         }
         assert.equal(await page.locator('meta[name="game-release"]').getAttribute('content'), manifest.id)

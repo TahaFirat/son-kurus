@@ -521,3 +521,83 @@ test('Koşu hız ve dayanıklılık arasında seçim sunar',()=>{
   assert.ok(run.p.x>walk.p.x+1)
   assert.ok(run.p.stats[4]<walk.p.stats[4])
 })
+
+test('Bir yayadan alınan para tek kez yazılır ve konuşma yeniden yüklemede hatırlanır',()=>{
+  const g=game()
+  g.p.seed=2
+  const {cash,time}=g.p
+  g.requestHelp()
+  assert.equal(g.panel,'aid')
+  assert.equal(g.helperId,0)
+  assert.equal(g.askFor('money'),true)
+  assert.equal(g.panel,'aidResult')
+  assert.ok(g.p.cash>cash)
+  assert.equal(g.p.earned,g.p.cash-cash)
+  assert.equal(g.p.time,time+2)
+  const result=structuredClone(g.p)
+  assert.equal(g.askFor('money'),false)
+  assert.deepEqual(g.p,result)
+  const again=new GameEngine()
+  again.resume()
+  assert.deepEqual(again.p.asked,result.asked)
+  assert.equal(again.p.cash,g.p.cash)
+  assert.notEqual(again.helper?.id,0)
+  assert.ok(again.p.journal.some(entry=>entry.includes(g.helperName)))
+})
+
+test('Yiyecek yardımı, ret, günlük sınır ve yeni gün',()=>{
+  const g=game()
+  g.p.seed=2
+  const {cash,bag}=structuredClone(g.p)
+  g.requestHelp()
+  assert.equal(g.askFor('food'),true)
+  assert.equal(g.p.cash,cash)
+  assert.equal(g.p.bag[1],bag[1]+1)
+  assert.equal(g.p.asked[0],true)
+  g.p.ended=true
+  g.morning()
+  assert.ok(g.p.asked.every(asked=>!asked))
+  const no=game()
+  no.p.seed=1
+  const before=structuredClone(no.p)
+  no.requestHelp()
+  assert.equal(no.askFor('food'),true)
+  assert.deepEqual(no.p.bag,before.bag)
+  assert.equal(no.p.cash,before.cash)
+  assert.equal(no.p.asked[0],true)
+  assert.match(no.aidReceipt,/edemedi/)
+})
+
+test('Yoldan geçenler yalnızca kaldırımda ve konuşma mesafesinde yardım edebilir',()=>{
+  const g=game()
+  const first=g.street.walkers[0]
+  first.crossing=2
+  assert.equal(g.helper,undefined)
+  g.requestHelp()
+  assert.equal(g.state,'PLAYING')
+  assert.equal(g.walkingTo,10)
+  assert.equal(g.askFor('food'),false)
+  for(let i=0;i<500&&g.state==='PLAYING';i++)g.tick(FIXED_DT)
+  assert.equal(g.state,'BUILDING_MODAL')
+  assert.equal(g.panel,'aid')
+  const person=g.street.walkers[g.helperId]
+  assert.ok(Math.abs(person.x-g.p.x)<=3.2)
+  person.x+=12
+  assert.equal(g.askFor('money'),false)
+  assert.ok(g.p.asked.every(asked=>!asked))
+})
+
+test('Eski kayıt yardım geçmişi olmadan açılır, hatalı geçmiş reddedilir',()=>{
+  const g=game()
+  const old=structuredClone(g.p)
+  delete old.asked
+  const key='sonkurus.1.run'
+  storage.set(key,JSON.stringify(old))
+  const loaded=new GameEngine()
+  assert.ok(loaded.canContinue)
+  assert.equal(loaded.saved.asked.length,g.street.walkers.length)
+  assert.equal(loaded.saved.cash,old.cash)
+  old.asked=['evet']
+  storage.set(key,JSON.stringify(old))
+  assert.equal(new GameEngine().canContinue,false)
+})

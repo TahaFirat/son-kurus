@@ -32,6 +32,18 @@ assert.match(ui.app.innerHTML, /Nereden/)
 game.start(0)
 ui.update()
 assert.equal(elements.get('cash').textContent, '₺60')
+let padCalls=0
+Object.defineProperty(navigator,'getGamepads',{configurable:true,value(){
+  padCalls++
+  throw new DOMException('','SecurityError')
+}})
+ui.keys.add('KeyA')
+ui.input()
+ui.input()
+assert.equal(game.axis,-1)
+assert.equal(padCalls,1)
+ui.keys.clear()
+delete navigator.getGamepads
 ui.stick = 1
 ui.input()
 assert.equal(game.axis, 1)

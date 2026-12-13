@@ -157,7 +157,12 @@ export class UIManager{
  $('thumb').style.transform='translateX('+this.stick*r.width*.3+'px)'
  }
  input(){
- const g=this.g,cp=navigator.getGamepads?.()[0],a=cp?.axes[0]||0
+ const g=this.g
+ let cp:Gamepad|null|undefined
+ if(!this.padBlocked){
+   try{cp=navigator.getGamepads?.()[0]}catch{this.padBlocked=true}
+ }
+ const a=cp?.axes[0]||0
  const press=!!cp?.buttons[0]?.pressed
  if(press&&!this.pad){if(g.state==='PLAYING')g.nearby()[0]?.[1]();else if(g.state==='MINIGAME')g.tap()}
  this.pad=press
@@ -165,6 +170,7 @@ export class UIManager{
  if(Math.abs(a)<=.16)this.neutral=false
  g.axis=g.state!=='PLAYING'?0:this.stick||down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||(!this.neutral&&Math.abs(a)>.16?a:0)
  }
+ private padBlocked=false
  btn(label:string,fn:()=>void,k?:Icon,cls='',reason=''){
  const i=this.handlers.push(fn)-1
  return `<button data-i="${i}" class="${cls}" ${cls.includes('selected')?'aria-current="step"':''} ${reason?'disabled':''}>${k?icon(k):''}<span>${label}${reason?'<small>'+reason+'</small>':''}</span></button>`

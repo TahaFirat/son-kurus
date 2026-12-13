@@ -30,6 +30,7 @@ export function read<T>(key:string,base:T):T{
  try{
    const raw=JSON.parse(text)
    if(key==='run' && raw && typeof raw==='object'){
+     if(raw.mini===undefined)raw.mini=(base as Record<string,unknown>).mini
      if(raw.catDecision===undefined)raw.catDecision=0
      if(raw.delivery===undefined)raw.delivery=-1
      if(!Number.isInteger(raw.delivery)||raw.delivery < -2||raw.delivery>6)return base

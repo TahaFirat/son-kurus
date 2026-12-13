@@ -68,7 +68,7 @@ window.addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     resetInput()
-    if (engine.state === 'PLAYING') engine.go('PAUSED')
+    engine.checkpoint()
   }
 })
 
@@ -109,6 +109,7 @@ function frame(now: number) {
   animation = requestAnimationFrame(frame)
   const raw = (now - last) / 1000
   last = now
+  if(document.hidden)return
   // Sekme geri geldiğinde dev sıçramayı engelle
   const dt = Math.min(Math.max(raw, 0), 0.05)
 
@@ -187,6 +188,7 @@ let animation = requestAnimationFrame(frame)
 void enable3D()
 
 window.addEventListener('pagehide', event => {
+  if(!document.hidden)engine.checkpoint()
   if (event.persisted) return
   closed = true
   cancelAnimationFrame(animation)

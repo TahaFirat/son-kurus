@@ -1,33 +1,33 @@
 {
-  "release": "1.0.0-bcef8e985e9fce90",
-  "packageSha256": "05570846448ea2278cde1848f03bba53fc7b904ab6e5c7b3019d086a98ca11a2",
-  "manifestSha256": "57985fcd6e08d29cb1a66fdb9d515357e297399df5b39de35e53e2b1706e31c4",
+  "release": "1.0.0-1f22772de3153194",
+  "packageSha256": "10c4ddbc7500b852708bf2148941c413887a32bc25c1618880088b957f9fba09",
+  "manifestSha256": "17cb84847deca4701d88c8c4176befd761bded2438790f55d86791bcecdf6acb",
   "archiveMatched": true,
   "filesMatched": 42,
   "targets": [
     {
-      "dpr": 2,
+      "width": 390,
       "height": 844,
-      "touch": true,
-      "width": 390
+      "dpr": 2,
+      "touch": true
     },
     {
-      "dpr": 1,
+      "width": 1366,
       "height": 768,
-      "touch": false,
-      "width": 1366
+      "dpr": 1,
+      "touch": false
     },
     {
-      "dpr": 1,
+      "width": 1440,
       "height": 900,
-      "touch": false,
-      "width": 1440
+      "dpr": 1,
+      "touch": false
     },
     {
-      "dpr": 1,
+      "width": 1920,
       "height": 1080,
-      "touch": false,
-      "width": 1920
+      "dpr": 1,
+      "touch": false
     }
   ],
   "pages": {
@@ -43,5 +43,5 @@
   "checks": [],
   "status": "blocked",
   "reason": "AgentRelay tarayıcı erişimi onay ayarı nedeniyle engellendi.",
-  "recordedAt": "2026-12-13T13:05:04.175745+00:00"
+  "recordedAt": "2026-12-13T13:12:26.063784+00:00"
 }

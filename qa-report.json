@@ -1,7 +1,7 @@
 {
-  "release": "1.0.0-bcef8e985e9fce90",
-  "packageSha256": "05570846448ea2278cde1848f03bba53fc7b904ab6e5c7b3019d086a98ca11a2",
-  "sourceSha256": "cff6af105e5ddde2433f8ea3388fd7a0587f0fb227583cb62654fecdb8839fb3",
+  "release": "1.0.0-1f22772de3153194",
+  "packageSha256": "10c4ddbc7500b852708bf2148941c413887a32bc25c1618880088b957f9fba09",
+  "sourceSha256": "eb24ae638d3a94c45e0f6868af8c013399e9bc3613c1a0ed0dd040396f4fbe6d",
   "tests": [
     {
       "id": "T01",
@@ -9,7 +9,7 @@
       "owner": "QA",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -25,7 +25,7 @@
       "engine": {
         "status": "passed",
         "observed": "İki temiz profilde de Lale iki seçenek sundu. Defter başlangıçta boştu.",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "tests/roadmap.mjs#T01",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -36,7 +36,7 @@
       "owner": "Oyun mantığı",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -52,7 +52,7 @@
       "engine": {
         "status": "passed",
         "observed": "Her iki dalda da üç ardışık çağrı tek karar ve tek defter girdisi üretti. Sokak açık kaldı.",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "tests/roadmap.mjs#T02",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -63,7 +63,7 @@
       "owner": "Oyun mantığı",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -79,7 +79,7 @@
       "engine": {
         "status": "passed",
         "observed": "Yer söylendiğinde Lale durakta, söylenmediğinde kapıdaydı. Defter ve ikinci konuşma iki konumla da eşleşti.",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "tests/roadmap.mjs#T03",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -90,7 +90,7 @@
       "owner": "Kayıt",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -106,7 +106,7 @@
       "engine": {
         "status": "passed",
         "observed": "Yeni motor örneğinde iki dalın da konum, saat, karar, defter ve çantası korundu. Lale ile karar tekrarlanmadan konuşuldu.",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "tests/roadmap.mjs#T04",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -117,7 +117,7 @@
       "owner": "Kayıt",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -133,7 +133,7 @@
       "engine": {
         "status": "passed",
         "observed": "Okunamayan ve bakiyesi eksik kopyalar korunarak yeniden deneme sunuldu. Sağlam kopyada ilk karar geri geldi.",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "tests/roadmap.mjs#T05",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -144,7 +144,7 @@
       "owner": "Giriş",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -160,7 +160,7 @@
       "engine": {
         "status": "passed",
         "observed": "Yapay odak kaybı ve dokunma iptali olaylarının her birinden sonra hareket ekseni 1’den 0’a döndü.",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "tests/roadmap.mjs#T06",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -171,7 +171,7 @@
       "owner": "Grafik",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -191,7 +191,7 @@
       "owner": "Arayüz",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -211,7 +211,7 @@
       "owner": "Ses",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -231,7 +231,7 @@
       "owner": "Performans",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -251,7 +251,7 @@
       "owner": "Dağıtım",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
@@ -271,7 +271,7 @@
       "owner": "Sürüm sorumlusu",
       "browser": {
         "status": "blocked",
-        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "testedAt": "2026-12-13T13:12:25.576234+00:00",
         "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
         "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
         "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",

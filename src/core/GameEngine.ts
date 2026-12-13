@@ -17,10 +17,11 @@ export const FIXED_DT=1/60
 export const districtAt=(x:number)=>districtOf(block(x))
 const fronts=[0,1,0,-1,0,1]
 const weights=[.12,.3,.4,.9,.15,.6,.8,.1,.1,.45,.5,2,3,1.5,2,.6]
+const newMini=(type=-1)=>({type,time:0,hits:0,last:-1,combo:0,target:0})
 function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
- return {version:3,catDecision:0,visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
+ return {version:3,mini:newMini(),catDecision:0,visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
  journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
@@ -29,6 +30,11 @@ function fresh(origin=0,seed=1){
 function validRun(p:ReturnType<typeof fresh>){
  const count=(n:number)=>Number.isSafeInteger(n)&&n>=0
  const percent=(n:number)=>n>=0&&n<=100
+ const m=p.mini
+ if(![-1,0,9,10,11,12].includes(m.type)||m.time<0||m.time>=(m.type?8:12)||
+    !Number.isInteger(m.last)||m.last< -1||m.last>Math.floor(m.time/(m.type?1:1.2))||
+    !count(m.hits)||m.hits>m.last+1||!count(m.combo)||m.combo>m.hits||
+    (m.type>=0&&(p.ended||p.time>=1320)))return false
  return [0,1,2].includes(p.catDecision)&&count(p.seed)&&p.seed>0&&p.seed<=99999&&count(p.origin)&&p.origin<4&&
    count(p.day)&&p.day>0&&p.x>=-5&&p.x<=STREET_END&&p.time>=360&&(p.ended?p.time===1380:p.time<=1320)&&
    count(p.event)&&p.event<=4&&count(p.card)&&p.card<nights.length&&percent(p.docs)&&
@@ -142,7 +148,7 @@ export class GameEngine{
    return (Math.abs(delta)<1.55?'◆ Teslim et':delta<0?'← Teslimat':'Teslimat →')+' · '+buildings[target]
  }
  axis=0;speed=0;notice='';noticeTime=0;glow=0;panel='';revision=0
- mini={type:0,time:0,hits:0,last:-1,combo:0,target:0}
+ get mini(){return this.p.mini}
  sound=(name:string)=>{}
  get zone(){return block(this.p.x)}
  get offset(){return this.p.x-this.zone*12}
@@ -186,7 +192,19 @@ export class GameEngine{
  if(this.meta.wins)this.p.bag[2]++
  this.go('PLAYING');this.tell('İskele’de çiçekçi Lale kedisini arıyor. Kapıda Konuş’u seç.')
  }
- resume(){if(!this.canContinue)return;this.accumulator=this.autosave=0;this.street=new StreetLife();this.traffic=new Traffic();this.p=structuredClone(this.saved);this.syncService();this.p.discovered[this.district]=true;this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':'PLAYING')}
+ resume(){
+   if(!this.canContinue)return
+   this.accumulator=this.autosave=0
+   this.street=new StreetLife();this.traffic=new Traffic()
+   this.p=structuredClone(this.saved)
+   this.syncService()
+   this.p.discovered[this.district]=true
+   this.go(this.p.ended?'DAY_SUMMARY':this.p.time>=1320?'NIGHT_EVENT':this.mini.type>=0?'MINIGAME':'PLAYING')
+ }
+ checkpoint(){
+   if(this.state==='PLAYING')this.go('PAUSED')
+   if(['PAUSED','MINIGAME','BAG','SKILLS','BUILDING_MODAL','NIGHT_EVENT','DAY_SUMMARY'].includes(this.state))this.save()
+ }
  finish(win:boolean){
  this.meta.best=Math.max(this.meta.best,this.p.day)
  if(win)this.meta.wins++
@@ -277,6 +295,7 @@ export class GameEngine{
  if(m.type&&ok){this.p.bag[m.type]++;if(m.type===11&&this.p.bag[14])this.p.bag[14]--;this.xp(0,20)}
  if(!m.type){this.xp(1,m.hits*2);this.wear(11,10)}
  this.tell(m.type?(ok?items[m.type]+' onarıldı.':'Onarım tutmadı. Parçalar kullanıldı.'):m.hits+' doğru nota',ok)
+ this.p.mini=newMini()
  this.go('PLAYING');this.advance(m.type?40:30);this.save()
  }
  return
@@ -306,7 +325,7 @@ export class GameEngine{
  }
  launch(type:number){
  if(![0,9,10,11,12].includes(type)||this.state==='MINIGAME'||this.p.ended)return
- this.mini={type,time:0,hits:0,last:-1,combo:0,target:0};this.go('MINIGAME');this.save()}
+ this.p.mini=newMini(type);this.go('MINIGAME');this.save()}
  get cursor(){return (this.mini.time%(this.mini.type?1:1.2))/(this.mini.type?1:1.2)}
  get width(){return this.mini.type?(this.level(0)>=2 ? 0.22:.15):(this.level(1)>=2 ? 0.2:.14)}
  tap(){
@@ -314,9 +333,10 @@ export class GameEngine{
  const m=this.mini,id=Math.floor(m.time/(m.type?1:1.2))
  if(m.last===id)return
  m.last=id
- if(Math.abs(this.cursor-.5)>this.width){m.combo=0;this.sound('miss');return}
+ if(Math.abs(this.cursor-.5)>this.width){m.combo=0;this.sound('miss');this.save();return}
  m.hits++;m.combo++;this.glow=.5;this.sound(m.type?'tap':'guitar')
  if(!m.type){const l=this.level(1),n=Math.floor((5+(l?2:0)+(l>=5?5:0)+m.combo)*(this.p.origin===1?1.5:1));this.money(n);this.stat(2,l>=3?2:1);this.tell('+₺'+n+'  ×'+m.combo,true)}
+ this.save()
  }
  get floristX(){return this.p.catDecision===1?-4.6:1}
  get markerX(){

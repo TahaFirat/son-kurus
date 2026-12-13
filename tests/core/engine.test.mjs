@@ -30,6 +30,71 @@ function visit(g,building,panel='door'){
   g.panel=panel
   g.go('BUILDING_MODAL')
 }
+test('Tamir kesilince parçalar ikinci kez harcanmaz, ürün bir kez verilir',()=>{
+  const g=game()
+  g.p.bag[5]=g.p.bag[6]=1
+  g.panel='work'
+  g.go('BUILDING_MODAL')
+  g.choices()[0][1]()
+  assert.equal(g.state,'MINIGAME')
+  for(let i=0;i<30;i++)g.tick(FIXED_DT)
+  g.tap()
+  const next=new GameEngine()
+  next.resume()
+  assert.equal(next.state,'MINIGAME')
+  assert.deepEqual(next.mini,g.mini)
+  next.tap()
+  assert.equal(next.mini.hits,1)
+  for(let i=1;i<=450;i++){
+    next.tick(FIXED_DT)
+    if(i===60||i===120)next.tap()
+  }
+  const done=new GameEngine()
+  done.resume()
+  assert.equal(done.state,'PLAYING')
+  assert.deepEqual(done.p.bag.slice(5,10),[0,0,0,0,1])
+  assert.equal(done.p.time,400)
+})
+test('Sekme kapanırken konum, müzik süresi ve kazanç korunur',()=>{
+  const g=game()
+  g.axis=1
+  g.tick(.05)
+  g.checkpoint()
+  assert.equal(g.state,'PAUSED')
+  const next=new GameEngine()
+  next.resume()
+  assert.ok(next.p.x>0)
+  assert.equal(next.p.x,g.p.x)
+  next.launch(0)
+  for(let i=0;i<36;i++)next.tick(FIXED_DT)
+  next.tap()
+  next.tick(.05)
+  next.checkpoint()
+  const back=new GameEngine()
+  back.resume()
+  assert.equal(back.state,'MINIGAME')
+  assert.deepEqual(back.mini,next.mini)
+  back.tap()
+  assert.equal(back.p.cash,next.p.cash)
+  assert.equal(back.mini.hits,1)
+})
+test('Eski kayıt mini oyun olmadan açılır, hatalı isabet sayısı kaydı bozmaz',()=>{
+  const old=game().p
+  delete old.mini
+  const key='sonkurus.1.run'
+  storage.set(key,JSON.stringify(old))
+  const next=new GameEngine()
+  next.resume()
+  assert.equal(next.state,'PLAYING')
+  next.launch(9)
+  next.mini.hits=99
+  const bad=JSON.stringify(next.p)
+  storage.set(key,bad)
+  const broken=new GameEngine()
+  broken.checkpoint()
+  assert.ok(broken.unreadable&&!broken.canContinue)
+  assert.equal(storage.get(key),bad)
+})
 test('Eski kayıtta eşya, öykü ve bakiye korunur',()=>{
   const g=game()
   const old=structuredClone(g.p)

@@ -11,7 +11,9 @@
     "test:package": "python -B -m unittest test_package",
     "test:qa": "python -B -m unittest test_qa && python -B qa.py",
     "qa:record": "python -B qa.py --record",
-    "release": "npm run build && npm test && python -B -m unittest test_api_smoke test_static_assets test_package test_qa && npm run preview:release && npm run test:release && python -B qa.py --release",
+    "test:rollback": "python -B -m unittest test_rollback && python -B rollback.py",
+    "rollback:stage": "python -B rollback.py --stage",
+    "release": "npm run build && npm test && python -B -m unittest test_api_smoke test_static_assets test_package test_qa && npm run test:rollback && npm run preview:release && npm run test:release && python -B qa.py --release",
     "preview": "vite preview --host 127.0.0.1 --configLoader native",
     "test": "node tests/core/engine.test.mjs && node tests/content/world_data.spec.mjs && node tests/smoke.mjs",
     "test:integration": "npm run build && python -B -m unittest test_api_smoke test_static_assets"

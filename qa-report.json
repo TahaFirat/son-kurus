@@ -1,0 +1,289 @@
+{
+  "release": "1.0.0-bcef8e985e9fce90",
+  "packageSha256": "05570846448ea2278cde1848f03bba53fc7b904ab6e5c7b3019d086a98ca11a2",
+  "sourceSha256": "cff6af105e5ddde2433f8ea3388fd7a0587f0fb227583cb62654fecdb8839fb3",
+  "tests": [
+    {
+      "id": "T01",
+      "expected": "İki temiz profilde İskele’de Lale ile ilk konuşmaya önceki ilerleme taşınmadan ulaşılır.",
+      "owner": "QA",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked",
+      "engine": {
+        "status": "passed",
+        "observed": "İki temiz profilde de Lale iki seçenek sundu. Defter başlangıçta boştu.",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "tests/roadmap.mjs#T01",
+        "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
+      }
+    },
+    {
+      "id": "T02",
+      "expected": "Hızlı çift onay tek karar üretir ve sonraki ekranı geçmez.",
+      "owner": "Oyun mantığı",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked",
+      "engine": {
+        "status": "passed",
+        "observed": "Her iki dalda da üç ardışık çağrı tek karar ve tek defter girdisi üretti. Sokak açık kaldı.",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "tests/roadmap.mjs#T02",
+        "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
+      }
+    },
+    {
+      "id": "T03",
+      "expected": "Tekir’in yerini söyleme ve saklama dallarında defter, Lale’nin konumu ve konuşması uyuşur.",
+      "owner": "Oyun mantığı",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked",
+      "engine": {
+        "status": "passed",
+        "observed": "Yer söylendiğinde Lale durakta, söylenmediğinde kapıdaydı. Defter ve ikinci konuşma iki konumla da eşleşti.",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "tests/roadmap.mjs#T03",
+        "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
+      }
+    },
+    {
+      "id": "T04",
+      "expected": "Sekme kapatılıp açılınca konum, saat, karar, defter ve çanta korunur. Sonraki etkileşim çalışır.",
+      "owner": "Kayıt",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked",
+      "engine": {
+        "status": "passed",
+        "observed": "Yeni motor örneğinde iki dalın da konum, saat, karar, defter ve çantası korundu. Lale ile karar tekrarlanmadan konuşuldu.",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "tests/roadmap.mjs#T04",
+        "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
+      }
+    },
+    {
+      "id": "T05",
+      "expected": "Eksik ve okunamayan kayıt uygulanmaz. Sağlam kopyayla yeniden denenebilir.",
+      "owner": "Kayıt",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked",
+      "engine": {
+        "status": "passed",
+        "observed": "Okunamayan ve bakiyesi eksik kopyalar korunarak yeniden deneme sunuldu. Sağlam kopyada ilk karar geri geldi.",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "tests/roadmap.mjs#T05",
+        "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
+      }
+    },
+    {
+      "id": "T06",
+      "expected": "Sekme değişimi ve dokunma iptalinden sonra hareket durur. Yeni komut tek tepki üretir.",
+      "owner": "Giriş",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked",
+      "engine": {
+        "status": "passed",
+        "observed": "Yapay odak kaybı ve dokunma iptali olaylarının her birinden sonra hareket ekseni 1’den 0’a döndü.",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "tests/roadmap.mjs#T06",
+        "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
+      }
+    },
+    {
+      "id": "T07",
+      "expected": "Piksel, 2.5B ve 3B görünümlerde kontroller çalışır. Sunulan geçişte konum ve karar korunur.",
+      "owner": "Grafik",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked"
+    },
+    {
+      "id": "T08",
+      "expected": "390×844, 1366×768 ve 1920×1080 ölçülerinde en uzun diyalog ve defter okunur. Son seçenek ve kapatma erişilebilirdir.",
+      "owner": "Arayüz",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked"
+    },
+    {
+      "id": "T09",
+      "expected": "Üç etkileşim ve sekmeye dönüş turunda ortam sesi katlanmaz, sessiz tercih korunur.",
+      "owner": "Ses",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked"
+    },
+    {
+      "id": "T10",
+      "expected": "15 sn ısınma ve 3 × 60 sn rotada p95 ortancası en çok 33,3 ms olur. Bellek eğilimi kaydedilir ve sürekli artış araştırılır.",
+      "owner": "Performans",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked"
+    },
+    {
+      "id": "T11",
+      "expected": "Önbelleksiz açılışta kaynaklar gelir. Görsel kesintisi açıklanır veya yedek gösterilir. Erişim dönünce kayıt korunur.",
+      "owner": "Dağıtım",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked"
+    },
+    {
+      "id": "T12",
+      "expected": "Yükseltme ve izole geri dönüşte kayıt korunur. İlk yayında gerekçe ve aynı paketi yeniden kurma sonucu kaydedilir.",
+      "owner": "Sürüm sorumlusu",
+      "browser": {
+        "status": "blocked",
+        "testedAt": "2026-12-13T13:08:13.159095+00:00",
+        "evidence": "AgentRelay browser_navigate · MCP çağrısı onay gerektirdi, oturumda onay kapalıydı.",
+        "reason": "Yerel paket önizlemesine tarayıcı erişimi engellendi.",
+        "observed": "Gezinti başlamadı. Bu senaryoda tarayıcı davranışı gözlenemedi.",
+        "environment": {
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "Ölçülemedi",
+          "viewport": "Ölçülemedi",
+          "view": "Ölçülemedi"
+        }
+      },
+      "status": "blocked"
+    }
+  ]
+}

@@ -1,21 +1,21 @@
 {
-  "id": "goal_aa4d3bc1f3",
+  "id": "goal_16714c1b63",
   "projectId": "prj_9d69124ae3e3",
   "sessionId": "cht_0f3341054227",
-  "messageId": "msg_1203be9806d6",
+  "messageId": "msg_e5bcb7959ead",
   "mode": "goal",
-  "prompt": "oluşturudun md leri hatasız uygula",
+  "prompt": "kaldıgın yerden devamet",
   "status": "running",
-  "iteration": 1,
+  "iteration": 0,
   "maxIterations": 10,
   "maxDurationMs": 2700000,
   "maxCostUsd": 5,
-  "costUsd": 0.348452,
+  "costUsd": 0,
   "consecutiveFails": 0,
   "maxConsecutiveFails": 4,
   "untilCondition": null,
-  "lastGreenSha": "9f870164457d9a6e0dcdafea197dc314f2293a5d",
-  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓ (7 dosya)",
+  "lastGreenSha": null,
+  "lastEvidenceSummary": null,
   "steeringNotes": [],
   "items": [
     {
@@ -23,11 +23,9 @@
       "title": "Sürüm kimliği, hedef cihazlar, desteklenen görünümler ve test edilen paket eşleşiyor.",
       "description": "Sürüm kimliği, hedef cihazlar, desteklenen görünümler ve test edilen paket eşleşiyor. (Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
-      "passes": true,
-      "attempts": 1,
-      "expectCodeDeliverable": true,
-      "lastAgent": "codex",
-      "lastError": null
+      "passes": false,
+      "attempts": 0,
+      "expectCodeDeliverable": true
     },
     {
       "id": "G-02",
@@ -82,8 +80,8 @@
     "docs/04-ROADMAP.md",
     "docs/GERCEKCILIK_PLANI.md"
   ],
-  "startedAt": "2026-12-13T12:48:02.967Z",
-  "updatedAt": "2026-12-13T12:48:03.139Z",
+  "startedAt": "2026-12-13T12:54:48.044Z",
+  "updatedAt": "2026-12-13T12:54:48.044Z",
   "finishedAt": null,
   "errorMessage": null
 }

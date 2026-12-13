@@ -1,0 +1,74 @@
+{
+  "id": "goal_16714c1b63",
+  "mode": "goal",
+  "status": "running",
+  "iteration": 0,
+  "maxIterations": 10,
+  "costUsd": 0,
+  "maxCostUsd": 5,
+  "untilCondition": null,
+  "planFiles": [
+    "docs/01-RESEARCH.md",
+    "docs/02-ARCHITECTURE.md",
+    "docs/03-DESIGN-SPEC.md",
+    "docs/04-ROADMAP.md",
+    "docs/GERCEKCILIK_PLANI.md"
+  ],
+  "items": [
+    {
+      "id": "G-01",
+      "title": "Sürüm kimliği, hedef cihazlar, desteklenen görünümler ve test edilen paket eşleşiyor.",
+      "description": "Sürüm kimliği, hedef cihazlar, desteklenen görünümler ve test edilen paket eşleşiyor. (Kaynak: docs/04-ROADMAP.md)",
+      "sourceDoc": "docs/04-ROADMAP.md",
+      "passes": false,
+      "attempts": 0,
+      "expectCodeDeliverable": true
+    },
+    {
+      "id": "G-02",
+      "title": "Her testin sonucu, ortamı, beklenen ve gözlenen davranışı, kanıtı ve sorumlusu kayıtlı. Engelli ve kapsam dışı testlerin gerekçesi",
+      "description": "Her testin sonucu, ortamı, beklenen ve gözlenen davranışı, kanıtı ve sorumlusu kayıtlı. Engelli ve kapsam dışı testlerin gerekçesi var. (Kaynak: docs/04-ROADMAP.md)",
+      "sourceDoc": "docs/04-ROADMAP.md",
+      "passes": false,
+      "attempts": 0,
+      "expectCodeDeliverable": true
+    },
+    {
+      "id": "G-03",
+      "title": "Açılışı veya ilerlemeyi durduran, kayıt kaybettiren ya da zorunlu kontrolleri erişilemez kılan açık hata yok.",
+      "description": "Açılışı veya ilerlemeyi durduran, kayıt kaybettiren ya da zorunlu kontrolleri erişilemez kılan açık hata yok. (Kaynak: docs/04-ROADMAP.md)",
+      "sourceDoc": "docs/04-ROADMAP.md",
+      "passes": false,
+      "attempts": 0,
+      "expectCodeDeliverable": true
+    },
+    {
+      "id": "G-04",
+      "title": "Dağıtım adresinde temiz yükleme ve yenileme çalışıyor. Zorunlu kaynaklarda eksik dosya, boş yanıt veya yanlış içerik türü yok.",
+      "description": "Dağıtım adresinde temiz yükleme ve yenileme çalışıyor. Zorunlu kaynaklarda eksik dosya, boş yanıt veya yanlış içerik türü yok. (Kaynak: docs/04-ROADMAP.md)",
+      "sourceDoc": "docs/04-ROADMAP.md",
+      "passes": false,
+      "attempts": 0,
+      "expectCodeDeliverable": true
+    },
+    {
+      "id": "G-05",
+      "title": "Hata ekranları ve test kanıtları gizli anahtar, ham oyuncu kaydı veya çağrı yığını içermiyor.",
+      "description": "Hata ekranları ve test kanıtları gizli anahtar, ham oyuncu kaydı veya çağrı yığını içermiyor. (Kaynak: docs/04-ROADMAP.md)",
+      "sourceDoc": "docs/04-ROADMAP.md",
+      "passes": false,
+      "attempts": 0,
+      "expectCodeDeliverable": true
+    },
+    {
+      "id": "G-06",
+      "title": "Geri dönüş paketi, kayıt uyumluluğu, karar sorumlusu",
+      "description": "Geri dönüş paketi, kayıt uyumluluğu, karar sorumlusu (Kaynak: docs/04-ROADMAP.md)",
+      "sourceDoc": "docs/04-ROADMAP.md",
+      "passes": false,
+      "attempts": 0,
+      "expectCodeDeliverable": true
+    }
+  ],
+  "updatedAt": "2026-12-13T12:54:48.044Z"
+}

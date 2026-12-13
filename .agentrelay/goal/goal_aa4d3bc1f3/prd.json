@@ -1,8 +1,8 @@
 {
   "id": "goal_aa4d3bc1f3",
   "mode": "goal",
-  "status": "running",
-  "iteration": 1,
+  "status": "aborted",
+  "iteration": 2,
   "maxIterations": 10,
   "costUsd": 0.348452,
   "maxCostUsd": 5,
@@ -32,7 +32,7 @@
       "description": "Her testin sonucu, ortamı, beklenen ve gözlenen davranışı, kanıtı ve sorumlusu kayıtlı. Engelli ve kapsam dışı testlerin gerekçesi var. (Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
       "passes": false,
-      "attempts": 0,
+      "attempts": 1,
       "expectCodeDeliverable": true
     },
     {
@@ -72,5 +72,5 @@
       "expectCodeDeliverable": true
     }
   ],
-  "updatedAt": "2026-12-13T12:48:03.139Z"
+  "updatedAt": "2026-12-13T12:54:23.467Z"
 }

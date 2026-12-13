@@ -1,5 +1,6 @@
 import {streetLettering} from './StreetLettering.js'
-import {pawOffset,type Vehicle} from './Traffic.js'
+import {pawOffset,type Vehicle,type Walker} from './Traffic.js'
+import {CROSSING_OFFSET,hasCrossing} from '../data/StreetLayout.js'
 ﻿import type { PixelScreen } from './PixelScreen.js'
 import { BLOCK_COUNT, districtOf, districts, isStop, place, type GameEngine } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
@@ -24,6 +25,10 @@ export class PixelStreet {
   private time=0
   private axis=1
   private phase=0
+  private dogX=NaN
+  private dogDir=1
+  private ground=0
+  private visible:Walker[]=[]
   private camera=0
   private lookAhead=0
   private zoom=1
@@ -133,15 +138,15 @@ export class PixelStreet {
     const b=this.rect.bind(this)
     const palette=seed%3===1?['#522e48','#913c43','#c85436','#ee8343','#ffbf56']:
       ['#172835','#1e4345','#276059','#4a906a','#92b563']
-    b(x-5,y-38,7,43,ink)
-    b(x-4,y-36,4,39,'#734054')
+    b(x-5,y-30,7,35,ink)
+    b(x-4,y-28,4,31,'#734054')
     b(x-3,y-24,1,24,'#ac6459')
     for(let i=0;i<10;i++){
       b(x-4-i,y-20-i*2,4,5,ink)
       b(x+i,y-14-i*2,3,5,ink)
     }
     for(let j=0;j<22;j++){
-      const a=x+round(hash(j+seed*7)*23)-12,z=y-30-round(hash(j*3+7)*27)
+      const a=x+round(hash(j+seed*7)*20)-10,z=y-24-round(hash(j*3+7)*13)
       const r=5+round(hash(j+14)*6)
       for(let v=-r;v<=r;v++){
         const n=round(Math.sqrt(r*r-v*v))
@@ -173,7 +178,7 @@ export class PixelStreet {
     }
   }
 
-  private shop(x:number,y:number,i:number,kind:number,night:boolean){
+  private shop(x:number,y:number,i:number,kind:number,night:boolean,showDistrict:boolean){
     const b=this.rect.bind(this),accent=trim[kind],c=this.c
     const area=districtOf(i)
     const top=y-105-Math.floor(hash(i)*21)
@@ -236,12 +241,10 @@ export class PixelStreet {
     b(x-79,y-69,158,69,ink)
     b(x-76,y-66,152,62,accent)
     b(x-73,y-64,146,16,ink)
-    b(x-70,y-62,140,1,accent)
+    b(x-70,y-64,140,1,accent)
     c.font='700 11px "Pixelify Sans", monospace'
     c.textAlign='center'
     c.fillStyle=cream
-    b(x-70+Math.floor((this.time*21+i*8)%132),y-62,8,1,cream)
-    c.fillStyle=Math.sin(this.time*3+i)>.96?gold:cream
     streetLettering(c,buildings[kind],x,y-52,134)
     b(x-15,y-47,30,47,ink)
     b(x-12,y-43,24,42,'#644055')
@@ -283,15 +286,14 @@ export class PixelStreet {
       b(x+k,z,1,1,ink)
       if(k%14===0){b(x+k,z,1,3,ink);b(x+k-1,z+3,3,3,cream);this.glow(x+k,z+4,8)}
     }
-    b(x+65,y-58,3,62,ink)
-    b(x+62,y-1,9,5,ink)
-    b(x+61,y-66,11,13,ink)
-    b(x+63,y-64,7,8,cream)
-    b(x+59,y-68,15,3,ink)
-    this.glow(x+66,y-60,24)
+    b(x+76,y-58,3,62,ink)
+    b(x+73,y-1,9,5,ink)
+    b(x+72,y-66,11,13,ink)
+    b(x+74,y-64,7,8,cream)
+    b(x+70,y-68,15,3,ink)
+    this.glow(x+77,y-60,24)
     if(!isStop(i)&&area!==3)this.tree(x-72,y,i)
     if(isStop(i)){
-      // Durak tabelası, bank ve geçit aynı dünya koordinatında.
       b(x-74,y-32,2,39,ink)
       b(x-82,y-36,21,17,ink)
       b(x-81,y-35,19,15,'#33619c')
@@ -301,16 +303,18 @@ export class PixelStreet {
       b(x-69,y-5,13,3,detail)
       b(x-67,y-2,2,7,ink)
       b(x-59,y-2,2,7,ink)
-      const height=this.canvas.height-y-17
-      for(let k=0;k<8;k++)b(x-70-k,y+18+k*height/8,25+k*2,Math.max(2,Math.floor(height/14)),'#e2dfce77')
     }
-    const street=streetNames[area]
-    const plaque=street.length*6+7
-    b(x+66-plaque,y-49,plaque,13,ink)
-    b(x+67-plaque,y-48,plaque-2,11,detail)
-    c.font='700 8px "Pixelify Sans", monospace'
-    c.fillStyle=ink
-    streetLettering(c,street,x+66-round(plaque/2),y-38,plaque-4)
+    if(hasCrossing(i)){
+      const height=this.canvas.height-y-17
+      for(let k=0;k<8;k++)b(x+CROSSING_OFFSET*14-12-k,y+18+k*height/8,25+k*2,Math.max(2,Math.floor(height/14)),'#e2dfce77')
+    }
+    if(showDistrict){
+      const street=streetNames[area],plaque=street.length*6+9
+      b(x+69-plaque,y-89,plaque,16,ink)
+      b(x+70-plaque,y-88,plaque-2,13,detail)
+      c.fillStyle=ink
+      streetLettering(c,street,x+69-round(plaque/2),y-78,plaque-4)
+    }
     b(x-56,y-12,18,17,ink)
     b(x-54,y-8,14,11,'#357079')
     b(x-57,y-13,20,3,'#568a86')
@@ -328,14 +332,15 @@ export class PixelStreet {
       else b(x+41,y-h-6,12,6,'#c84b42')
     }
   }
-  private person(x:number,y:number,dir:number,step:number,coat:string,variant=0){
+  private person(x:number,y:number,dir:number,step:number,coat:string,variant=0,flowers=false){
     const c=this.c,b=this.rect.bind(this)
     c.save()
     c.translate(round(x),round(y))
     c.scale(dir,1)
-    b(-10,-1,21,2,'#110f24aa')
+    b(-10,-1,21,2,'#110f2499')
+    b(-7,0,16,2,'#110f2466')
     for(const s of [-1,1]){
-      const dx=round(s*(3+step*3.4)),rise=round(Math.max(0,-step*s)*2)
+      const dx=round(s*(2.5+step*3.5)),rise=round(Math.max(0,-step*s)*2)
       b(s*2-2,-11,5,6,ink)
       b(dx-2,-7-rise,5,6,ink)
       b(dx-1,-7-rise,2,4,s===1?'#474563':'#33354d')
@@ -362,7 +367,24 @@ export class PixelStreet {
       const hair=['#402b39','#6c4351','#b58762','#28273c'][variant%4]
       b(-6,-30,13,5,hair)
       b(-6,-27,4,variant%3?6:11,hair)
-      if(variant%2)b(-7,-31,14,3,slate)
+      if(variant%3===1){
+        b(-6,-32,11,4,coat)
+        b(-7,-29,15,2,ink)
+        b(-5,-31,6,1,'#ffffff45')
+      }else if(variant%3===2){
+        b(-6,-31,8,4,hair)
+        b(-7,-28,4,8,hair)
+        b(1,-26,6,1,ink)
+        b(3,-25,3,1,slate)
+      }else if(!flowers){
+        b(-6,-30,12,3,'#cec1b3')
+        b(-6,-27,4,5,'#a78c86')
+        b(0,-23,7,3,hair)
+      }
+      if(variant%2){
+        b(-7,-21,14,2,variant%4===1?'#fac872':'#8ed4c0')
+        b(-5,-19,3,6,variant%4===1?'#bc6345':'#428583')
+      }
     }else{
       b(-11,-19,6,11,ink)
       b(-10,-18,4,9,'#8b4c44')
@@ -389,7 +411,7 @@ export class PixelStreet {
     b(arm,-17,4,6,variant?'#374261':'#276376')
     b(arm,-17,3,1,variant?'#626589':'#62bba5')
     b(arm,-10,4,2,'#d38b57')
-    if(variant===6){
+    if(flowers){
       b(5,-16,3,7,'#296052')
       for(let j=0;j<3;j++){
         b(4+j*2,-18+j%2*2,3,3,j===1?cream:'#d94966')
@@ -398,6 +420,74 @@ export class PixelStreet {
     }
     c.restore()
   }
+  // Kaldırım ve geçit aynı ayak noktasını kullanır. Yalnızca geçitte derinlik değişir.
+  private feet(w:Walker){
+    const lane=this.ground+5+w.lane*4
+    return round(lane+(this.canvas.height-3-lane)*w.depth)
+  }
+  walkerAt(horizontal:number,vertical:number,g:GameEngine){
+    const x=this.worldX(horizontal),y=vertical*this.canvas.height
+    for(let i=this.visible.length-1;i>=0;i--){
+      const w=this.visible[i],dy=this.feet(w)-y
+      if(!w.crossing&&Math.abs(w.x-x)*14<=9&&dy>=0&&dy<=(g.helper===w?51:32))return w.id
+    }
+  }
+  private umbrella(x:number,y:number,dir:number,color:string){
+    const b=this.rect.bind(this)
+    b(x+6*dir,y-38,1,25,ink)
+    b(x+5*dir-1,y-14,3,2,'#c88054')
+    b(x-1,y-43,2,4,ink)
+    for(let k=0;k<5;k++){
+      const r=[5,10,13,15,17][k],top=y-41+2*k
+      b(x-r,top,r*2,3,ink)
+      b(x-r+1,top+1,r*2-2,2,color)
+      b(x-2-k,top+1,4+2*k,2,'#ffffff20')
+      b(x+r-5,top+1,4,2,'#251b3744')
+    }
+    b(x-17,y-31,34,1,ink)
+    for(const d of [-16,-6,5,15])b(x+d,y-30,2,1,ink)
+  }
+  private pedestrian(w:Walker,g:GameEngine){
+    const x=this.center+round(w.x*14),y=this.feet(w)
+    const talking=g.state==='BUILDING_MODAL'&&g.panel.startsWith('aid')&&g.helperId===w.id
+    const dir=talking?Math.sign(g.p.x-w.x)||w.dir:w.dir
+    this.person(x,y,dir,!talking&&w.moving?Math.sin(w.phase):0,trim[(w.id+3)%7],w.id+1)
+    if(g.weather&&w.id%3===1)this.umbrella(x,y,dir,w.id%2?'#545178':'#973852')
+  }
+  private hint(g:GameEngine,px:number){
+    const b=this.rect.bind(this),helper=g.helper
+    const x=this.center+round((helper?.x??0)*14)
+    const marker=g.markerX
+    if(marker!==null&&(!helper||Math.abs(helper.x-marker)>1.55)){
+      const point=this.center+round(marker*14)
+      for(let k=0;k<6;k++){
+        b(point-5+k,this.ground-44+k,11-2*k,1,ink)
+        if(k>0&&k<5)b(point-4+k,this.ground-44+k,9-2*k,1,'#ffd166')
+      }
+    }
+    if(!helper)return
+    const top=this.ground-47
+    b(x-7,top,15,9,ink)
+    b(x-6,top+1,13,7,'#91edc2')
+    const tail=x+(px<x?-3:3)
+    b(tail-2,top+8,4,3,ink)
+    b(tail-1,top+8,2,2,'#91edc2')
+    for(let dot=-1;dot<=1;dot++)b(x+dot*4-1,top+4,2,1,ink)
+  }
+  private companion(worldX:number,y:number,dt:number){
+    const b=this.rect.bind(this)
+    if(!Number.isFinite(this.dogX)||Math.abs(this.dogX-worldX)>100)this.dogX=worldX-this.axis*20
+    const gap=worldX-this.dogX
+    if(Math.abs(gap)>16)this.dogDir=Math.sign(gap)
+    const move=Math.max(0,Math.abs(gap)-16)
+    this.dogX+=Math.sign(gap)*Math.min(move,dt*105)
+    const x=this.center+round(this.dogX)
+    b(x-6,y+1,13,7,'#b36a43')
+    b(x+this.dogDir*5-3,y-4,7,8,'#eb9955')
+    b(x+this.dogDir*5,y-5,3,4,ink)
+    for(const d of [-4,3])b(x+d,y+7,3,3,ink)
+  }
+
   private harbour(w:number,y:number){
     const b=this.rect.bind(this), t=this.time
     this.waterfront(w,y)
@@ -576,7 +666,7 @@ export class PixelStreet {
       this.glow(fire,y-8,38)
     }
     for(let i=first;!camp&&i<=last;i++){
-      if(i>=0&&i<BLOCK_COUNT)this.shop(center+i*168,y,i,place(i,p.seed),night)
+      if(i>=0&&i<BLOCK_COUNT)this.shop(center+i*168,y,i,place(i,p.seed),night,i===g.zone)
     }
     if(!camp){
       // Kıyı korkulukları yürünebilir caddenin sınırını gösterir.
@@ -593,76 +683,53 @@ export class PixelStreet {
         }
       }
     }
-    this.pedestrianCount=0
-    const helper=g.helper
-    for(let j=0;!camp&&!menu&&j<g.street.walkers.length;j++){
-      const walker=g.street.walkers[j]
-      const x=round(walker.x*14)+center
-      if(x< -24||x>w+24)continue
-      this.pedestrianCount++
-      // Move into the back lane when passing someone. Never discard a nearby sprite.
-      const gap=Math.min(Math.abs(walker.x-p.x),Math.abs(walker.x-g.floristX))
-      const sideStep=Math.max(0,1-gap/1.7)*(1-walker.depth)
-      const ground=y+2+round(walker.depth*(h-y-8)-sideStep*13)
-      this.person(x,ground,walker.dir,walker.pause>0&&!walker.crossing?0:Math.sin(walker.phase),trim[(j+3)%7],j+1)
-      const umbrella=g.weather&&j%3===1
-      if(umbrella){
-        b(x+6,ground-37,1,22,ink)
-        for(let k=0;k<4;k++)b(x-6-k*3,ground-38+k*2,12+k*6,2,j%4?slate:'#813750')
+    this.ground=y
+    const visible=this.visible
+    visible.length=0
+    if(!camp&&!menu){
+      const flower=center+round(g.floristX*14)
+      this.person(flower,y+3,p.x<g.floristX?-1:1,0,'#c58549',6,true)
+      for(const walker of g.street.walkers){
+        const x=round(walker.x*14)+center
+        if(x>=-24&&x<=w+24)visible.push(walker)
       }
-      if(helper===walker&&g.state==='PLAYING'){
-        const top=ground-(umbrella?50:44)
-        b(x-7,top,15,9,ink)
-        b(x-6,top+1,13,7,'#91edc2')
-        b(x-2,top+8,4,3,ink)
-        b(x-1,top+8,2,2,'#91edc2')
-        for(let dot=-1;dot<=1;dot++)b(x+dot*4-1,top+4,2,1,ink)
-      }
+      visible.sort((a,b)=>this.feet(a)-this.feet(b)||a.id-b.id)
     }
+    this.pedestrianCount=visible.length
+    let next=0
+    const drawThrough=(depth:number)=>{
+      while(next<visible.length&&this.feet(visible[next])<=depth)this.pedestrian(visible[next++],g)
+    }
+    drawThrough(y+12)
     if(Math.abs(g.speed)>.1)this.axis=Math.sign(g.speed)
     this.phase+=Math.abs(g.speed)*dt*2.7
-    if(!camp&&!menu){
-      const x=center+round(g.floristX*14)
-      this.person(x,y+4-round(Math.max(0,1-Math.abs(g.floristX-p.x))*8),1,0,'#c58549',6)
-
-      if(g.markerX!==null){
-        const x=center+round(g.markerX*14)
-        for(let k=0;k<6;k++){
-          b(x-5+k,y-36+k,11-2*k,1,ink)
-          if(k>0&&k<5)b(x-4+k,y-36+k,9-2*k,1,'#ffd166')
-        }
-      }
-    }
-    const px=center+(menu?-29:p.x*14)
+    const px=center+round(menu?-29:p.x*14)
     if(!menu&&g.walkingTo!==null){
       const point=Math.max(8,Math.min(w-8,center+g.walkingTo*14))
       for(let i=0;i<5;i++){
-        b(point-i,y+10-i,2*i+1,1,ink)
-        if(i>0)b(point-i+1,y+10-i,2*i-1,1,'#80efbe')
+        b(point-i,y+13-i,2*i+1,1,ink)
+        if(i>0)b(point-i+1,y+13-i,2*i-1,1,'#80efbe')
       }
     }
-    this.person(px,y+10,this.axis,Math.abs(g.speed)>.1?Math.sin(this.phase):0,'#36777c')
-    if(!menu&&p.dog){
-      const x=px-this.axis*19
-      b(x-6,y+1,13,7,'#b36a43')
-      b(x+this.axis*5-3,y-4,7,8,'#eb9955')
-      b(x+this.axis*5,y-5,3,4,ink)
-      for(const d of [-4,3])b(x+d,y+7,3,3,ink)
-    }
-    if(!menu&&p.umbrella&&g.weather){
-      b(px+7,y-33,1,23,ink)
-      for(let i=0;i<5;i++)b(px-8-i*3,y-34+i*2,16+i*6,2,'#bc4857')
-    }
+    if(!camp)this.cat(g,center,y+10)
+    if(!menu&&p.dog)this.companion(p.x*14,y+2,dt)
+    else this.dogX=NaN
+    const feet=y+12
+    this.person(px,feet,this.axis,Math.abs(g.speed)>.1?Math.sin(this.phase):0,'#36777c')
+    if(!menu&&p.umbrella&&g.weather)this.umbrella(px,feet,this.axis,'#bc4857')
     if(!camp){
-      this.cat(g,center,y+6)
       const road=h-y-16
       for(let i=-1;i<=w/52;i++)b(i*52+center%52,y+16+road*.5,24,1,'#c1a68177')
+      const cars=g.traffic.cars
       for(const dir of [-1,1]){
-        const ground=Math.min(h-2,round(y+16+road*(dir<0 ? 0.48:.89)))
-        for(const v of g.traffic.cars)if(!menu&&v.active&&v.direction===dir){
-          this.vehicle(v,center,v===g.traffic.cars.at(-1)?y+42:ground,night||menu,g.traffic.wetness>.1||menu)
+        const ground=Math.min(h-2,round(y+16+road*(dir<0?.48:.89)))
+        drawThrough(ground)
+        for(const v of cars)if(!menu&&v.active&&v.direction===dir){
+          this.vehicle(v,center,v===cars.at(-1)?Math.min(h-2,y+46):ground,night,g.traffic.wetness>.1)
         }
       }
+      drawThrough(h)
+      if(g.state==='PLAYING')this.hint(g,px)
     }
     if(!menu){
       const dusk=Math.max(0,Math.min(1,(p.time-1035)/135,(p.time-360)/60))

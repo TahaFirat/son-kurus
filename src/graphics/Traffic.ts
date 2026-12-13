@@ -1,4 +1,5 @@
 ﻿export type VehicleType='car'|'taxi'|'van'|'bus'|'minibus'
+import {BLOCK_COUNT,CROSSING_OFFSET,hasCrossing} from '../data/StreetLayout.js'
 export interface Vehicle {
   active:boolean
   direction:number
@@ -154,14 +155,19 @@ export function pawOffset(phase:number,leg:number){
 
 export const WALKER_COUNT=36
 export const HELP_RANGE=3.2
+const WALKER_SPACE=2.35
+const laneFor=(dir:number)=>dir>0?0:1
+export type Walker=StreetLife['walkers'][number]
 export class StreetLife {
   readonly cats=Array.from({length:6},(_,i)=>({
     x:i*60-3.95,home:i*60-3.95,dir:1,phase:0,lift:0,activity:'dinleniyor',jump:0,
     jumpStart:0,landing:0,hunger:.16,curiosity:.4+i*.06
   }))
-  readonly walkers=Array.from({length:WALKER_COUNT},(_,i)=>({
-    id:i,x:i===0?-2:i*10,crossing:0,depth:0,dir:i%2||i===0?1:-1,pace:1+i%5*.14,phase:i,pause:i===0?4:0,target:i===0?-2:i*10
-  }))
+  readonly walkers=Array.from({length:WALKER_COUNT},(_,id)=>{
+    const dir=id%2||id===0?1:-1,x=id===0?-2:id*10
+    return {id,x,dir,lane:laneFor(dir),crossing:0,depth:0,pace:1+id%5*.14,phase:id,
+      pause:id===0?4:0,target:x,stop:-1,moving:false,waited:0}
+  })
   time=0
 
   closest(x:number,asked:readonly boolean[],range=Infinity){
@@ -174,32 +180,66 @@ export class StreetLife {
     return nearest
   }
 
+  private chooseStop(w:Walker,cars:Vehicle[]){
+    const current=w.stop<0?Math.round(w.x/12):w.stop
+    if(w.dir>0&&w.stop>=0&&hasCrossing(current)){
+      const busy=cars.some(v=>v.active&&Math.abs(w.x-v.x)<v.length/2+2+v.velocity*v.velocity/5)
+      if(busy&&w.waited<4){
+        w.waited+=.5
+        w.pause=.5
+        return
+      }
+      if(!busy)w.crossing=6
+      w.waited=0
+    }
+    if(current+w.dir<0||current+w.dir>=BLOCK_COUNT){
+      if(this.walkers.some(o=>o.dir!==w.dir&&Math.abs(o.x-w.x)<WALKER_SPACE))return
+      w.dir=-w.dir
+    }
+    // İki yönde yürüyenler farklı vitrinlerde durur.
+    w.pause=w.stop<0||w.crossing?0:.8+(w.id+current)%4*.55
+    w.stop=current+w.dir
+    const offset=w.stop===0?-2.35:w.stop===BLOCK_COUNT-1?3:
+      hasCrossing(w.stop)&&w.dir>0?CROSSING_OFFSET:w.dir*(1.4+w.id%3*.42)
+    w.target=w.stop*12+offset
+  }
+
+  private stepWalker(w:Walker,dt:number,player:number,weather:number,cars:Vehicle[]){
+    w.moving=false
+    if(w.crossing>0){
+      w.crossing=Math.max(0,w.crossing-dt)
+      w.depth=1-Math.abs(w.crossing/3-1)
+      w.phase+=dt*6
+      w.moving=true
+      return
+    }
+    const turn=laneFor(w.dir)-w.lane
+    w.lane+=Math.sign(turn)*Math.min(Math.abs(turn),dt*1.7)
+    if(w.pause>0){
+      w.pause=Math.max(0,w.pause-dt)
+      if(w.waited||Math.abs(w.x-player)>1.3)return
+      w.pause=0
+    }
+    if(w.target===w.x){
+      this.chooseStop(w,cars)
+      return
+    }
+    const distance=Math.abs(w.target-w.x)
+    let step=Math.min(distance,w.pace*dt*(weather===1?1.08:weather>=2?.84:1))
+    for(const other of this.walkers){
+      if(other.dir!==w.dir)continue
+      const ahead=(other.x-w.x)*w.dir
+      if(ahead>0)step=Math.min(step,ahead-WALKER_SPACE)
+    }
+    if(step<=1e-8)return
+    w.x=step===distance?w.target:w.x+w.dir*step
+    w.phase+=step*4.1
+    w.moving=true
+  }
+
   update(dt:number,player:number,trust:number,weather:number,cars:Vehicle[]){
     this.time+=dt
-    for(const w of this.walkers){
-      if(w.crossing>0){
-        w.crossing=Math.max(0,w.crossing-dt)
-        w.depth=1-Math.abs(w.crossing/3-1)
-        w.phase+=dt*6
-        continue
-      }
-      if(w.pause>0){w.pause-=dt;continue}
-      if(Math.abs(w.x-w.target)<.03){
-        if(w.x>=344)w.dir=-1
-        if(w.x<=0)w.dir=1
-        if(w.x>1&&Math.round(w.x/12)%5===2){
-          const unsafe=cars.some(v=>v.active&&Math.abs(w.x-v.x)<v.length/2+2+v.velocity*v.velocity/5)
-          if(unsafe){w.pause=.4;continue}
-          w.crossing=6
-        }
-        w.target=Math.round(w.x/12)*12+w.dir*12
-        w.pause=1+w.pace
-        continue
-      }
-      const distance=w.target-w.x
-      w.x+=Math.sign(distance)*Math.min(Math.abs(distance),w.pace*dt)
-      w.phase+=w.pace*dt*5
-    }
+    for(const w of this.walkers)this.stepWalker(w,dt,player,weather,cars)
     for(const cat of this.cats){
       const noise=cars.find(v=>v.active&&v.velocity>5&&Math.abs(v.x-cat.x)<5)
       const cycle=(this.time+cat.home+4)%24

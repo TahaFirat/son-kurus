@@ -1,15 +1,12 @@
 import {StreetLife,Traffic,waitForBus,WALKER_COUNT,HELP_RANGE} from '../graphics/Traffic.js'
 ﻿import {buildings,events,items,nights} from '../data/GameContent.js'
 import {read,write,runStatus,retryWrites,storageOK} from './SaveManager.js'
+import {districts,DISTRICT_SIZE,BLOCK_COUNT,isStop,STREET_END} from '../data/StreetLayout.js'
 export type State='MENU'|'ORIGIN_SELECT'|'PLAYING'|'BUILDING_MODAL'|'MINIGAME'|'NIGHT_EVENT'|'DAY_SUMMARY'|'GAME_OVER'|'VICTORY'|'PAUSED'|'BAG'|'SKILLS'|'STORIES'|'SETTINGS'
 export const clamp=(n:number,max=100)=>Math.min(max,Math.max(0,n))
-export const districts=['İskele','Çarşı','Hanlar','Atölyeler','Yokuş','Son Durak'] as const
-export const DISTRICT_SIZE=5
-export const BLOCK_COUNT=districts.length*DISTRICT_SIZE
+export {districts,DISTRICT_SIZE,BLOCK_COUNT,isStop,STREET_END}
 export const districtOf=(zone:number)=>Math.floor(zone/DISTRICT_SIZE)
-export const isStop=(zone:number)=>Number.isInteger(zone)&&zone>=0&&zone<BLOCK_COUNT&&(zone%DISTRICT_SIZE===0||zone%DISTRICT_SIZE===3)
 export const FARE=6
-export const STREET_END=(BLOCK_COUNT-1)*12+5
 export const block=(x:number)=>clamp(Math.round(x/12),BLOCK_COUNT-1)
 export function place(i:number,seed:number){return (i*(seed%2?3:5)+seed)%7}
 export function clock(t:number){return [Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':')}
@@ -22,7 +19,7 @@ function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
  return {version:3,mini:newMini(),catDecision:0,asked:Array<boolean>(WALKER_COUNT).fill(false),visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
- journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
+ shared:Array<boolean>(WALKER_COUNT).fill(false),journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
  xp:[0,0,0,0],base:[0,0,0,0],earned:0,searched:Array<boolean>(BLOCK_COUNT).fill(false),event:0,card:0,met:false,summary:'',ended:false}
@@ -83,28 +80,77 @@ export class GameEngine{
  get helper(){
    return this.street.closest(this.p.x,this.p.asked,HELP_RANGE)
  }
- get helperName(){
-   const names=['Sevgi','Mert','Aslı','Ferhat','Emine','Esra','Hasan','Yusuf','Gül','Elif','Eren','Can']
-   return names[this.helperId%names.length]
+ walkerName(id:number){
+   const names=['Sevgi','Mert','Aslı','Ferhat','Emine','Esra','Hasan','Yusuf','Gül','Elif','Eren','Can',
+     'Orhan','İpek','Pınar','Ozan','Ece','Zeki','Sevim','Bora','Emre','Melek','Derya','Nuri',
+     'Aylin','Erdem','Yasemin','Onur','Ömer','Yeşim','Uğur','Deniz','Murat','İrem','Selin','Kemal']
+   return names[id]
  }
- requestHelp(){
+ get helperName(){return this.walkerName(this.helperId)}
+ requestHelp(id?:number){
    if(this.state!=='PLAYING'||this.p.ended||this.p.time>=1320)return
-   const person=this.street.closest(this.p.x,this.p.asked)
-   if(!person){this.tell('Şu an konuşabileceğin biri yok. Daha sonra tekrar dene.');return}
+   const person=id===undefined?this.street.closest(this.p.x,this.p.asked):this.street.walkers[id]
+   if(!person||person.crossing||person.depth){this.tell('Şu an konuşabileceğin biri yok. Daha sonra tekrar dene.');return}
    if(Math.abs(person.x-this.p.x)>HELP_RANGE){
      this.walkTo(person.x)
      this.approaching=person.id
      return
    }
    this.helperId=person.id
+   person.pause=Math.max(person.pause,1.6)
+   person.moving=false
    this.aidReply=''
+   this.aidReceipt=''
+   this.suggestedBlock=-1
    this.panel='aid'
    this.go('BUILDING_MODAL')
  }
- askFor(kind:'money'|'food'){
+ private conversationPartner(panel='aid'){
    const p=this.p,w=this.street.walkers[this.helperId]
-   if(this.state!=='BUILDING_MODAL'||this.panel!=='aid'||!w||p.asked[w.id]||w.crossing||w.depth||
-      Math.abs(w.x-p.x)>HELP_RANGE||p.ended||p.time>=1320||!['food','money'].includes(kind))return false
+   if(this.state!=='BUILDING_MODAL'||this.panel!==panel||!w||w.crossing||w.depth||
+      Math.abs(w.x-p.x)>HELP_RANGE||p.ended||p.time>=1320)return
+   return w
+ }
+ private finishConversation(reply:string,receipt:string,minutes:number){
+   this.aidReply=reply
+   this.aidReceipt=receipt
+   this.record(this.helperName+' · '+receipt)
+   this.panel='aidResult'
+   this.revision++
+   this.advance(minutes)
+   this.save()
+   return true
+ }
+ get spareFood(){return this.p.bag.findIndex((n,i)=>i<3&&n>0)}
+ shareFood(){
+   const w=this.conversationPartner(),p=this.p,item=this.spareFood
+   if(!w||p.shared[w.id]||item<0)return false
+   p.bag[item]--
+   p.shared[w.id]=true
+   this.stat(2,3)
+   this.sound('tap')
+   return this.finishConversation('Sağ ol, ben de henüz bir şey yememiştim.','Bir '+items[item].toLocaleLowerCase('tr-TR')+' paylaştın.',2)
+ }
+ suggestedBlock=-1
+ askDirections(kind:number){
+   if(!this.conversationPartner('aidDirections')||!Number.isInteger(kind)||kind<0||kind>=buildings.length)return false
+   const p=this.p
+   let nearest=-1
+   for(let i=0;i<BLOCK_COUNT;i++){
+     if(place(i,p.seed)===kind&&(nearest<0||Math.abs(i*12-p.x)<Math.abs(nearest*12-p.x)))nearest=i
+   }
+   if(nearest<0)return false
+   const dx=nearest*12-p.x
+   const nearby=Math.abs(dx)<1.55
+   const way=nearby?'Hemen şu kapı.':(dx<0?'Sola':'Sağa')+' doğru '+Math.round(Math.abs(dx))+' metre yürü. '+(nearest+1)+'. blokta.'
+   const hours=kind===2?' Satış 20.00’de bitiyor.':kind===0?' Giriş 17.00 ile 21.00 arasında.':''
+   this.suggestedBlock=nearest
+   p.target=nearest
+   return this.finishConversation(way+hours,buildings[kind]+' · '+districts[districtOf(nearest)]+' · '+(nearest+1)+'. blok haritada işaretlendi.',1)
+ }
+ askFor(kind:'money'|'food'){
+   const p=this.p,w=this.conversationPartner()
+   if(!w||p.asked[w.id]||!['food','money'].includes(kind))return false
    // A passer-by's circumstances are stable for the day, including after reloading.
    const ticket=(p.seed*37+p.day*61+w.id*73)%101
    const busy=(p.time<540||p.time>1020&&p.time<1140)&&w.pace>1.3
@@ -112,7 +158,6 @@ export class GameEngine{
    const accepts=ticket<chance
    const amount=3+(ticket+w.id)%10
    const item=(w.id+p.day)%2
-   const name=this.helperName
    if(accepts&&kind==='money'&&!this.money(amount))return false
    p.asked[w.id]=true
    if(accepts&&kind==='food'){
@@ -125,14 +170,7 @@ export class GameEngine{
      this.aidReply=busy?'Kusura bakma, işe geç kalıyorum.':kind==='food'?'Yanımda yiyecek yok, üzgünüm.':'Bugün ben de zor durumdayım. Kusura bakma.'
    }
    const receipt=accepts?(kind==='money'?'₺'+amount+' aldın.':'Çantana bir '+items[item].toLocaleLowerCase('tr-TR')+' eklendi.'):'Yardım edemedi.'
-   this.record(name+' · '+receipt)
-   this.aidReceipt=receipt
-   w.pause=Math.max(w.pause,1.6)
-   this.panel='aidResult'
-   this.revision++
-   this.advance(2)
-   this.save()
-   return true
+   return this.finishConversation(this.aidReply,receipt,2)
  }
  aidReceipt=''
  pan=0
@@ -197,7 +235,8 @@ export class GameEngine{
  travelTime(zone:number){return this.busWait+4+Math.abs(this.zone-zone)*2}
  ride(zone:number){
    const p=this.p
-   if(this.state!=='PAUSED'||!isStop(this.zone)||!isStop(zone)||this.zone===zone)return false
+   const boarding=this.state==='BUILDING_MODAL'&&this.panel==='bus'&&this.site==='bus'
+   if((this.state!=='PAUSED'&&!boarding)||!isStop(this.zone)||!isStop(zone)||this.zone===zone)return false
    const minutes=this.travelTime(zone)
    if(p.ended||p.time+minutes>1320||!this.money(-FARE))return false
    const wait=this.busWait
@@ -372,6 +411,7 @@ export class GameEngine{
  const p=this.p
  if(!p.ended)return
  p.asked.fill(false)
+ p.shared.fill(false)
  p.relationshipBase=p.relationships.slice();p.spent=0;p.journal.fill('');p.summary=''
  p.day++;p.delivery=-1;p.time=360;p.ended=p.shift=p.free=p.tea=false;p.pet=p.earned=p.event=0;p.base=p.xp.slice();p.searched.fill(false);this.go('PLAYING')
  }
@@ -406,11 +446,11 @@ export class GameEngine{
  if(manual)this.stopWalking()
  if(this.approaching!==null){
    const w=this.street.walkers[this.approaching]
-   if(!w||w.crossing||w.depth||p.asked[w.id]){
+   if(!w||w.crossing||w.depth){
      this.stopWalking()
      this.tell('Yaya uzaklaştı. Başka birine yaklaşabilirsin.')
    }else if(Math.abs(w.x-p.x)<2){
-     this.requestHelp()
+     this.requestHelp(w.id)
      return
    }else this.walkingTo=w.x
  }
@@ -471,7 +511,11 @@ export class GameEngine{
      'Tekir’in yerini söyledim. Lale şimdi İskele’de ilk kapının solundaki durakta.',
      'Tekir’in yerini söylemedim. Lale İskele’de ilk kapıda bekliyor.'][this.p.catDecision]
  }
- get site(){return this.p.catDecision===1&&this.p.x< -3.6?'stop': Math.abs(this.offset)<1.55?'door':this.offset< -2.1?'bin':this.offset>2.1?['fire','bench','work'][this.zone%3]:''}
+ get site(){
+   if(this.p.catDecision===1&&this.p.x< -3.6)return 'stop'
+   if(isStop(this.zone)&&this.offset< -4.35)return 'bus'
+   return Math.abs(this.offset)<1.55?'door':this.offset< -2.1?'bin':this.offset>2.1?['fire','bench','work'][this.zone%3]:''
+ }
  companionActions():Action[]{
    const p=this.p,a:Action[]=[]
    if(p.bag[11])a.push(['Müzik yap',()=>{this.stat(4,this.level(1)>=4?-4:-10);this.launch(0)}])
@@ -486,6 +530,7 @@ export class GameEngine{
  const p=this.p,a:Action[]=[]
  const open=(id:string)=>{this.panel=id;this.go('BUILDING_MODAL')}
  if(this.site==='stop')a.push(['Lale ile konuş',()=>open('cat')])
+ if(this.site==='bus')a.push(['Otobüs seferleri',()=>open('bus')])
  if(this.site==='door')a.push([this.destination===this.building?'Teslim et':'Konuş',()=>open('door')])
 
  if(this.site==='bin'&&!p.searched[this.zone])a.push(['İNCELE',()=>{

@@ -2,8 +2,6 @@
 
 > Bu dosya 4 ajanın (Antigravity, Codex, GitHub Copilot, Evren DeepSeek) birbirini tamamlaması için otomatik senkronize edilir.
 
-- **2026-12-12T21:22:42.706Z** `[update]` **Codex → Tüm Takım**: `docs/03-DESIGN-SPEC.md` tamamlandı.
-  - Dosyalar: `docs/03-DESIGN-SPEC.md`
 - **2026-12-12T21:22:45.351Z** `[update]` **Sistem → Tüm Takım**: 🔀 4 izole worktree dalı sıfır çakışmayla ana dala birleştirildi.
 - **2026-12-12T21:22:45.595Z** `[update]` **Sistem → Tüm Takım**: ⚡ 4 ajan eşzamanlı çalıştı — ~347 sn zaman tasarrufu sağlandı.
 - **2026-12-12T21:22:45.782Z** `[complete]` **Sistem → Tüm Takım**: Tamamlandı (5 adım, 4 dosya güncellendi: docs/01-RESEARCH.md, docs/02-ARCHITECTURE.md, docs/03-DESIGN-SPEC.md, docs/04-ROADMAP.md).
@@ -68,3 +66,4 @@ oyunu tamamen gerçek dünya gibi yap threejs kullancaz
 - **2026-12-13T16:38:33.886Z** `[brief]` **Kullanıcı → Codex**: oyun içi buglar var karakterler falan kayboluyor ayrıca dilenme falan da gelsin diğer npc lerden  oyunu tamamen gerçekçi yap diyorum arayüzleri de pixel art yapar mısın ama yazı tipi anlaışılır olsun
 - **2026-12-13T16:50:05.765Z** `[complete]` **Codex → Tüm Takım**: `release-report.json, son-kurus-web.zip, src/core/GameEngine.ts` tamamlandı.
   - Dosyalar: `release-report.json`, `son-kurus-web.zip`, `src/core/GameEngine.ts`, `src/core/SaveManager.ts`, `src/graphics/PixelStreet.ts`, `src/graphics/Scene25D.ts`, `src/graphics/StreetCamera.ts`, `src/graphics/Traffic.ts`, `src/styles/ui.css`, `src/ui/Dialogue.ts`, `src/ui/UIManager.ts`, `test_package.py`, `tests/core/engine.test.mjs`, `tests/recovery.html`, `tests/release.html`, `tests/release.mjs`, `tests/smoke.mjs`
+- **2026-12-13T17:09:38.759Z** `[brief]` **Kullanıcı → Codex**: karakter hareketlerinde buglar var npc nin yanında geçerken npc havaya falan kjalkıyo tüm arayüzsel  problemleri grafiksel çöz oyun içini tamamen gerçek dünya etkileşimleri olsun

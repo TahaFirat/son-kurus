@@ -299,6 +299,30 @@ for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,10
     fillText(t){labels.push(t)},save(){},restore(){},translate(){},scale(){}}
   document.createElement=()=>({style:{},clientWidth,clientHeight,getContext:()=>ctx,remove(){}})
   const pixels=new PixelStreet({append(){}})
+  const passing=new GameEngine()
+  passing.go('PLAYING')
+  const actor=pixels.person.bind(pixels)
+  const feet=new Map()
+  pixels.person=(x,y,dir,step,coat,variant=0,flowers=false)=>{
+    if(variant===1||flowers)feet.set(variant,{x,y})
+    actor(x,y,dir,step,coat,variant,flowers)
+  }
+  for(const zoom of [0,1,2]){
+    passing.zoom=zoom
+    const heights=new Set()
+    for(const x of [-3.5,-2.5,-2,-1.4,0,1,1.5]){
+      passing.p.x=x
+      feet.clear()
+      pixels.update(0,passing)
+      const walker=feet.get(1),florist=feet.get(6)
+      heights.add([walker.y,florist.y].join(','))
+      const fx=walker.x/pixels.canvas.width,fy=(walker.y-16)/pixels.canvas.height
+      assert.equal(pixels.walkerAt(fx,fy,passing),0)
+      assert.equal(pixels.walkerAt(fx,0,passing),undefined)
+    }
+    assert.equal(heights.size,1,'Yaklaşmak yayanın veya Lale’nin ayaklarını yerden kesmemeli')
+  }
+  pixels.person=actor
   const spans=[]
   for(const z of [0,1,2]){
     game.zoom=z

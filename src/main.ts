@@ -14,6 +14,7 @@ const audio = new ProceduralAudio()
 const ui = new UIManager(engine, undefined, audio, notice)
 let scene: Scene25D | PixelStreet = new PixelStreet(app,engine.pixel)
 ui.streetPoint=fraction=>scene.worldX(fraction)
+ui.walkerAt=(x,y)=>scene instanceof PixelStreet?scene.walkerAt(x,y,engine):undefined
 if(!engine.pixel) app.classList.add('warming')
 let closed = false
 let loading = false
@@ -154,7 +155,7 @@ function frame(now: number) {
   }
   if(engine.state!==previous){
     if(engine.state==='NIGHT_EVENT')audio.play('ferry')
-    if(engine.state==='BUILDING_MODAL')audio.play('door')
+    if(engine.state==='BUILDING_MODAL'&&engine.panel==='door')audio.play('door')
     previous=engine.state
   }
   distance+=Math.abs(engine.speed)*dt

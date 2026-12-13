@@ -1,6 +1,6 @@
 import {Notebook} from './Notebook.js'
 import {dialogue,portrait} from './Dialogue.js'
-import {BLOCK_COUNT,isStop,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
+import {BLOCK_COUNT,FARE,isStop,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
 import {storageOK,write,read} from '../core/SaveManager.js'
 import type {Scene25D} from '../graphics/Scene25D.js'
@@ -111,7 +111,14 @@ export class UIManager{
  const btn=(e.target as Element).closest('button')
  if(!btn&&game.state==='PLAYING'&&e.target===this.app&&this.streetPoint){
    if(this.suppressTap){this.suppressTap=false;return}
-   const x=this.streetPoint(e.clientX/Math.max(1,innerWidth))
+   const fraction=e.clientX/Math.max(1,innerWidth)
+   const person=this.walkerAt?.(fraction,e.clientY/Math.max(1,innerHeight))
+   if(person!==undefined){
+     game.requestHelp(person)
+     this.sync()
+     return
+   }
+   const x=this.streetPoint(fraction)
    const door=Math.round(x/12)*12
    game.walkTo(Math.abs(x-door)<1.3?door:x)
    return
@@ -219,6 +226,7 @@ export class UIManager{
  this.sync()
  }
  streetPoint?:(fraction:number)=>number
+ walkerAt?:(x:number,y:number)=>number|undefined
  private zoomTime=-Infinity
  private scout?:{id:number,x:number,moved:boolean}
  private suppressTap=false
@@ -371,17 +379,42 @@ export class UIManager{
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
  html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Sokakta hareket</h3><small>Yürümek için sokağa dokun ya da A ve D tuşlarını kullan. Uzağa bakmak için sürükle. Koşmak için Shift tuşuna basılı tut ya da kolu sonuna kadar it. Haritada bir blok seçerek oraya yürüyebilirsin. H tuşuyla bir yayaya yaklaş veya yanındakinden yiyecek ya da para iste.</small><h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
+ if(g.panel==='bus'){
+   const wait=g.busWait?'Sonraki otobüs '+Math.ceil(g.busWait)+' dakika sonra.':'Otobüs durakta.'
+   const routes=[]
+   for(let i=0;i<BLOCK_COUNT;i++){
+     if(i===g.zone||!isStop(i))continue
+     const arrival=p.time+g.travelTime(i)
+     const reason=p.cash<FARE?'Bakiye yetersiz':arrival>1320?'Seferler bitti':''
+     routes.push(this.btn(this.book.name(i)+' · '+(i+1)+'. blok<small>Varış '+clock(arrival)+'</small>',()=>g.ride(i),'arrow','',reason))
+   }
+   html=panel('Otobüs seferleri','<p>'+wait+' Bilet ₺'+FARE+' · Bakiye ₺'+sign(p.cash)+'</p><div class="answers routes">'+routes.join('')+'</div>'+this.btn('Sokağa dön',nav('PLAYING'),'back','exit'))
+   break
+ }
  if(g.panel==='aid'||g.panel==='aidResult'){
    const result=g.panel==='aidResult'
-   const intro='<div class="speech">'+portrait(g.helperId%7)+'<div><strong>'+g.helperName+'</strong><small>Yoldan geçen biri</small></div></div>'
-   const response=result?g.aidReply:'Merhaba, bir şey mi soracaktın?'
+   const asked=p.asked[g.helperId],shared=p.shared[g.helperId],food=g.spareFood
+   const intro='<div class="speech">'+portrait(g.helperId%7)+'<div><strong>'+g.helperName+'</strong><small>'+this.book.name(g.zone)+' · '+clock(p.time)+'</small></div></div>'
+   const response=result?g.aidReply:asked||shared?'Yine karşılaştık. Nasılsın?':'Merhaba, bir şey mi soracaktın?'
+   const target=g.suggestedBlock
+   const follow=target>=0&&Math.abs(p.x-target*12)>=1.55?
+     primary('Tarif edilen yere yürü',()=>{g.go('PLAYING');g.walkTo(target*12)}):''
+   const shareReason=shared?'Bugün paylaştın':food<0?'Çantanda yiyecek yok':''
    const body=result?
-     '<p class="receipt" role="status">'+g.aidReceipt+'</p>'+primary('Sokağa dön',nav('PLAYING')):
-     '<small>Konuşma 2 dakika sürer. Aynı kişiden günde bir kez yardım isteyebilirsin.</small><div class="answers">'+
-       this.btn('Biraz bozuk paranız var mı?',()=>g.askFor('money'),'coin')+
-       this.btn('Yiyecek bir şeyiniz var mı?',()=>g.askFor('food'),'food')+
-     '</div>'+this.btn('Vazgeç',nav('PLAYING'),'back','exit')
-   html=panel('Yardım iste',intro+'<p class="reply">'+response+'</p>'+body)
+     '<p class="receipt" role="status">'+g.aidReceipt+'</p>'+follow+this.btn('Sokağa dön',nav('PLAYING'),'back',follow?'exit':'gold'):
+     '<small>'+(asked?'Bugün bu kişiden yardım istedin.':'Aynı kişiden günde bir kez yardım isteyebilirsin.')+'</small><div class="answers streetTalk">'+
+       (asked?'':this.btn('Bozuk paranız var mı? · 2 dk',()=>g.askFor('money'),'coin')+
+       this.btn('Yiyecek bir şeyiniz var mı? · 2 dk',()=>g.askFor('food'),'food'))+
+       this.btn((food<0?'Yiyecek':items[food])+' paylaş · 2 dk',()=>g.shareFood(),'heart','',shareReason)+
+       this.btn('Yol tarifi sor',()=>this.talk('aidDirections'),'map','quest')+
+     '</div>'+this.btn('Sokağa dön',nav('PLAYING'),'back','exit')
+   html=panel('Sokak sohbeti',intro+'<p class="reply">'+response+'</p>'+body)
+   break
+ }
+ if(g.panel==='aidDirections'){
+   const places=['Barınak','Kütüphane','Fırın','Geri dönüşüm deposu','Halk kliniği','İş ofisi','Kiralık oda']
+   const rows=places.map((name,i)=>this.btn(name,()=>g.askDirections(i),'map')).join('')
+   html=panel('Yol tarifi','<p>'+g.helperName+' en yakın yeri haritanda işaretleyecek. Bu konuşma 1 dakika sürer.</p><div class="answers streetTalk">'+rows+'</div>'+this.btn('Sohbete dön',()=>this.talk('aid'),'back','exit'))
    break
  }
  const local=['door','advice','delivery','cat'].includes(g.panel)
@@ -404,6 +437,7 @@ export class UIManager{
  html=panel(s==='VICTORY'?'Yeni bir hayat':'Yolun sonu','<p>'+(s==='VICTORY'?'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.':'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break
  }
  this.app.innerHTML=html
+ if(this.noticeEl?.nodeType===1)(s==='PLAYING'?this.app:document.body).append(this.noticeEl)
  if(s==='PLAYING')this.updateZoom()
  if(s==='SETTINGS'){
   const release=document.querySelector?.<HTMLMetaElement>('meta[name="game-release"]')
@@ -501,7 +535,8 @@ export class UIManager{
  if(ask){
    ask.hidden=g.walkingTo!==null
    const label=ask.querySelector?.('span')
-   const text=g.helper?'Yardım iste':'Birine yaklaş'
+   const person=g.helper
+   const text=person?g.walkerName(person.id)+' ile konuş':'Birine yaklaş'
    if(label&&label.textContent!==text)label.textContent=text
    const button=ask.querySelector?.('button')
    if(button&&button.title!==text+' (H)')button.title=text+' (H)'

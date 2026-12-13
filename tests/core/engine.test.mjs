@@ -591,13 +591,107 @@ test('Eski kayıt yardım geçmişi olmadan açılır, hatalı geçmiş reddedil
   const g=game()
   const old=structuredClone(g.p)
   delete old.asked
+  delete old.shared
   const key='sonkurus.1.run'
   storage.set(key,JSON.stringify(old))
   const loaded=new GameEngine()
   assert.ok(loaded.canContinue)
   assert.equal(loaded.saved.asked.length,g.street.walkers.length)
+  assert.deepEqual(loaded.saved.shared,g.p.shared)
   assert.equal(loaded.saved.cash,old.cash)
   old.asked=['evet']
   storage.set(key,JSON.stringify(old))
   assert.equal(new GameEngine().canContinue,false)
+})
+
+test('Yaya akışı iki yönde mesafeyi korur ve yalnız işaretli geçitte yola çıkar',async()=>{
+  const {hasCrossing,CROSSING_OFFSET}=await import('../../src/data/StreetLayout.ts')
+  const {street}=game(),positions=street.walkers.map(w=>w.x)
+  let crossed=false,turned=false
+  for(let frame=0;frame<60*160;frame++){
+    street.update(FIXED_DT,50,0,1,[])
+    for(const w of street.walkers){
+      assert.ok(Math.abs(w.x-positions[w.id])<.04)
+      positions[w.id]=w.x
+      assert.ok(w.x>=-5&&w.x<=STREET_END)
+      if(w.crossing){
+        crossed=true
+        assert.ok(hasCrossing(w.stop-1))
+        assert.equal(w.x,(w.stop-1)*12+CROSSING_OFFSET)
+      }else assert.equal(w.depth,0)
+      if(w.id===35&&w.dir<0)turned=true
+    }
+    if(frame%30===0)for(const dir of [-1,1]){
+      const row=street.walkers.filter(w=>w.dir===dir).sort((a,b)=>a.x-b.x)
+      for(let i=1;i<row.length;i++)assert.ok(row[i].x-row[i-1].x>=2.34)
+    }
+  }
+  assert.ok(turned&&crossed)
+})
+
+test('Yaklaşırken başka bir yaya araya girse bile seçtiğin kişiyle konuşursun',()=>{
+  const g=game()
+  const target=g.street.walkers[1]
+  target.pause=10
+  const other=g.street.walkers[2]
+  other.x=8.1
+  other.pause=10
+  g.requestHelp(1)
+  for(let i=0;i<210&&g.state==='PLAYING';i++)g.tick(FIXED_DT)
+  assert.equal(g.helperId,target.id)
+  assert.equal(g.panel,'aid')
+  assert.equal(g.walkingTo,null)
+  assert.equal(target.moving,false)
+  assert.equal(g.speed,0)
+})
+
+test('Yiyecek paylaşımı öğün tüketir, yardım isteme hakkını korur ve gün başında sıfırlanır',()=>{
+  const g=game(),{time}=g.p,food=g.p.bag[0]
+  g.requestHelp(0)
+  assert.equal(g.shareFood(),true)
+  assert.equal(g.p.bag[0],food-1)
+  assert.equal(g.p.time,time+2)
+  assert.equal(g.p.asked[0],false)
+  assert.equal(g.shareFood(),false)
+  const loaded=new GameEngine()
+  loaded.resume()
+  loaded.requestHelp(0)
+  assert.equal(loaded.shareFood(),false)
+  assert.equal(loaded.askFor('money'),true)
+  loaded.p.ended=true
+  loaded.morning()
+  assert.ok(!loaded.p.shared.some(Boolean))
+  loaded.p.bag.fill(0,0,3)
+  loaded.requestHelp(0)
+  assert.equal(loaded.shareFood(),false)
+})
+
+test('Yol tarifi en yakın doğru kapıyı işaretler, yanlış istek ve tekrar işlem yapmaz',()=>{
+  const g=game(),{time}=g.p
+  g.requestHelp(0)
+  g.panel='aidDirections'
+  assert.equal(g.askDirections(-1),false)
+  assert.equal(g.askDirections(4),true)
+  const target=g.p.target
+  assert.equal(place(target,g.p.seed),4)
+  assert.equal(g.saved.target,target)
+  assert.equal(g.p.time,time+1)
+  assert.ok(target<7)
+  assert.equal(g.askDirections(1),false)
+  assert.ok(g.p.asked.every(v=>!v))
+})
+
+test('Durak tabelasında sefer seçimi bilet ücretini ve süreyi yalnız bir kez uygular',()=>{
+  const g=game()
+  g.p.x=-5
+  const {cash,time}=g.p,minutes=g.travelTime(3)
+  assert.equal(g.site,'bus')
+  g.nearby()[0][1]()
+  assert.equal(g.panel,'bus')
+  assert.equal(g.ride(1),false)
+  assert.equal(g.ride(3),true)
+  assert.equal(g.p.cash,cash-6)
+  assert.equal(g.p.time,time+minutes)
+  assert.equal(g.zone,3)
+  assert.equal(g.ride(0),false)
 })

@@ -538,11 +538,10 @@ export class Scene25D {
       visible++
       ped.root.visible=true
       ped.root.rotation.y=w.crossing>0?(w.crossing>3?0:Math.PI):w.dir*Math.PI/2
-      const aroundLale=1-THREE.MathUtils.smoothstep(Math.abs(w.x-host.floristX),.2,1.6)
-      const z=-.61+10*w.depth+aroundLale*1.7*(1-w.depth)
+      const z=.38+.82*w.lane+(9.39-.38-.82*w.lane)*w.depth
       ped.root.position.set(w.x,z>3.52?-.095:0,z)
       const umbrella=!!weather&&w.id%3===1
-      ped.pose(w.phase,w.pause>0&&!w.crossing?0:.68,ambientTime+w.pace,umbrella)
+      ped.pose(w.phase,w.moving?.68:0,ambientTime+w.pace,umbrella)
       if(w.id===helperId){
         this.talkHint.visible=true
         this.talkHint.position.set(w.x,umbrella?2.63:2.16,z+.19)

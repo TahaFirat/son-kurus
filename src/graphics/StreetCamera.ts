@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { StreetFilm } from './StreetFilm.js'
 
 /** Two projections share the same world. Only the side view quantizes the rendered image. */
 export class StreetCamera {
@@ -33,6 +34,7 @@ export class StreetCamera {
   private aspect=1
   private framing=0
   private zoom=0
+  private film?:StreetFilm
 
   constructor(){ this.screen.add(this.quad) }
 
@@ -49,7 +51,7 @@ export class StreetCamera {
     this.framing+=(Number(menu)-this.framing)*mix
     this.zoom+=(Number(focus&&!still)-this.zoom)*mix
     const portrait=Math.max(0,1-this.aspect)
-    const base=3.53+.54*this.framing+portrait*1.48-.38*this.zoom
+    const base=3.23+.16*this.framing+portrait*1.18-.41*this.zoom
     if(side){
       const camera=this.side
       const pixel=2*base/this.target.height
@@ -64,11 +66,12 @@ export class StreetCamera {
       return camera
     }
     const camera=this.perspective
-    const tilt=still?0:this.framing
-    const dx=3.35+tilt*3.1-portrait*3.5
-    const dy=3.55-tilt*.91
-    const dz=11.5
-    const y=1.79+tilt*.34+this.zoom*.2
+    const tilt=this.framing
+    const dx=4.45-tilt*.6-portrait*(3.9-tilt*3.35)
+    const dy=2.76-tilt*1.51
+    const dz=11.8-tilt*3.3
+    // Portrait leaves the lower third of the title shot free for touch controls.
+    const y=1.78-tilt*.23+this.zoom*.18-portrait*tilt*2.5
     camera.position.set(x+dx,y+dy,dz)
     camera.lookAt(x,y,0)
     camera.aspect=this.aspect
@@ -77,16 +80,20 @@ export class StreetCamera {
     return camera
   }
 
-  draw(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera){
+  draw(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,film:boolean,night:number){
     if(camera===this.side){
       renderer.setRenderTarget(this.target)
       renderer.render(scene,camera)
       renderer.setRenderTarget(null)
       renderer.render(this.screen,this.quadCamera)
+    }else if(film){
+      this.film??=new StreetFilm()
+      this.film.render(renderer,scene,camera,night)
     }else renderer.render(scene,camera)
   }
 
   dispose(){
+    this.film?.dispose()
     this.quad.geometry.dispose()
     this.quad.material.dispose()
     this.target.dispose()

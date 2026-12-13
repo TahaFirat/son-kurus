@@ -13,6 +13,7 @@ const engine = new GameEngine()
 const audio = new ProceduralAudio()
 const ui = new UIManager(engine, undefined, audio, notice)
 let scene: Scene25D | PixelStreet = new PixelStreet(app,engine.pixel)
+if(!engine.pixel) app.classList.add('warming')
 let closed = false
 let loading = false
 
@@ -21,9 +22,9 @@ async function enable3D() {
   loading = true
   let candidate: Scene25D | undefined
   try {
+    if (!window.WebGL2RenderingContext) throw new Error()
     const { Scene25D } = await import('./graphics/Scene25D.js')
     if (closed || engine.pixel) return
-    if (!window.WebGL2RenderingContext) throw new Error()
     const view = candidate = new Scene25D(app)
     view.quality = engine.meta.quality
     view.resize()
@@ -37,6 +38,9 @@ async function enable3D() {
     view.update(0, engine)
     scene.dispose()
     scene = view
+    paceLow=paceHigh=0
+    frames=fpsClock=0
+    last=performance.now()
     debug.engine = 'three_webgl'
     debug.webglActive = true
   } catch {
@@ -47,7 +51,10 @@ async function enable3D() {
     for (const canvas of app.querySelectorAll('canvas')) {
       if (canvas !== scene.renderer?.domElement && (!(scene instanceof PixelStreet) || canvas !== scene.canvas)) canvas.remove()
     }
-  } finally { loading = false }
+  } finally {
+    app.classList.remove('warming')
+    loading = false
+  }
 }
 
 engine.sound = (name: string) => {
@@ -114,6 +121,7 @@ let last = performance.now()
 
 let frames = 0
 let fpsClock = 0
+let paceLow=0, paceHigh=0
 
 
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -169,14 +177,18 @@ function frame(now: number) {
   }
   audio.updateTraffic(engine.traffic,engine.p.x,engine.speed,engine.state==='PLAYING'||speaking,speaking&&engine.panel==='door')
   scene.still=motion.matches
-  scene.update(dt, engine)
+  if(!loading || engine.pixel || !(scene instanceof PixelStreet)) scene.update(dt, engine)
   ui.update()
 
   frames++
   fpsClock += raw
   if (fpsClock >= 0.5) {
     debug.fps = Math.round(frames / fpsClock)
-    scene.reduced=debug.fps<30||motion.matches
+    // Tek yavaş karede aynayı kapatıp açmak görüntünün parlamasına yol açar.
+    paceLow=debug.fps<30 ? paceLow+1 : 0
+    paceHigh=debug.fps>48 ? paceHigh+1 : 0
+    if(motion.matches || paceLow>=3) scene.reduced=true
+    else if(paceHigh>=8) scene.reduced=false
     frames = 0
     fpsClock = 0
   }

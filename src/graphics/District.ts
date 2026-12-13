@@ -1,9 +1,10 @@
 ﻿import * as T from 'three'
 import { BLOCK_COUNT, isStop, place } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
+import { ShopWindows } from './ShopWindow.js'
 import { brickWall, plasterWall, makeTexture, signTexture, windowGlow } from './ProceduralTextures.js'
 
-const paint = [0x31868a,0x576ba1,0xbc5134,0x527a62,0x348190,0x865578,0x96603e]
+const paint = [0x236464,0x374e66,0xa74026,0x3c665d,0x246e75,0x723744,0x744332]
 const accents = ['#96ffdd','#acdfff','#ffce79','#b5f5ad','#a2fafa','#ffbed7','#ffe19b']
 const iron = 0x182739, ivory = 0xffdfac, oak = 0x9a5734
 const quarters = [
@@ -23,8 +24,8 @@ class Batch {
     this.transforms.push(new T.Matrix4().makeRotationX(tilt).scale(new T.Vector3(w,h,d)).setPosition(x,y,z))
     this.colors.push(new T.Color(color))
   }
-  flush(group:T.Group, material:T.Material, shadows=true) {
-    const mesh = new T.InstancedMesh(new T.BoxGeometry(),material,this.colors.length)
+  flush(group:T.Group, material:T.Material, shadows=true,geometry:T.BufferGeometry=new T.BoxGeometry()) {
+    const mesh = new T.InstancedMesh(geometry,material,this.colors.length)
     this.transforms.forEach((matrix,i)=>{
       mesh.setMatrixAt(i,matrix)
       mesh.setColorAt(i,this.colors[i])
@@ -35,6 +36,8 @@ class Batch {
 }
 
 export class District {
+  private windows=new ShopWindows()
+  private botany=new T.MeshStandardMaterial({roughness:.88})
   private surfaces = [brickWall(256),plasterWall(256)].map(c=>makeTexture(c,3,2))
   private walls = quarters.map(({wall,brick})=>{
     const map=this.surfaces[brick?0:1]
@@ -56,10 +59,11 @@ export class District {
   }
 
   illuminate(night:number,wind:number,time:number){
+    this.windows.illuminate(night)
     this.halo.opacity=.12+.54*night
     this.pool.opacity=.06+.31*night
-    this.glass.color.setScalar(.47+.53*night)
-    this.light.color.setScalar(.65+.35*night)
+    this.glass.color.setScalar(.73+1.03*night)
+    this.light.color.setScalar(1.36+1.95*night)
     for(const flag of this.flags){
       const pos=flag.geometry.getAttribute('position')
       for(let i=0;i<pos.count;i++){
@@ -78,9 +82,9 @@ export class District {
     if(index<0)return group
     const district=Math.min(5,Math.floor(index/5))
     const {trim,height}=quarters[district]
-    const kind = place(index+7,seed)
+    const kind = place(index,seed)
     const color = paint[kind]
-    const solid = new Batch(), panes = new Batch(), lamps = new Batch()
+    const solid = new Batch(), panes = new Batch(), lamps = new Batch(), plants=new Batch()
     const box = solid.add.bind(solid)
     const top=height+(index%3)*.38
     const wall = new T.Mesh(new T.BoxGeometry(10.6,top,3),this.walls[district])
@@ -89,6 +93,13 @@ export class District {
     group.add(wall)
     box(0,top,-2.86,10.93,.22,3.75,trim)
     box(0,top-.18,-1.39,10.85,.11,.47,ivory)
+    for(const side of [-1,1]){
+      for(let i=0;i<Math.floor((top-3.8)/.38);i++)
+        box(side*5.09,3.93+i*.38,-1.39,i%2?.41:.57,.35,.23,0xd2b796)
+      box(side*5.25,1.35,-1.19,.27,2.7,.32,trim)
+      box(side*5.25,.25,-1.16,.36,.5,.42,iron)
+      box(side*5.25,2.59,-1.14,.43,.17,.46,ivory)
+    }
     box(4.5,top+.45,-2.5,.67,1.23,.57,0x674234)
     for(let y=6.94;y<top-.6;y+=2.04)for(let j=-2;j<=2;j++){
       const x=j*2.08
@@ -109,38 +120,42 @@ export class District {
     box(0,1.27,-1.23,1.8,2.54,.2,iron)
     panes.add(0,1.62,-1.11,1.3,1.46,.05,0xadceea)
     box(0,.45,-1.12,1.3,.58,.08,oak)
+    for(const side of [-1,1]){
+      box(side*.725,1.3,-1.068,.113,2.42,.09,oak)
+      box(side*.55,1.04,-1.035,.13,.47,.047,0x593e28)
+      box(side*.98,1.99,-1.06,.13,.44,.23,iron)
+      lamps.add(side*.98,1.99,-.922,.11,.29,.08,0xffdb9b)
+    }
+    for(const y of [.82,2.01,2.42])box(0,y,-1.058,1.42,.079,.069,oak)
+    box(0,1.29,-1.047,.05,2.24,.048,oak)
     lamps.add(.58,1.05,-1,.055,.38,.07,ivory)
     box(0,.08,-.97,2.1,.16,.84,0x82919b)
     box(0,3.19,-1.2,10.9,.94,.57,iron)
+    for(const y of [2.76,3.61])box(0,y,-.89,10.88,.043,.095,0xc59965)
     if (!this.signs.has(kind)) this.signs.set(kind,new T.MeshBasicMaterial({
       map:makeTexture(signTexture(buildings[kind],accents[kind],'#10222c')),toneMapped:false
     }))
-    const sign = new T.Mesh(new T.PlaneGeometry(4.45,.91),this.signs.get(kind)!)
-    sign.position.set(0,3.19,-.9)
+    const sign = new T.Mesh(new T.PlaneGeometry(5.68,.81),this.signs.get(kind)!)
+    sign.position.set(0,3.19,-.889)
     if(index>=0 && index<BLOCK_COUNT) group.add(sign)
     else sign.geometry.dispose()
+    this.windows.add(group,kind)
     for(const side of [-1,1]){
       const x = side*3.04
-      lamps.add(side*3.72,3.2,-.9,2.42,.038,.05,0xffcb82)
+      lamps.add(side*4.07,3.2,-.9,1.75,.028,.05,0xffcb82)
+      for(const step of [-1,1])box(side*4.07,3.2+step*.071,-.89,1.44,.017,.038,0xc59965)
       box(x,1.46,-1.23,3.72,2.22,.19,iron)
-      panes.add(x,1.48,-1.11,3.46,1.96,.04,kind===4?0xa6edff:0xffe3bb)
-      for(const dx of [-1.15,0,1.15]) box(x+dx,1.45,-.99,.07,2.02,.1,iron)
+      for(const dx of [-.73,.73]) box(x+dx,1.45,-1.018,.049,2.02,.097,iron)
       box(x,2.11,-.98,3.51,.08,.1,iron)
       box(x,.46,-.95,3.83,.14,.56,ivory)
       for(let j=0;j<11;j++){
-        const col = district===3?trim:j%2 ? ivory : color
+        const col = district===3?trim:j%2&&kind!==1 ? ivory : color
         box(x+(j-5)*.35,2.6,-.72,.35,.07,1.14,col,.26)
         box(x+(j-5)*.35,2.36,-.17,.35,.22,.07,col)
       }
-      for(let row=0;row<2;row++){
-        const y=.63+row*.58
-        box(x,y,-.91,3.42,.07,.28,oak)
-        for(let j=0;j<12;j++){
-          const h = kind===2 ? .16 : .15+((j*7+kind+row)%5)*.055
-          box(x+(j-5.5)*.27,y+h/2+.04,-.89,kind===1 ? .14 : .23,h,.19,
-            kind===2?0xe79039:[iron,color,oak,ivory][(j+row+kind)%4])
-        }
-      }
+      lamps.add(x,2.385,-.61,3.14,.028,.063,kind===4?0xcbffff:0xffc268)
+      box(x,.21,-1.03,3.61,.37,.1,trim)
+      for(let j=-1;j<=1;j++)box(x+1.15*j,.21,-.97,1.06,.25,.053,color)
       if(kind===4){
         lamps.add(x,1.66,-.68,.64,.16,.06,0xff5851)
         lamps.add(x,1.66,-.68,.16,.64,.06,0xff5851)
@@ -165,8 +180,8 @@ export class District {
       if((index+j)%2===0&&district!==3){
         box(x,4.19,-.5,1.2,.19,.22,0x9d543c)
         for(let k=-4;k<=4;k++){
-          box(x+k*.125,4.32,-.49,.1,.17+Math.sin(k)*.09,.18,k%2?0x578143:0x305a4d)
-          box(x+k*.125,4.43+Math.sin(k)*.05,-.45,.071,.083,.08,k%2?0xec7966:ivory)
+          plants.add(x+k*.125,4.32,-.49,.12,.17+Math.sin(k)*.09,.15,k%2?0x578143:0x305a4d,k*.92)
+          plants.add(x+k*.125,4.43+Math.sin(k)*.05,-.38,.056,.067,.06,k%2?0xef6858:ivory)
         }
       }
     }
@@ -176,6 +191,9 @@ export class District {
     box(4.59,3.55,.62,.53,.11,.53,iron)
     lamps.add(4.59,3.82,.62,.34,.46,.34,0xffdc90)
     box(4.59,4.1,.62,.61,.12,.61,iron)
+    for(const dx of [-.18,.18])for(const dz of [-.18,.18])box(4.59+dx,3.82,.62+dz,.027,.47,.027,iron)
+    box(4.59,4.2,.62,.35,.092,.35,iron)
+    box(4.59,4.29,.62,.09,.14,.09,0xc4823a)
     const halo = new T.Sprite(this.halo)
     halo.position.set(4.59,3.82,.88)
     halo.scale.setScalar(2.9)
@@ -207,10 +225,11 @@ export class District {
       const x=district===4?1.94:5.29
       box(x,.29,.09,.76,.58,.76,0x735548)
       box(x,1.33,.09,.16,2.16,.17,oak)
-      for(let k=0;k<32;k++){
-        const r=.54*Math.sqrt(k/32)
-        box(x+Math.sin(k*2.4)*r,2.64+.51*Math.cos(k*53),.09+Math.cos(k*2.4)*r,
-          .38,.35,.41,[0x31584a,0x64854f,0x486942,0x859650][k%4],k*.4)
+      for(let k=0;k<105;k++){
+        const r=.66*Math.sqrt(k/105),v=Math.cos(k*53)
+        const green=[0x224e39,0x598341,0x376f43,0x86a44f][k%4]
+        plants.add(x+Math.sin(k*2.4)*r,2.58+(.92-r*.72)*v,.09+Math.cos(k*2.4)*r,
+          .12+.07*Math.cos(k),.21,.17,k%13?green:0xda842c,k*.4)
       }
     }
     // Sort bins, benches and repair stations by their actual interaction zones.
@@ -244,6 +263,7 @@ export class District {
     solid.flush(group,this.fittings)
     panes.flush(group,this.glass,false)
     lamps.flush(group,this.light,false)
+    plants.flush(group,this.botany,true,new T.IcosahedronGeometry(1,0))
     return group
   }
 
@@ -257,6 +277,8 @@ export class District {
   }
 
   dispose() {
+    this.windows.dispose()
+    this.botany.dispose()
     this.flags.clear()
     this.cloth.forEach(m=>m.dispose())
     for(const mat of [...this.walls,...this.signs.values(),this.glass,this.fittings,this.light]){

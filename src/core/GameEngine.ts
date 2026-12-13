@@ -73,7 +73,8 @@ export class GameEngine{
    if(retryWrites())this.tell('İlerleme kaydedildi.')
    this.revision++
  }
- pixel=read('pixel',false)
+ // Eski 'pixel' anahtarını WebGL hataları da yazıyordu. Yalnız açık kullanıcı seçimini sakla.
+ pixel=read('pixelMode',false)
  sideView=read('sideView',false)
  private accumulator=0
  get interpolation(){return this.state==='PLAYING'?clamp(this.accumulator/FIXED_DT,1):1}

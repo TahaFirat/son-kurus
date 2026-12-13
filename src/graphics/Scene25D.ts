@@ -11,6 +11,8 @@ import { Harbour } from './Harbour.js'
 import { StreetCamera } from './StreetCamera.js'
 import { StreetSurface } from './StreetSurface.js'
 import { District } from './District.js'
+import { ContactShadows } from './ContactShadows.js'
+import { FLEET_SIZE } from './Traffic.js'
 
 export interface SceneHost {
   p: {
@@ -57,6 +59,7 @@ export class Scene25D {
   private cameras=new StreetCamera()
   private harbour:Harbour
   private ground:StreetSurface
+  private contacts:ContactShadows
   still=false
   reduced=false
   private florist=new Resident(1)
@@ -69,6 +72,8 @@ export class Scene25D {
   private cat=new Tabby()
   private fleet:Fleet
   private elapsed = 0
+  private readonly hdr:boolean
+  private wasMenu?:boolean
   private district: District
   private seed = -1
   private lastZone = -1
@@ -101,6 +106,7 @@ export class Scene25D {
     this.host = host
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.hdr=this.renderer.extensions.has('EXT_color_buffer_float')
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.15
     this.renderer.shadowMap.enabled = true
@@ -116,6 +122,7 @@ export class Scene25D {
     this.renderer.info.autoReset=false
     this.harbour=new Harbour(this.scene)
     this.ground=new StreetSurface(this.renderer,this.scene,midStreet,span)
+    this.contacts=new ContactShadows(this.scene,FLEET_SIZE+5+this.pedestrians.length)
 
     this.glowTex = makeTexture(glowSprite())
     this.rainTex = makeTexture(rainStreak())
@@ -201,6 +208,7 @@ export class Scene25D {
     cam.far = 60
     this.key.shadow.bias = -0.0005
     this.key.shadow.normalBias = 0.02
+    cam.updateProjectionMatrix()
     this.scene.add(this.key)
 
     this.rim = new THREE.DirectionalLight(0x93c5fd, 0.55)
@@ -220,6 +228,7 @@ export class Scene25D {
     const g = new THREE.Group()
     const furMat = this.track(new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.92 }))
     const darkMat = this.track(new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 0.9 }))
+    const eyeMat=this.track(new THREE.MeshStandardMaterial({color:0x131623,roughness:.23}))
 
     const body = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.16, 0.34, 5, 12)), furMat)
     body.rotation.z = Math.PI / 2
@@ -232,16 +241,28 @@ export class Scene25D {
     head.castShadow = true
     g.add(head)
 
-    const snout = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.14, 0.09, 0.1)), darkMat)
-    snout.position.set(0.42, 0.42, 0)
-    g.add(snout)
+    const snout=new THREE.Mesh(head.geometry,darkMat)
+    snout.position.set(.12,-.032,0)
+    snout.scale.set(.59,.43,.5)
+    head.add(snout)
+    for(const sign of [-1,1]){
+      const eye=new THREE.Mesh(head.geometry,eyeMat)
+      eye.scale.setScalar(.13)
+      eye.position.set(.11,.024,sign*.08)
+      head.add(eye)
+    }
+    const collar=new THREE.Mesh(this.track(new THREE.TorusGeometry(.134,.018,6,20)),
+      this.track(new THREE.MeshStandardMaterial({color:0xbd4935})))
+    collar.position.set(.22,.4,0)
+    collar.rotation.y=Math.PI/2
+    g.add(collar)
 
     const earGeo = this.track(new THREE.ConeGeometry(0.06, 0.14, 8))
     const earL = new THREE.Mesh(earGeo, darkMat)
-    earL.position.set(0.28, 0.58, 0.08)
+    earL.position.set(-.02,.12,.08)
     const earR = earL.clone()
     earR.position.z = -0.08
-    g.add(earL, earR)
+    head.add(earL, earR)
 
     const tail = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.035, 0.24, 4, 8)), furMat)
     tail.position.set(-0.3, 0.44, 0)
@@ -249,14 +270,16 @@ export class Scene25D {
     g.add(tail)
 
     const legGeo = this.track(new THREE.CapsuleGeometry(0.045, 0.2, 4, 8))
+    const legs=[]
     for (const [x, z] of [[0.16, 0.1], [0.16, -0.1], [-0.16, 0.1], [-0.16, -0.1]]) {
       const leg = new THREE.Mesh(legGeo, darkMat)
       leg.position.set(x, 0.14, z)
       leg.castShadow = true
       g.add(leg)
+      legs.push(leg)
     }
 
-    g.userData = { tail, head }
+    g.userData = { tail, head, legs }
     g.position.set(-1.2, 0, 0.6)
     g.visible = false
     this.dog = g
@@ -377,24 +400,27 @@ export class Scene25D {
     const menu = host.state==='MENU'||host.state==='ORIGIN_SELECT'||host.state==='SETTINGS'||host.state==='STORIES'
     const weather = menu ? 1 : host.weather
     const ambientTime=this.still?0:this.elapsed
-    const zone = host.zone
-    this.syncChunks(zone,p.seed)
-    this.pavementLight.position.set(Math.round((p.x-4.59)/12)*12+4.59,3.76,.95)
+    // The title shot always faces the ferry pier, including after returning from a later district.
+    const zone = menu ? 0 : host.zone
+    this.syncChunks(zone,menu?2:p.seed)
+    const renderX=menu?-4.46:p.x-(1-host.interpolation)*host.speed/60
+    this.pavementLight.position.set(Math.round((renderX-4.59)/12)*12+4.59,3.76,.95)
     this.shopLight.position.set(zone*12,2.54,-.18)
 
-    const menuOffset=menu&&this.aspect>1.12?Math.min(4.25,this.aspect*1.76):0
-    const renderX=p.x-(1-host.interpolation)*host.speed/60
-    const targetX=renderX-menuOffset+(this.still?0:host.speed*.095)
-    if(this.still||dt===0||Math.abs(this.camX-targetX)>9)this.camX=targetX
+    const targetX=menu?-5.67-Math.min(.78,this.aspect*.34):renderX+(this.still?0:host.speed*.095)
+    const cut=menu!==this.wasMenu||Math.abs(this.camX-targetX)>9
+    this.wasMenu=menu
+    if(this.still||dt===0||cut)this.camX=targetX
     else this.camX+=(targetX-this.camX)*(1-Math.exp(-5.1*dt))
     const focus=host.state==='NIGHT_EVENT'||host.state==='BUILDING_MODAL'
-    const camera=this.cameras.frame(this.camX,dt,menu,focus,this.still,host.sideView)
-    const sun=this.harbour.update(this.still?0:dt,this.camX,p.day,menu?1030:p.time,host.wind,weather)
+    const camera=this.cameras.frame(this.camX,cut?0:dt,menu,focus,this.still,host.sideView)
+    const sun=this.harbour.update(this.still?0:dt,this.camX,menu?1:p.day,menu?1004:p.time,host.wind,weather,menu)
     const fog=this.scene.fog as THREE.FogExp2
     fog.color.copy(sun.horizon)
-    fog.density=.012+sun.clouds*.013
+    fog.density=.010+sun.clouds*.012+(weather===3?.008:0)
     ;(this.scene.background as THREE.Color).copy(sun.horizon)
     const night=1-sun.light
+    this.renderer.toneMappingExposure=1.04+.21*night
     this.scene.environmentIntensity=.28+sun.light*.35
     this.hemi.color.set(0x99bef8).lerp(sun.horizon,.36)
     this.hemi.intensity=1.14+sun.light*1.17
@@ -404,8 +430,8 @@ export class Scene25D {
     this.key.position.set(this.camX-12*Math.cos(sun.arc*Math.PI),5+10*Math.max(0,sun.elevation),7)
     this.key.target.position.set(this.camX,0,0)
     this.key.target.updateMatrixWorld()
-    this.shopLight.intensity=2.1+night*8
-    this.pavementLight.intensity=1+night*14
+    this.shopLight.intensity=3.2+night*9
+    this.pavementLight.intensity=2+night*16
     this.district.illuminate(night,host.wind,ambientTime)
     this.ground.update(menu?.86:host.traffic.wetness,weather===1,ambientTime,
       !host.sideView&&this.quality>0&&!this.reduced)
@@ -414,25 +440,36 @@ export class Scene25D {
     this.walkPhase += dt * Math.abs(host.speed)*2.6
     if(stride>.04)this.facing=Math.sign(host.speed)*1.37
     const player=this.player.root
-    player.rotation.y+=((menu?.45:this.facing)-player.rotation.y)*Math.min(1,dt*12)
-    player.position.set(renderX,0,.29)
-    this.player.pose(this.walkPhase,stride,ambientTime,p.umbrella&&!!weather,Math.max(...p.wet)/100)
+    const yaw=menu?-1.02:this.facing
+    player.rotation.y+=(yaw-player.rotation.y)*(cut||this.still?1:1-Math.exp(-12*dt))
+    player.position.set(renderX,0,menu?1.89:.29)
+    this.player.pose(this.walkPhase,stride,ambientTime,!menu&&p.umbrella&&!!weather,menu?.12:Math.max(...p.wet)/100)
+    this.florist.root.visible=!menu
     this.florist.root.position.set(host.floristX,0,-.38)
     this.florist.root.rotation.y=THREE.MathUtils.clamp((renderX-host.floristX)*.49,-.68,.68)
     this.florist.pose(0,0,ambientTime+.7,false)
-    this.marker.visible=host.markerX!==null
+    this.marker.visible=!menu&&host.markerX!==null
     this.marker.position.x=host.markerX??0
-    this.dog.visible = p.dog
-    if (p.dog) {
-      const dogTarget = p.x - 1.1
-      this.dog.position.x += (dogTarget - this.dog.position.x) * Math.min(1, dt * 4)
+    this.dog.visible = !menu&&p.dog
+    if (this.dog.visible) {
+      const dir=Math.sign(this.facing)
+      const dogTarget=renderX-dir*1.04
+      this.dog.position.x += (dogTarget - this.dog.position.x)*(cut||this.still?1:1-Math.exp(-6*dt))
+      this.dog.scale.x=dir
       this.dog.position.z = 0.7
-      const dud = this.dog.userData as Record<string, THREE.Mesh>
-      dud.tail.rotation.y = Math.sin(this.walkPhase * 2.4) * 0.6
+      const dud = this.dog.userData
+      dud.tail.rotation.y = Math.sin(ambientTime*7) * 0.6
       dud.head.rotation.y = Math.sin(this.walkPhase * 0.7) * 0.2
+      for(let i=0;i<4;i++){
+        const gait=this.walkPhase*1.75+(i===0||i===3?0:Math.PI)
+        const leg=dud.legs[i]
+        leg.rotation.z=Math.sin(gait)*.55*stride
+        leg.position.x=(i<2?.16:-.16)+.062*Math.sin(gait)*stride
+        leg.position.y=.144+.045*Math.max(0,Math.cos(gait))*stride
+      }
     }
 
-    const fireX = Math.round((p.x-2.6)/36)*36+2.6
+    const fireX = Math.round((renderX-2.6)/36)*36+2.6
     this.fire.visible = fireX < STREET_END && fireX>=0
     this.fire.position.x = fireX
     const sparks = this.sparks.geometry.getAttribute('position') as THREE.BufferAttribute
@@ -449,8 +486,11 @@ export class Scene25D {
 
     const cat=host.street.cats[Math.floor(zone/5)]
     this.cat.update(cat,ambientTime,this.still)
+    if(menu)this.cat.root.position.set(-5.38,0,2.02)
     let visible=0
     for(const w of host.street.walkers){
+      if(menu)break
+      if(w.depth<.1&&Math.abs(w.x-renderX)<.49)continue
       if(Math.abs(w.x-this.camX)>16||visible>=this.pedestrians.length)continue
       if(w.depth===0&&Math.abs(w.x-host.floristX)<.62)continue
       const ped=this.pedestrians[visible++]
@@ -489,9 +529,17 @@ export class Scene25D {
     }
 
     this.entityCount=3+Number(p.dog)+this.pedestrianCount+this.chunks.size*3+host.traffic.cars.filter(v=>v.active).length
-    this.fleet.update(host.traffic,this.camX,night,host.interpolation)
+    this.contacts.begin()
+    this.contacts.place(player,1.35,1.12)
+    this.contacts.place(this.florist.root,1.1,.94)
+    this.contacts.place(this.cat.root,.96,.49)
+    this.contacts.place(this.dog,1.26,.62)
+    this.contacts.place(this.fire,1.92,1.62)
+    for(const ped of this.pedestrians)this.contacts.place(ped.root,1.22,.93)
+    this.fleet.update(host.traffic,this.camX,night,host.interpolation,this.contacts,menu)
+    this.contacts.finish()
     this.renderer.info.reset()
-    this.cameras.draw(this.renderer,this.scene,camera)
+    this.cameras.draw(this.renderer,this.scene,camera,this.hdr&&this.quality>0&&!this.reduced,night)
   }
 
   dispose() {

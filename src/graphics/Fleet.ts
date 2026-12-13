@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { FLEET_SIZE, type Traffic, type VehicleType } from './Traffic.js'
 import { ModelParts, solid } from './ModelParts.js'
+import type { ContactShadows } from './ContactShadows.js'
 
 const white=0xffffff,black=0x151c25,chrome=0xb1babd,glass=0x293e4e
 
@@ -99,11 +100,11 @@ export class Fleet {
     }
   }
 
-  update(traffic:Traffic,center:number,night:number,alpha:number){
+  update(traffic:Traffic,center:number,night:number,alpha:number,contacts:ContactShadows,menu:boolean){
     this.beam.opacity=.18+.66*night
     traffic.cars.forEach((v,i)=>{
       const slot=this.slots[i], root=slot.root
-      root.visible=v.active&&Math.abs(v.x-center)<23
+      root.visible=!menu&&v.active&&Math.abs(v.x-center)<23
       if(!root.visible)return
       if(slot.type!==v.type){
         slot.type=v.type
@@ -129,6 +130,7 @@ export class Fleet {
       const service=i===FLEET_SIZE-1
       root.position.set(v.x-v.direction*travel,-.092,service?4.79:v.direction>0?6.91:9.2)
       root.rotation.y=v.direction>0?0:Math.PI
+      contacts.place(root,v.length*1.54,3.5)
     })
   }
 

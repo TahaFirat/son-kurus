@@ -110,22 +110,31 @@ export function wetPavement(size = 512): HTMLCanvasElement {
   const [c, ctx] = canvas(size)
   ctx.fillStyle = '#2b3138'
   ctx.fillRect(0, 0, size, size)
-  const rows = 4
-  const cols = 4
+  const rows = 9
+  const cols = 6
   const h = size / rows
   const w = size / cols
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const off = y % 2 ? w * 0.5 : 0
       const px = (x * w + off) % size
-      const shade = 42 + Math.random() * 22
+      const shade = 62 + Math.random() * 23
       ctx.fillStyle = `rgb(${shade},${shade + 4},${shade + 9})`
-      ctx.fillRect(px + 2, y * h + 2, w - 4, h - 4)
-      ctx.fillRect(px + 2 - size, y * h + 2, w - 4, h - 4)
+      const slab=ctx.fillStyle
+      for(const left of [px,px-size]){
+        if(left+w<=0)continue
+        ctx.fillStyle=slab
+        ctx.fillRect(left+1,y*h+1,w-2,h-2)
+        ctx.fillStyle='#d0edff32'
+        ctx.fillRect(left+2,y*h+2,w-4,1.5)
+        ctx.fillRect(left+2,y*h+2,1,h-4)
+        ctx.fillStyle='#0204104a'
+        ctx.fillRect(left+2,(y+1)*h-3,w-4,1.4)
+      }
     }
   }
   ctx.strokeStyle = 'rgba(12,16,20,.85)'
-  ctx.lineWidth = 3
+  ctx.lineWidth = 1.3
   for (let y = 0; y <= rows; y++) {
     ctx.beginPath()
     ctx.moveTo(0, y * h)
@@ -134,7 +143,8 @@ export function wetPavement(size = 512): HTMLCanvasElement {
   }
   for (let i = 0; i < 26; i++) {
     const r = 12 + Math.random() * 46
-    const g = ctx.createRadialGradient(Math.random() * size, Math.random() * size, 0, Math.random() * size, Math.random() * size, r)
+    const x=Math.random()*size, y=Math.random()*size
+    const g = ctx.createRadialGradient(x,y,0,x,y,r)
     g.addColorStop(0, 'rgba(120,150,175,.16)')
     g.addColorStop(1, 'rgba(120,150,175,0)')
     ctx.fillStyle = g
@@ -294,25 +304,34 @@ export function wetCardboard(size = 512): HTMLCanvasElement {
 /** Türkçe tabela dokusu: koyu zemin + sıcak harfler. */
 export function signTexture(text: string, accent = '#f0a94b', bg = '#141c24'): HTMLCanvasElement {
   const w = 1024
-  const h = 256
+  const h = 148
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   const ctx = c.getContext('2d') as Ctx
-  ctx.fillStyle = bg
+  const enamel=ctx.createLinearGradient(0,0,0,h)
+  enamel.addColorStop(0,'#283f48')
+  enamel.addColorStop(.43,bg)
+  enamel.addColorStop(1,'#0a151f')
+  ctx.fillStyle = enamel
   ctx.fillRect(0, 0, w, h)
   ctx.strokeStyle = accent
-  ctx.lineWidth = 8
-  ctx.strokeRect(10, 10, w - 20, h - 20)
-  ctx.font = 'bold 96px "Segoe UI", system-ui, sans-serif'
+  ctx.lineWidth = 2
+  ctx.strokeRect(8,8,w-16,h-16)
+  ctx.fillStyle='#ebc283'
+  for(const x of [30,w-30])for(const y of [27,h-27]){
+    ctx.beginPath()
+    ctx.arc(x,y,4,0,Math.PI*2)
+    ctx.fill()
+  }
+  ctx.font = 'bold 90px "Segoe UI", system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.shadowColor = accent
-  ctx.shadowBlur = 34
+  ctx.shadowBlur = 12
   ctx.fillStyle = accent
   ctx.fillText(text, w / 2, h / 2 + 4, w - 90)
   ctx.shadowBlur = 0
-  noise(ctx, 256, 12, 255)
   return c
 }
 
@@ -325,9 +344,25 @@ export function windowGlow(size = 256): HTMLCanvasElement {
   g.addColorStop(1, '#8a5a1e')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, size, size)
-  ctx.fillStyle = 'rgba(20,14,8,.55)'
-  ctx.fillRect(size * 0.46, 0, size * 0.08, size)
-  ctx.fillRect(0, size * 0.46, size, size * 0.08)
+  for(const edge of [0,1]){
+    ctx.save()
+    ctx.translate(size*edge,0)
+    if(edge)ctx.scale(-1,1)
+    for(let i=0;i<6;i++){
+      ctx.fillStyle=i%2?'#693f3680':'#ffedc255'
+      ctx.beginPath()
+      ctx.moveTo(i*.049*size,0)
+      ctx.lineTo((i+1)*.049*size,0)
+      ctx.quadraticCurveTo(i*.012*size,size*.56,(i+1)*.035*size,size)
+      ctx.lineTo(i*.035*size,size)
+      ctx.quadraticCurveTo(i*.012*size,size*.56,i*.049*size,0)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+  ctx.fillStyle='#241c20c9'
+  ctx.fillRect(size*.485,0,size*.03,size)
+  ctx.fillRect(0,size*.32,size,size*.028)
   return finish(c)
 }
 

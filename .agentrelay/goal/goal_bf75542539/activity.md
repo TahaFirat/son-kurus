@@ -1,1 +1,2 @@
 - [2026-12-13T12:30:42.121Z] Goal başlatıldı (goal, 6 öğe, planlar: docs/01-RESEARCH.md, docs/02-ARCHITECTURE.md, docs/03-DESIGN-SPEC.md, docs/04-ROADMAP.md, docs/GERCEKCILIK_PLANI.md, max 10 tur)
+- [2026-12-13T12:34:01.573Z] Goal sonlandı: aborted — Kullanıcı tarafından durduruldu.

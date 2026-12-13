@@ -2,7 +2,9 @@
 import hashlib
 import json
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import re
 
@@ -30,6 +32,32 @@ def hashes(files):
     return {name: digest(data) for name, data in files.items()}
 
 
+class PageResources(HTMLParser):
+    def __init__(self, files):
+        super().__init__()
+        self.files = files
+        self.has_script = False
+        self.has_style = False
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        rel = (values.get("rel") or "").lower().split()
+        script = tag == "script" and "src" in values
+        style = tag == "link" and "stylesheet" in rel
+        if not (script or style or (tag == "link" and "modulepreload" in rel)):
+            return
+        ref = values.get("src" if script else "href") or ""
+        url = urlsplit(ref)
+        name = unquote(url.path).removeprefix("/").removeprefix("./")
+        suffixes = (".css",) if style else (".js", ".mjs")
+        if (url.scheme or url.netloc or ref.startswith("//") or "\\" in name
+                or any(part in ("", ".", "..") for part in name.split("/"))
+                or not name.endswith(suffixes) or not self.files.get(name, b"").strip()):
+            raise ValueError("Sayfa kaynağı eksik, boş veya geçersiz")
+        self.has_script |= script
+        self.has_style |= style
+
+
 def package():
     version = json.loads((ROOT / "package.json").read_text("utf-8"))["version"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[\w.-]+)?", version):
@@ -42,6 +70,11 @@ def package():
             files[path.relative_to(DIST).as_posix()] = path.read_bytes()
     files.pop(MANIFEST, None)
     for page in PAGES:
+        parser = PageResources(files)
+        parser.feed(files.get(page, b"").decode("utf-8"))
+        parser.close()
+        if not parser.has_script or (page == "index.html" and not parser.has_style):
+            raise ValueError("Giriş sayfası, betik veya stil bağlantısı eksik")
         files[page] = re.sub(rb'<meta name="game-release" content="[\w.-]+">', b'', files[page])
         if files[page].count(b"</head>") != 1:
             raise ValueError("Sayfa başlığı eksik")
@@ -89,22 +122,23 @@ def evaluate(files, sha, observations):
             raise ValueError("Geçersiz test sonucu")
         identity = dict(path=page, view=view, release=manifest["id"],
                         width=target["width"], height=target["height"])
-        actual = {key: row.get(key) for key in ("dpr", "touch", "ready", "fits")}
+        actual = {key: row.get(key) for key in ("dpr", "touch", "ready", "reloaded", "fits")}
         if (any(row.get(k) != v for k, v in identity.items())
                 or type(actual["dpr"]) not in (int, float) or not 0 < actual["dpr"] <= 16
-                or any(type(actual[k]) is not bool for k in ("touch", "ready", "fits"))):
+                or any(type(actual[k]) is not bool for k in ("touch", "ready", "reloaded", "fits"))):
             raise ValueError("Sürüm, görünüm veya cihaz bilgisi geçersiz")
         matched = all(actual[k] == target[k] for k in ("dpr", "touch"))
         checks.append(dict(**identity, **actual, deviceMatched=matched))
     return dict(release=manifest["id"], packageSha256=sha, manifestSha256=digest(files[MANIFEST]),
                 targets=TARGETS, pages=PAGES, checks=checks,
-                verified=all(c["ready"] and c["fits"] and c["deviceMatched"] for c in checks))
+                verified=all(c["ready"] and c["reloaded"] and c["fits"] and c["deviceMatched"] for c in checks))
 
 
 def combine(files, sha, rows, previous):
     """Keep matching profiles from this exact package across browser runs."""
     current = evaluate(files, sha, rows)
-    if not previous or previous.get("packageSha256") != sha or not previous.get("checks"):
+    if (not previous or previous.get("packageSha256") != sha or not previous.get("checks")
+            or any("reloaded" not in row for row in previous["checks"])):
         return current
     prior = evaluate(files, sha, previous["checks"])
     if any(previous.get(key) != prior[key] for key in ("release", "manifestSha256", "targets", "pages")):

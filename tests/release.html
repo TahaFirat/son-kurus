@@ -27,22 +27,16 @@ async function until(test) {
   } while (performance.now() < deadline)
   return false
 }
-async function check(path, views, target, id) {
-  const frame = document.createElement('iframe')
-  frame.width = target.width
-  frame.height = target.height
-  frame.style.transform = 'scale(' + Math.min(host.clientWidth / target.width, host.clientHeight / target.height) + ')'
-  frame.src = '/' + path
-  const loaded = new Promise(resolve => frame.onload = resolve)
-  host.replaceChildren(frame)
-  await loaded
+async function inspect(frame, path, views, target, id, reload) {
   const w = frame.contentWindow
   const doc = frame.contentDocument
+  if (reload && w.performance.getEntriesByType('navigation')[0]?.type !== 'reload') throw Error()
   const release = doc.querySelector('meta[name="game-release"]')?.content
   if (release !== id) throw Error()
   const button = name => [...doc.querySelectorAll('button')].find(b => b.textContent.includes(name))
+  const results = []
   for (const view of views) {
-    const label = target.width + ' × ' + target.height + ' · ' + view
+    const label = target.width + ' × ' + target.height + ' · ' + view + (reload ? ' · Yenileme' : ' · İlk açılış')
     status.textContent = label
     if (view === 'pixel') {
       await until(() => button('Ses ve Grafik Kalitesi'))
@@ -63,12 +57,30 @@ async function check(path, views, target, id) {
       return gl ? !gl.isContextLost() : view === 'pixel' && !!visible[0].getContext('2d')
     })
     const fits = doc.documentElement.scrollWidth <= w.innerWidth
-    rows.push({path, view, release, ready, fits, width:w.innerWidth, height:w.innerHeight,
+    results.push({path, view, release, ready, fits, width:w.innerWidth, height:w.innerHeight,
       dpr:w.devicePixelRatio, touch:w.navigator.maxTouchPoints > 0})
     const item = document.createElement('li')
     item.textContent = label + (ready && fits ? ' · Görünüm açıldı' : ' · Kontrol başarısız')
     document.querySelector('ol').append(item)
   }
+  return results
+}
+async function check(path, views, target, id) {
+  const frame = document.createElement('iframe')
+  frame.width = target.width
+  frame.height = target.height
+  frame.style.transform = 'scale(' + Math.min(host.clientWidth / target.width, host.clientHeight / target.height) + ')'
+  frame.src = path === 'index.html' ? '/' : '/' + path
+  const loaded = new Promise(resolve => frame.onload = resolve)
+  host.replaceChildren(frame)
+  await loaded
+  const first = await inspect(frame, path, views, target, id, false)
+  if (views.includes('pixel')) localStorage.setItem('sonkurus.1.pixel', 'true')
+  const refreshed = new Promise(resolve => frame.onload = resolve)
+  frame.contentWindow.location.reload()
+  await refreshed
+  const second = await inspect(frame, path, views, target, id, true)
+  first.forEach((row, i) => rows.push({...row, reloaded:second[i].ready, fits:row.fits && second[i].fits}))
   frame.remove()
 }
 try {
@@ -88,7 +100,7 @@ try {
   const response = await fetch(location.href, {method:'POST', body:JSON.stringify(rows)})
   if (!response.ok) throw Error()
   const result = await response.json()
-  const passed = result.checks.filter(c => c.deviceMatched && c.ready && c.fits).length
+  const passed = result.checks.filter(c => c.deviceMatched && c.ready && c.reloaded && c.fits).length
   status.textContent = manifest.id + ' · Hedefle eşleşen ' + passed + '/' + rows.length +
     ' · Piksel oranı ' + devicePixelRatio + ' · Dokunmatik ' + (navigator.maxTouchPoints ? 'var' : 'yok')
 } catch {

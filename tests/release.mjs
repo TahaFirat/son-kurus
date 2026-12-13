@@ -41,37 +41,46 @@ async function checkPage(path, views, target) {
   page.on('pageerror', () => { failed = true })
   page.on('response', response => { if (response.status() >= 400) failed = true })
   try {
-    await page.goto(new URL(path, base).href)
-    assert.equal(await page.locator('meta[name="game-release"]').getAttribute('content'), manifest.id)
-    for (const view of views) {
-      console.log(width + 'x' + height, view)
-      if (view === 'pixel') {
-        await activate(page.getByRole('button', { name: 'Ses ve Grafik Kalitesi' }))
-        await page.getByText('Sürüm · ' + manifest.id, { exact: true }).waitFor()
-      } else if (view === 'scene25d') {
-        await activate(page.getByRole('button', { name: /Görünüm · Piksel sanatı/ }))
-      } else assert.equal(view, 'street3d')
+    await page.goto(new URL(path === 'index.html' ? '/' : path, base).href)
+    const checks = []
+    for (const reload of [false, true]) {
+      if (reload) {
+        if (views.includes('pixel')) await page.evaluate(() => localStorage.setItem('sonkurus.1.pixel', 'true'))
+        await page.reload()
+      }
+      assert.equal(await page.locator('meta[name="game-release"]').getAttribute('content'), manifest.id)
+      for (const view of views) {
+        console.log(width + 'x' + height, view)
+        if (view === 'pixel') {
+          await activate(page.getByRole('button', { name: 'Ses ve Grafik Kalitesi' }))
+          await page.getByText('Sürüm · ' + manifest.id, { exact: true }).waitFor()
+        } else if (view === 'scene25d') {
+          await activate(page.getByRole('button', { name: /Görünüm · Piksel sanatı/ }))
+        } else assert.equal(view, 'street3d')
 
-      await page.waitForFunction(expected => {
-        if (expected === 'street3d') return document.querySelector('#pixel-canvas-container')?.dataset.view === expected
-        const debug = window.__GAME_DEBUG__
-        return debug?.view === expected && (expected === 'pixel' || debug.drawCalls > 0)
-      }, view)
-      const canvas = page.locator(view === 'street3d' ? '#pixel-canvas-container canvas:visible' : '#stage canvas:visible')
-      await canvas.waitFor()
-      const observed = await canvas.evaluate(node => {
-        const view = node.parentElement.dataset.view || window.__GAME_DEBUG__?.view
-        const gl = node.getContext('webgl2')
-        return {
-          width: innerWidth, height: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints > 0,
-          view, ready: node.width > 0 && node.height > 0 && (gl ? !gl.isContextLost() : view === 'pixel' && !!node.getContext('2d')),
-          fits: document.documentElement.scrollWidth <= innerWidth
-        }
-      })
-      assert.deepEqual(observed, { ...target, view, ready: true, fits: true })
-      assert.ok(!failed)
-      report.checks.push({ path, ...observed, release: manifest.id, deviceMatched: true })
+        await page.waitForFunction(expected => {
+          if (expected === 'street3d') return document.querySelector('#pixel-canvas-container')?.dataset.view === expected
+          const debug = window.__GAME_DEBUG__
+          return debug?.view === expected && (expected === 'pixel' || debug.drawCalls > 0)
+        }, view)
+        const canvas = page.locator(view === 'street3d' ? '#pixel-canvas-container canvas:visible' : '#stage canvas:visible')
+        await canvas.waitFor()
+        const observed = await canvas.evaluate(node => {
+          const view = node.parentElement.dataset.view || window.__GAME_DEBUG__?.view
+          const gl = node.getContext('webgl2')
+          return {
+            width: innerWidth, height: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints > 0,
+            view, ready: node.width > 0 && node.height > 0 && (gl ? !gl.isContextLost() : view === 'pixel' && !!node.getContext('2d')),
+            fits: document.documentElement.scrollWidth <= innerWidth
+          }
+        })
+        assert.deepEqual(observed, { ...target, view, ready: true, fits: true })
+        assert.ok(!failed)
+        if (reload) checks.find(row => row.view === view).reloaded = observed.ready
+        else checks.push({ path, ...observed, release: manifest.id, deviceMatched: true })
+      }
     }
+    report.checks.push(...checks)
   } finally {
     await page.close()
   }

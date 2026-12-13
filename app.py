@@ -17,6 +17,8 @@ JSON_TYPE = "application/json; charset=utf-8"
 
 # Windows file associations can override Python's default MIME mappings.
 MEDIA_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".json": JSON_TYPE,
     ".js": "application/javascript",
     ".mjs": "application/javascript",
     ".css": "text/css; charset=utf-8",
@@ -44,6 +46,8 @@ class GameFiles(StaticFiles):
         ):
             raise HTTPException(status_code=404)
         response = await super().get_response(path, scope)
+        if response.status_code == 200 and response.headers.get("Content-Length") == "0":
+            raise HTTPException(status_code=503, headers={"Cache-Control": "no-store"})
         media_type = MEDIA_TYPES.get(Path(path).suffix.lower())
         if media_type and response.status_code in (200, 206):
             response.headers["Content-Type"] = media_type
@@ -76,7 +80,7 @@ async def read_index(request: Request):
 ERRORS = {
     404: ("NOT_FOUND", "Kaynak bulunamadı."),
     405: ("METHOD_NOT_ALLOWED", "Bu istek yöntemi desteklenmiyor."),
-    503: ("BUILD_REQUIRED", "Oyun henüz derlenmedi."),
+    503: ("BUILD_REQUIRED", "Oyun dosyaları eksik veya boş. Lütfen daha sonra yeniden deneyin."),
 }
 
 

@@ -1,5 +1,6 @@
 ﻿import unittest
 from html.parser import HTMLParser
+from starlette.responses import Response
 from unittest.mock import patch
 from urllib.parse import urljoin, urlsplit
 
@@ -21,6 +22,13 @@ class PageLinks(HTMLParser):
 
 
 class StaticTests(ServerCase):
+    def test_empty_build_is_not_a_successful_page(self):
+        with patch("app.StaticFiles.get_response", return_value=Response(b"")):
+            for path in ("/", "/assets/game.js"):
+                headers, body = self.request(path, 503)
+                self.assertEqual(headers["Cache-Control"], "no-store")
+                self.assertIn(b'"BUILD_REQUIRED"', body)
+
     def asset(self, path, mime):
         headers, body = self.request(path)
         self.assertEqual(headers.get_content_type(), mime, path)

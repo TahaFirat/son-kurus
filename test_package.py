@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 from urllib.parse import quote
 from unittest.mock import patch
 
@@ -12,13 +13,30 @@ class PackageTests(ServerCase):
         files = release.package()
         sha = release.verify_archive(files)
         manifest = json.loads(files[release.MANIFEST])
-        for name, data in files.items():
-            with self.subTest(path=name):
-                _, body = self.request("/" + quote(name))
-                self.assertEqual(release.digest(body), release.digest(data))
+        types = {".html": "text/html", ".json": "application/json", ".css": "text/css",
+                 ".js": "application/javascript", ".mjs": "application/javascript",
+                 ".glb": "model/gltf-binary", ".hdr": "image/vnd.radiance"}
+        for name, data in {**files, "": files["index.html"]}.items():
+            path = "/" + quote(name)
+            with self.subTest(path=path):
+                for mode in ("no-store", "no-cache"):
+                    headers, body = self.request(path, headers={"Cache-Control": mode})
+                    self.assertEqual(headers.get_content_type(), types[Path(name or "index.html").suffix])
+                    self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+                    self.assertEqual(headers["Cache-Control"], "no-cache")
+                    self.assertTrue(body.strip())
+                    self.assertEqual(release.digest(body), release.digest(data))
+                self.request(path, 304, headers={"If-None-Match": headers["ETag"]})
         self.assertEqual(release.digest(self.request("/")[1]), manifest["files"]["index.html"])
         self.assertEqual(sha, release.verify_archive(files))
         print(manifest["id"], len(files), "dosya", sha)
+
+    def test_invalid_page_resources(self):
+        for tag in ('<script src="missing.js">', '<script src="main.ts">',
+                    '<link rel="stylesheet" href="empty.css">',
+                    '<link rel="modulepreload" href="%2e%2e/game.js">'):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                release.PageResources({"empty.css": b" ", "main.ts": b"x"}).feed(tag)
 
     def test_target_drift_rejected(self):
         for field, changed in (("TARGETS", release.TARGETS[:-1]), ("PAGES", {"index.html": ["pixel"]})):
@@ -36,14 +54,14 @@ class PackageTests(ServerCase):
 class ReportTests(unittest.TestCase):
     def setUp(self):
         self.files = {release.MANIFEST: release.encode({"id": "test"})}
-        self.rows = [dict(path=page, view=view, release="test", ready=True, fits=True, **target)
+        self.rows = [dict(path=page, view=view, release="test", ready=True, reloaded=True, fits=True, **target)
                      for target in release.TARGETS for page, views in release.PAGES.items()
                      for view in views]
 
     def test_exact_matrix(self):
         self.assertEqual(len(self.rows), 12)
         self.assertTrue(release.evaluate(self.files, "a", self.rows)["verified"])
-        for change in ({"ready": False}, {"fits": False}, {"touch": False}, {"dpr": 1}):
+        for change in ({"ready": False}, {"reloaded": False}, {"fits": False}, {"touch": False}, {"dpr": 1}):
             rows = [dict(self.rows[0], **change), *self.rows[1:]]
             self.assertFalse(release.evaluate(self.files, "a", rows)["verified"])
 

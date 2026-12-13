@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Son Kuruş · Kesinti provası</title>
+<style>body{background:#12212b;color:#ffedba;font:1rem system-ui}iframe{width:100%;height:75vh;border:0}</style>
+<main><h1>Görsel kesintisi ve kayıt kontrolü</h1><output aria-live="polite"></output><iframe title="Oyun"></iframe></main>
+<script type="module">
+const frame = document.querySelector('iframe')
+const status = document.querySelector('output')
+const debug = () => frame.contentWindow.__GAME_DEBUG__
+const button = text => [...frame.contentDocument.querySelectorAll('button')].find(b => b.textContent.includes(text))
+const save = () => JSON.parse(localStorage.getItem('sonkurus.1.run'))
+async function wait(label, test) {
+  status.textContent = label
+  const end = performance.now() + 20000
+  while (!test()) {
+    if (performance.now() > end) throw Error()
+    await new Promise(resolve => setTimeout(resolve, 40))
+  }
+}
+try {
+  if (localStorage.length) {
+    status.textContent = 'Bu kökende veri var. Boş bir test profili gerekli.'
+    throw Error()
+  }
+  const manifest = await (await fetch('/assets/release.json')).json()
+  localStorage.setItem('sonkurus.1.pixel','true')
+  const previous = await (await fetch('/previous/assets/release.json')).json()
+  frame.src = '/previous/index.html'
+  await wait('İlk açılış', () => debug()?.release === previous.id && button('Yeni Oyun'))
+  button('Yeni Oyun').click()
+  await wait('Karakter seçimi', () => frame.contentDocument.querySelector('button.origin'))
+  frame.contentDocument.querySelector('button.origin').click()
+  await wait('İlk kayıt', () => debug()?.state === 'PLAYING' && save()?.seed)
+  const initial = save()
+  localStorage.setItem('sonkurus.1.pixel','false')
+  frame.src = '/'
+  await wait('Yedek model', () => debug()?.release === manifest.id && debug().modelStatus === 'fallback' && debug().drawCalls > 0)
+  await wait('Modelin geri gelmesi', () => debug()?.modelStatus === 'ready' && debug().glbModelsLoaded > 0)
+  if (save().seed !== initial.seed || save().origin !== initial.origin || save().day !== initial.day) throw Error()
+  button('Devam Et').click()
+  await wait('Kayıttan devam', () => debug()?.state === 'PLAYING' && debug().checkpoint.status === 'saved')
+  if (save().seed !== initial.seed || debug().day !== initial.day) throw Error()
+  async function choose(label) {
+    await wait(label, () => button(label) && !button(label).disabled)
+    await new Promise(resolve => setTimeout(resolve, 500))
+    button(label).click()
+  }
+  await choose('Çiçekçi Lale')
+  await wait('Lale ile konuşma', () => button('Tekir nerede?') || button('Tekir durağın'))
+  if (button('Tekir nerede?')) await choose('Tekir nerede?')
+  await choose('Tekir durağın')
+  await wait('Kararın kaydı', () => save()?.catDecision === 1)
+  localStorage.setItem('sonkurus.1.pixel','true')
+  frame.src = '/previous/index.html'
+  await wait('Önceki sürüme dönüş', () => debug()?.release === previous.id && button('Devam Et'))
+  await choose('Devam Et')
+  await wait('Eski sürümde devam', () => debug().state === 'PLAYING' && save()?.catDecision === 1)
+  if (save().seed !== initial.seed || debug().day !== initial.day) throw Error()
+  const response = await fetch('/test', {method:'POST', headers:{'X-Preview-Nonce':'__PREVIEW_NONCE__'},
+    body:JSON.stringify(['fallback','ready','resumed','decision','rollback'])})
+  if (!response.ok) throw Error()
+  status.textContent = manifest.id + ' · T11 ve T12 geçti. Yedek model gösterildi, asıl model geri geldi ve kayıt açıldı.'
+} catch {
+  status.textContent += ' · Kontrol tamamlanamadı.'
+}
+</script>
+</html>

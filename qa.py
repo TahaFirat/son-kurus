@@ -172,6 +172,24 @@ def archive_previous(raw):
             backup.write(data)
 
 
+def verify_recovery(package):
+    import rollback
+    browser = json.loads((ROOT / "recovery-report.json").read_bytes())
+    engine = json.loads(rollback.REPORT.read_bytes())
+    for report in (browser, engine):
+        timestamp(report["testedAt"])
+        require(all(report[key] == package[key] for key in ("release", "packageSha256")),
+                "Prova farklı sürüme ait.")
+    require(engine["engine"] == "passed" and engine["rollbackSha256"] == rollback.PIN
+            and release.digest(rollback.BACKUP.read_bytes()) == rollback.PIN
+            and browser["rollbackRelease"] == engine["rollbackRelease"]
+            and browser["status"] == "passed" and browser["ids"] == ["T11", "T12"]
+            and browser["model"] == "assets/models/trashcan.glb"
+            and browser["responses"][:2] == [503, 200]
+            and browser["checks"] == ["fallback", "ready", "resumed", "decision", "rollback"],
+            "Kesinti veya geri dönüş kanıtı eksik.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -180,6 +198,7 @@ def main():
     mode.add_argument("--record-denial", action="store_true",
                         help="Yalnızca AgentRelay gezinti onayı reddedildiyse yeni rapor oluştur.")
     parser.add_argument("--release", action="store_true", help="Engelli veya başarısız senaryoda yayını durdur.")
+    parser.add_argument("--recovery", action="store_true", help="T11 ve T12 kanıtlarını doğrula.")
     args = parser.parse_args()
     package = identity()
     results = probes()
@@ -205,6 +224,10 @@ def main():
         report = json.loads(REPORT.read_bytes())
         validate(report, package, results)
     rows = report["tests"]
+    if args.recovery or args.release:
+        verify_recovery(package)
+        require(all(r["status"] == "passed" for r in rows[-2:]), "T11 veya T12 açık.")
+        print("F3 · T11 ve T12 doğrulandı.")
     failed = sum(r["status"] == "failed" for r in rows)
     blocked = sum(r["status"] == "blocked" for r in rows)
     passed = sum(r["status"] == "passed" for r in rows)

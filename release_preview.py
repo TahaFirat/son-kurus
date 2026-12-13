@@ -1,8 +1,9 @@
-﻿"""Run the packaged site on an isolated loopback origin for AgentRelay."""
+"""Run the packaged site on an isolated loopback origin for AgentRelay."""
 import json
 import mimetypes
 import os
 import secrets
+import sys
 import threading
 import time
 from datetime import datetime, timezone
@@ -14,11 +15,20 @@ import release
 from app import MEDIA_TYPES
 
 
-def preview():
+def preview(recovery=False):
     files = release.package()
     sha = release.verify_archive(files)
     token = secrets.token_hex(16)
-    page = (release.ROOT / "tests/release.html").read_bytes().replace(b"__PREVIEW_NONCE__", token.encode())
+    model = "assets/models/trashcan.glb"
+    attempts = []
+    if recovery:
+        import rollback
+        with rollback.workspace() as site:
+            prior = rollback.install(rollback.BACKUP.read_bytes(), site)
+            old = {"previous/" + p.relative_to(site).as_posix(): p.read_bytes()
+                   for p in site.rglob("*") if p.is_file()}
+    test = "tests/recovery.html" if recovery else "tests/release.html"
+    page = (release.ROOT / test).read_bytes().replace(b"__PREVIEW_NONCE__", token.encode())
     complete = threading.Event()
     lock = threading.Lock()
 
@@ -42,8 +52,16 @@ def preview():
             if self.path == "/test":
                 return self.respond(200, page, "text/html; charset=utf-8")
             name = unquote(self.path.split("?")[0][1:]) or "index.html"
+            if recovery and name in old:
+                mime = MEDIA_TYPES.get(Path(name).suffix) or mimetypes.guess_type(name)[0]
+                return self.respond(200, old[name], mime or "application/octet-stream")
             if name not in files:
                 return self.respond(404)
+            if recovery and name == model:
+                with lock:
+                    attempts.append(503 if not attempts else 200)
+                    if len(attempts) == 1:
+                        return self.respond(503)
             mime = MEDIA_TYPES.get(Path(name).suffix) or mimetypes.guess_type(name)[0]
             self.respond(200, files[name], mime or "application/octet-stream")
 
@@ -63,6 +81,18 @@ def preview():
                 if not 0 < size <= 16384:
                     return self.respond(400)
                 rows = json.loads(self.rfile.read(size))
+                if recovery:
+                    if (attempts[:2] != [503, 200] or rows != ["fallback", "ready", "resumed", "decision", "rollback"]
+                            or release.verify_archive(files) != sha):
+                        return self.respond(409)
+                    result = dict(ids=["T11", "T12"], rollbackRelease=prior, release=json.loads(files[release.MANIFEST])["id"],
+                                  packageSha256=sha, testedAt=datetime.now(timezone.utc).isoformat(),
+                                  model=model, responses=attempts, checks=rows, evidence=test,
+                                  owner="Dağıtım", status="passed")
+                    (release.ROOT / "recovery-report.json").write_bytes(release.encode(result))
+                    self.respond(200, b"OK")
+                    complete.set()
+                    return
                 previous = json.loads(release.REPORT.read_bytes()) if release.REPORT.exists() else None
                 result = release.combine(files, sha, rows, previous)
                 if release.package() != files or release.verify_archive(files) != sha:
@@ -92,5 +122,5 @@ def preview():
 
 
 if __name__ == "__main__":
-    preview()
+    preview("--recovery" in sys.argv)
 

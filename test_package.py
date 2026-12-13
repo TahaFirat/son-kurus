@@ -65,6 +65,12 @@ class ReportTests(unittest.TestCase):
             rows = [dict(self.rows[0], **change), *self.rows[1:]]
             self.assertFalse(release.evaluate(self.files, "a", rows)["verified"])
 
+    def test_dpr_roundoff(self):
+        rows = [dict(row, dpr=row["dpr"] + 1.49e-8) for row in self.rows]
+        self.assertTrue(release.evaluate(self.files, "a", rows)["verified"])
+        rows[-1]["dpr"] = 1.25
+        self.assertFalse(release.evaluate(self.files, "a", rows)["verified"])
+
     def test_invalid_observations(self):
         for rows in (self.rows[:-1], self.rows + self.rows, [self.rows[1], *self.rows[1:]]):
             with self.assertRaises(ValueError):

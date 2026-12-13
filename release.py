@@ -128,7 +128,7 @@ def evaluate(files, sha, observations):
                 or type(actual["dpr"]) not in (int, float) or not 0 < actual["dpr"] <= 16
                 or any(type(actual[k]) is not bool for k in ("touch", "ready", "reloaded", "fits"))):
             raise ValueError("Sürüm, görünüm veya cihaz bilgisi geçersiz")
-        matched = all(actual[k] == target[k] for k in ("dpr", "touch"))
+        matched = actual["touch"] == target["touch"] and abs(actual["dpr"] - target["dpr"]) < 1e-6
         checks.append(dict(**identity, **actual, deviceMatched=matched))
     return dict(release=manifest["id"], packageSha256=sha, manifestSha256=digest(files[MANIFEST]),
                 targets=TARGETS, pages=PAGES, checks=checks,

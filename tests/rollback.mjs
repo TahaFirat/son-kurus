@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import ts from 'typescript'
@@ -23,8 +23,7 @@ async function boot(root, street, memory) {
   return Function('localStorage', '"use strict";\n' + body + '\nreturn {' + exports + '}')(storage)
 }
 
-const original = 'dist'
-const restored = process.argv[2]
+const [original, candidate] = process.argv.slice(2)
 async function pixel(choice) {
   const memory = new Map()
   const before = await boot(original, false, memory)
@@ -36,7 +35,8 @@ async function pixel(choice) {
   assert.equal(game.p.catDecision, choice + 1)
   game.markTarget(3)
   assert.ok(game.save())
-  const after = await boot(restored, false, new Map(memory))
+  const upgraded = new Map(memory)
+  const after = await boot(candidate, false, upgraded)
   const resumed = new after.GameEngine()
   assert.ok(resumed.canContinue)
   assert.deepEqual(resumed.saved, game.p)
@@ -45,7 +45,13 @@ async function pixel(choice) {
   assert.equal(resumed.catNote, game.catNote)
   resumed.markTarget(4)
   assert.equal(new after.GameEngine().saved.target, 4)
-  const clean = await boot(restored, false, new Map())
+  const rollback = await boot(original, false, new Map(upgraded))
+  const returned = new rollback.GameEngine()
+  assert.deepEqual(returned.saved, resumed.p)
+  returned.resume()
+  returned.markTarget(5)
+  assert.equal(new rollback.GameEngine().saved.target, 5)
+  const clean = await boot(original, false, new Map())
   const fresh = new clean.GameEngine()
   assert.ok(!fresh.canContinue)
   fresh.start(0)
@@ -61,19 +67,27 @@ async function street() {
   game.travelToNeighborhood('altgecit_barinak')
   assert.notEqual(initial.neighborhoodId, game.getState().neighborhoodId)
   assert.ok(before.SaveManager.write(game.getState()).ok)
-  const after = await boot(restored, true, new Map(memory))
+  const upgraded = new Map(memory)
+  const after = await boot(candidate, true, upgraded)
   assert.deepEqual(after.SaveManager.read().state, game.getState())
   const resumed = after.SaveManager.restoreOrFresh().engine
   assert.deepEqual(resumed.getState(), game.getState())
   resumed.stepSimulation(1, false)
   assert.ok(after.SaveManager.write(resumed.getState()).ok)
   assert.deepEqual(after.SaveManager.read().state, resumed.getState())
-  const damaged = new Map(memory)
+  assert.notDeepEqual(resumed.getState(), game.getState())
+  const rollback = await boot(original, true, new Map(upgraded))
+  assert.deepEqual(rollback.SaveManager.read().state, resumed.getState())
+  const returned = rollback.SaveManager.restoreOrFresh().engine
+  returned.stepSimulation(1, false)
+  assert.ok(rollback.SaveManager.write(returned.getState()).ok)
+  assert.deepEqual(rollback.SaveManager.read().state, returned.getState())
+  const damaged = new Map(upgraded)
   damaged.set('sokakta_hayatta_kalma_save_v2', '{')
-  const backup = await boot(restored, true, damaged)
+  const backup = await boot(original, true, damaged)
   assert.ok(backup.SaveManager.read().usedBackup)
-  assert.deepEqual(backup.SaveManager.read().state, initial)
-  const clean = await boot(restored, true, new Map())
+  assert.deepEqual(backup.SaveManager.read().state, game.getState())
+  const clean = await boot(original, true, new Map())
   assert.equal(clean.SaveManager.read().state, null)
   assert.ok(clean.SaveManager.isValidState(clean.SaveManager.restoreOrFresh().engine.getState()))
 }

@@ -124,15 +124,36 @@ export class Scene25D {
     this.buildRain()
     this.buildPedestrians()
     this.buildVehicles()
-    void loadStudioModel('trashcan',{targetHeight:.86,fallbackColor:0x456663}).then(bin=>{
-      if(this.disposed)return
-      bin.position.set(-4.4,.02,-.23)
-      this.scene.add(bin)
-    })
+    void this.loadBin(0)
 
     this.resizeObs = new ResizeObserver(() => this.resize())
     this.resizeObs.observe(host)
     this.resize()
+  }
+
+  modelStatus: 'loading' | 'fallback' | 'ready' = 'loading'
+  private retryTimer?: number
+
+  private async loadBin(attempt: number, previous?: THREE.Group) {
+    const bin = await loadStudioModel('trashcan', {targetHeight:.86, fallbackColor:0x456663})
+    if (this.disposed && !bin.userData.fallback) return
+    if (this.disposed || previous) {
+      const obsolete = this.disposed ? bin : previous!
+      obsolete.removeFromParent()
+      obsolete.traverse(obj => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose()
+          obj.material.dispose()
+        }
+      })
+    }
+    if (this.disposed) return
+    bin.position.set(-4.4,.02,-.23)
+    this.scene.add(bin)
+    this.modelStatus = bin.userData.fallback ? 'fallback' : 'ready'
+    if (this.modelStatus === 'fallback' && attempt < 3) {
+      this.retryTimer = window.setTimeout(() => void this.loadBin(attempt + 1, bin), 1500 * 2 ** attempt)
+    }
   }
 
   private get aspect() {
@@ -789,6 +810,7 @@ export class Scene25D {
 
   dispose() {
     this.disposed = true
+    clearTimeout(this.retryTimer)
     this.resizeObs.disconnect()
     for(const chunk of this.chunks.values()) this.district.release(chunk.group)
     this.district.dispose()

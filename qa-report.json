@@ -1,31 +1,31 @@
 {
-  "release": "1.0.0-036c339f5393ced7",
-  "packageSha256": "06a5f7d9643665e78e23d7d6c98eb0d566825827df30893ba72f7c7bfcddbffe",
-  "sourceSha256": "12b923c34c64b89f21b731869e10eb7f735b6c22ea04838e7d9d2a577c01f55e",
+  "release": "1.0.0-69fe7568ae905551",
+  "packageSha256": "7f4730ba1e6bf6dece50918d3013fa1d2568d0e1113189da271bd8db5e706a37",
+  "sourceSha256": "1f1650153dfa54f37bf471c18ca1598f08539869fe8279c9bb4085e6d8ff98ff",
   "tests": [
     {
       "id": "T01",
       "expected": "İki temiz profilde İskele’de Lale ile ilk konuşmaya önceki ilerleme taşınmadan ulaşılır.",
       "owner": "QA",
       "browser": {
-        "status": "passed",
-        "observed": "İki boş bellek profiliyle İskele’de Lale ve iki karar seçeneği görüldü.",
-        "reason": "",
-        "evidence": "tests/street-route.html",
-        "testedAt": "2026-12-13T14:07:37.130087+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed",
+      "status": "blocked",
       "engine": {
         "status": "passed",
         "observed": "İki temiz profilde de Lale iki seçenek sundu. Defter başlangıçta boştu.",
-        "testedAt": "2026-12-13T14:07:37.448702+00:00",
+        "testedAt": "2026-12-13T14:14:17.992169+00:00",
         "evidence": "tests/roadmap.mjs#T01",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -35,24 +35,24 @@
       "expected": "Hızlı çift onay tek karar üretir ve sonraki ekranı geçmez.",
       "owner": "Oyun mantığı",
       "browser": {
-        "status": "passed",
-        "observed": "İki dalda da seçimden sonra hızla gönderilen tıklama ve E tuşu tek karar ve tek defter girdisi bıraktı.",
-        "reason": "",
-        "evidence": "tests/street-route.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed",
+      "status": "blocked",
       "engine": {
         "status": "passed",
         "observed": "İki dalda da çift tıklama, art arda onay ve eski seçenek çağrıları tek karar ve tek defter girdisi üretti. Sokak açık kaldı.",
-        "testedAt": "2026-12-13T14:07:37.448702+00:00",
+        "testedAt": "2026-12-13T14:14:17.992169+00:00",
         "evidence": "tests/roadmap.mjs#T02",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -62,24 +62,24 @@
       "expected": "Tekir’in yerini söyleme ve saklama dallarında defter, Lale’nin konumu ve konuşması uyuşur.",
       "owner": "Oyun mantığı",
       "browser": {
-        "status": "passed",
-        "observed": "Her iki kararda defter metni, Lale’nin konumu ve sonraki konuşma eşleşti.",
-        "reason": "",
-        "evidence": "tests/street-route.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed",
+      "status": "blocked",
       "engine": {
         "status": "passed",
         "observed": "Yer söylendiğinde Lale durakta, söylenmediğinde kapıdaydı. Defter ve ikinci konuşma iki konumla da eşleşti.",
-        "testedAt": "2026-12-13T14:07:37.448702+00:00",
+        "testedAt": "2026-12-13T14:14:17.992169+00:00",
         "evidence": "tests/roadmap.mjs#T03",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -89,24 +89,24 @@
       "expected": "Sekme kapatılıp açılınca konum, saat, karar, defter ve çanta korunur. Sonraki etkileşim çalışır.",
       "owner": "Kayıt",
       "browser": {
-        "status": "passed",
-        "observed": "Oyun çerçevesi kapatılıp aynı bellek deposuyla açıldı. İki dalda da tüm kayıt alanları eşleşti ve yeni konuşma açıldı.",
-        "reason": "",
-        "evidence": "tests/street-route.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed",
+      "status": "blocked",
       "engine": {
         "status": "passed",
         "observed": "Yeni motor örneğinde iki dalın da konum, saat, karar, defter ve çantası korundu. Lale ile karar tekrarlanmadan konuşuldu.",
-        "testedAt": "2026-12-13T14:07:37.448702+00:00",
+        "testedAt": "2026-12-13T14:14:17.992169+00:00",
         "evidence": "tests/roadmap.mjs#T04",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -116,24 +116,24 @@
       "expected": "Eksik ve okunamayan kayıt uygulanmaz. Sağlam kopyayla yeniden denenebilir.",
       "owner": "Kayıt",
       "browser": {
-        "status": "passed",
-        "observed": "Okunamayan ve bakiyesi eksik kayıtlar korunarak reddedildi. Yedekle iki dalda da devam edildi.",
-        "reason": "",
-        "evidence": "tests/street-route.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed",
+      "status": "blocked",
       "engine": {
         "status": "passed",
         "observed": "Okunamayan ve bakiyesi eksik kopyalar korunarak yeniden deneme sunuldu. Sağlam kopyada ilk karar geri geldi.",
-        "testedAt": "2026-12-13T14:07:37.448702+00:00",
+        "testedAt": "2026-12-13T14:14:17.992169+00:00",
         "evidence": "tests/roadmap.mjs#T05",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -143,24 +143,24 @@
       "expected": "Sekme değişimi ve dokunma iptalinden sonra hareket durur. Yeni komut tek tepki üretir.",
       "owner": "Giriş",
       "browser": {
-        "status": "passed",
-        "observed": "Yapay odak kaybı ve dokunma iptali sonrası yeni giriş olmadan konum değişmedi. Fiziksel dokunmatik denenmedi.",
-        "reason": "",
-        "evidence": "tests/street-route.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed",
+      "status": "blocked",
       "engine": {
         "status": "passed",
         "observed": "Yapay odak kaybı ve dokunma iptali olaylarının her birinden sonra hareket ekseni 1’den 0’a döndü.",
-        "testedAt": "2026-12-13T14:07:37.448702+00:00",
+        "testedAt": "2026-12-13T14:14:17.992169+00:00",
         "evidence": "tests/roadmap.mjs#T06",
         "environment": "Windows 11 · Node v24.23.0 · bellek içi profil ve yapay DOM"
       }
@@ -170,120 +170,120 @@
       "expected": "Piksel, 2.5B ve 3B görünümlerde kontroller çalışır. Sunulan geçişte konum ve karar korunur.",
       "owner": "Grafik",
       "browser": {
-        "status": "passed",
-        "observed": "Molada pikselden 3B sahneye geçildi. WebGL kaybında piksele dönüldü. Konum ve seçim aynı kaldı. Ayrı sokak modu paket önizlemesinde açıldı.",
-        "reason": "",
-        "evidence": "tests/street-test.html ve release-report.json",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel ve 2.5B",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed"
+      "status": "blocked"
     },
     {
       "id": "T08",
       "expected": "390×844, 1366×768 ve 1920×1080 ölçülerinde en uzun diyalog ve defter okunur. Son seçenek ve kapatma erişilebilirdir.",
       "owner": "Arayüz",
       "browser": {
-        "status": "passed",
-        "observed": "İki görünümde kapı, tavsiye, Tekir ve teslimat konuşmaları ile defterde son düğmeye ve kapatmaya ulaşıldı.",
-        "reason": "",
-        "evidence": "tests/street-test.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel ve 2.5B",
-          "viewport": "390×844 · 1366×768 · 1920×1080"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed"
+      "status": "blocked"
     },
     {
       "id": "T09",
       "expected": "Üç etkileşim ve sekmeye dönüş turunda ortam sesi katlanmaz, sessiz tercih korunur.",
       "owner": "Ses",
       "browser": {
-        "status": "passed",
-        "observed": "Kullanıcı tıklamasıyla ses açıldı. Üç turda sekme görünürlüğü işleyicisine sesli ve sessiz geçişler verildi. Aynı ses bağlamı ve yağmur kaynağı korundu.",
-        "reason": "",
-        "evidence": "tests/street-test.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "1920×1080"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed"
+      "status": "blocked"
     },
     {
       "id": "T10",
       "expected": "15 sn ısınma ve 3 × 60 sn rotada p95 ortancası en çok 33,3 ms olur. Bellek eğilimi kaydedilir ve sürekli artış araştırılır.",
       "owner": "Performans",
       "browser": {
-        "status": "passed",
-        "observed": "15 sn ısınma ve üç 60 sn tur. p95 sırasıyla 13,8, 7,1 ve 7,1 ms. Ortanca 7,1 ms. Bellek ısınmada 66 MiB, her tur sonunda 60 MiB.",
-        "reason": "",
-        "evidence": "tests/street-performance.html",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "blocked",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "AgentRelay · ölçüm sırasında 619×550"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Ölçülemedi"
+        },
+        "observed": "Bu pakette senaryonun tüm tarayıcı adımları doğrulanmadı.",
+        "reason": "Bu sürümde tam tarayıcı kanıtı eksik.",
+        "evidence": "F3 paket kontrolü"
       },
-      "status": "passed"
+      "status": "blocked"
     },
     {
       "id": "T11",
       "expected": "Önbelleksiz açılışta kaynaklar gelir. Görsel kesintisi açıklanır veya yedek gösterilir. Erişim dönünce kayıt korunur.",
       "owner": "Dağıtım",
       "browser": {
-        "status": "blocked",
-        "observed": "Paketin 12 görünüm ve boyut birleşimi açıldı ve yenilendi. Cihaz profili eşleşmedi.",
-        "reason": "Hedef cihaz ve çevrimdışı kaynak testi bekleniyor.",
-        "evidence": "release-report.json",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "passed",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Piksel ve 2.5B"
+        },
+        "observed": "Model isteği 503 döndü. Yedek model çizildi. Tekrar denemede 200 döndü ve kayıt açıldı.",
+        "reason": "",
+        "evidence": "recovery-report.json"
       },
-      "status": "blocked"
+      "status": "passed"
     },
     {
       "id": "T12",
       "expected": "Yükseltme ve izole geri dönüşte kayıt korunur. İlk yayında gerekçe ve aynı paketi yeniden kurma sonucu kaydedilir.",
       "owner": "Sürüm sorumlusu",
       "browser": {
-        "status": "blocked",
-        "observed": "Bu sürüm için geri dönüş testi bekleniyor.",
-        "reason": "F3 sürüm değişimi henüz denenmedi.",
-        "evidence": "release-report.json",
-        "testedAt": "2026-12-13T14:07:37.197131+00:00",
+        "status": "passed",
+        "testedAt": "2026-12-13T14:13:33.444777+00:00",
         "environment": {
-          "device": "Bilgisayar · DPR 1,25 · Dokunmatik yok",
-          "os": "Windows",
-          "browser": "AgentRelay · Vite",
-          "view": "Piksel",
-          "viewport": "390×844"
-        }
+          "device": "AMD64",
+          "os": "Windows 11",
+          "browser": "AgentRelay",
+          "viewport": "619 × 550",
+          "view": "Piksel ve 2.5B"
+        },
+        "observed": "Önceki paketten devam edildi. Tekir kararı adayda kaydedildi ve önceki sürümde açıldı.",
+        "reason": "",
+        "evidence": "recovery-report.json"
       },
-      "status": "blocked"
+      "status": "passed"
     }
   ]
 }

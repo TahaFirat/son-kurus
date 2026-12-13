@@ -1,4 +1,4 @@
-﻿"""G-06. İlk sürüm paketini sakla ve ayrı bir dizine geri yükle."""
+"""T12. Yükseltme ve geri dönüşü ayrı kurulumlarda sına."""
 import argparse
 from datetime import datetime, timezone
 from io import BytesIO
@@ -31,8 +31,8 @@ def workspace():
             shutil.rmtree(folder)
 
 
-def install(data, destination):
-    if release.digest(data) != PIN:
+def install(data, destination, *, candidate_sha=None):
+    if release.digest(data) != (candidate_sha or PIN):
         raise ValueError("Geri dönüş paketinin özeti eşleşmiyor.")
     with ZipFile(BytesIO(data)) as archive:
         manifest = json.loads(archive.read(release.MANIFEST))
@@ -54,21 +54,25 @@ def install(data, destination):
 
 def rehearse():
     files = release.package()
-    if release.verify_archive(files) != PIN:
-        raise ValueError("Aday değişti. Sürümler arası kayıt testi gerekli.")
-    if not BACKUP.exists():
+    sha = release.verify_archive(files)
+    data = release.ARCHIVE.read_bytes()
+    if release.digest(data) != sha:
+        raise ValueError("Aday doğrulamadan sonra değişti.")
+    if not BACKUP.exists() and sha == PIN:
         with BACKUP.open("xb") as backup:
-            backup.write(release.ARCHIVE.read_bytes())
-    with workspace() as site:
+            backup.write(data)
+    with workspace() as site, workspace() as candidate:
         build = install(BACKUP.read_bytes(), site)
-        probe = subprocess.run(["node", "tests/rollback.mjs", str(site)], cwd=release.ROOT,
+        current = install(data, candidate, candidate_sha=sha)
+        probe = subprocess.run(["node", "tests/rollback.mjs", str(site), str(candidate)], cwd=release.ROOT,
                                capture_output=True, timeout=45)
         if probe.returncode or probe.stdout.strip() != b"T12 OK":
             raise ValueError("Kayıt provası başarısız.")
-    return dict(id="T12", owner=OWNER, release=build, packageSha256=PIN, archive=BACKUP.name,
+    return dict(id="T12", owner=OWNER, release=current, packageSha256=sha,
+                rollbackRelease=build, rollbackSha256=PIN, archive=BACKUP.name,
                 testedAt=datetime.now(timezone.utc).isoformat(), environment=platform.system(),
                 runtime=subprocess.check_output(["node", "-v"], timeout=5, text=True).strip(),
-                scope="İlk sürüm. Doğrulanmış önceki yayın bulunmadığı için aynı paket yeniden kuruldu.",
+                scope="Önceki paket → aday → önceki paket" if sha != PIN else "İlk sürüm yeniden kuruldu.",
                 expected="Temiz başlangıç ve kayıtlı devam çalışır. İlerleme yeniden kaydedilebilir.",
                 observed="İki Tekir seçimi ve hedef, 3B mahalle durumu ve bozuk ana kayıttan yedeğe dönüş doğrulandı.",
                 evidence="tests/rollback.mjs", engine="passed",

@@ -1,4 +1,4 @@
-﻿import { storageOK, write } from './core/SaveManager.js'
+import { storageOK, write } from './core/SaveManager.js'
 import { PixelStreet } from './graphics/PixelStreet.js'
 import { block, GameEngine } from './core/GameEngine.js'
 import { ProceduralAudio } from './audio/ProceduralAudio.js'
@@ -95,6 +95,7 @@ const debug = {
   webglActive: false,
   drawCalls: 0,
   triangles: 0,
+  modelStatus: 'inactive',
   glbModelsLoaded: 0,
   entities: 0,
   customers: 0,
@@ -198,6 +199,7 @@ function frame(now: number) {
   checkpoint.catDecision = persisted?saved.catDecision:0
   debug.drawCalls = info?.calls ?? 0
   debug.triangles = info?.triangles ?? 0
+  debug.modelStatus = scene instanceof PixelStreet ? 'inactive' : scene.modelStatus
   debug.glbModelsLoaded = scene instanceof PixelStreet ? 0 : scene.glbModelsLoaded
   debug.entities = scene.entityCount
   debug.customers = scene.pedestrianCount

@@ -101,7 +101,9 @@ export async function loadStudioModel(
     const template = await pending;
     return prepareShadowsAndNormalize(template, targetHeight);
   } catch {
-    templateCache.delete(url);
-    return buildStylizedFallbackProp(opts?.fallbackColor ?? 0xd97706, targetHeight);
+    if (templateCache.get(url) === pending) templateCache.delete(url);
+    const fallback = buildStylizedFallbackProp(opts?.fallbackColor ?? 0xd97706, targetHeight);
+    fallback.userData.fallback = true;
+    return fallback;
   }
 }

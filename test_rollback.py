@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 from unittest.mock import patch
 from io import BytesIO
 from zipfile import ZipFile
@@ -14,7 +14,7 @@ class RecoveryTests(unittest.TestCase):
                 rollback.install(b"invalid", site)
             self.assertFalse(site.exists())
 
-    def test_different_candidate_stops_release(self):
+    def test_changed_after_verification_stops_release(self):
         with patch.object(release, "verify_archive", return_value="0" * 64):
             with self.assertRaisesRegex(ValueError, "Aday"):
                 rollback.rehearse()
@@ -36,5 +36,5 @@ class RecoveryTests(unittest.TestCase):
             index = site / "index.html"
             index.write_bytes(b"existing")
             with self.assertRaises(FileExistsError):
-                rollback.install(release.ARCHIVE.read_bytes(), site)
+                rollback.install(rollback.BACKUP.read_bytes(), site)
             self.assertEqual(index.read_bytes(), b"existing")

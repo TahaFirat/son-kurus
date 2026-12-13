@@ -458,3 +458,30 @@ Sen kıdemli bir Three.js grafik programcısı, TypeScrip
 - Araç hızına ve mesafesine bağlı motor sesleri.
 - Gerçek zamanlı yürüyüş, otobüs tarifesi ve varış saatleri.
 - Fırın ve inşaat vardi
+
+## [crun_397e74e497] Task CHAT: md lerin hepsini uygula grafiği yükselt
+- **Agent:** codex (Direct Chat)
+- **Status:** COMPLETED
+- **Checkpoint SHA:** `7925cd719849787a3089c912c09a5676ed0bb712`
+- **Tokens Used:** 0 (Input: 0 | Output: 0)
+- **Files Changed:**
+  - `src/core/GameEngine.ts`
+  - `src/graphics/District.ts`
+  - `src/graphics/Fleet.ts`
+  - `src/graphics/Harbour.ts`
+  - `src/graphics/ModelParts.ts`
+  - `src/graphics/PixelStreet.ts`
+  - `src/graphics/Resident.ts`
+  - `src/graphics/Scene25D.ts`
+  - `src/graphics/StreetCamera.ts`
+  - `src/graphics/StreetSurface.ts`
+  - `src/graphics/Tabby.ts`
+  - `src/graphics/Traffic.ts`
+  - `src/main.ts`
+  - `src/ui/UIManager.ts`
+  - `src/world/Daylight.ts`
+- **Verification / Tests:**
+  - (Çalıştırılan test raporu yok)
+- **Contract Compliance:** Koordineli sohbet düzenlemesi
+- **Notes:**
+  - 

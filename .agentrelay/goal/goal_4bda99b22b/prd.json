@@ -2,9 +2,9 @@
   "id": "goal_4bda99b22b",
   "mode": "goal",
   "status": "running",
-  "iteration": 0,
+  "iteration": 1,
   "maxIterations": 8,
-  "costUsd": 0,
+  "costUsd": 0.36296,
   "maxCostUsd": 5,
   "untilCondition": null,
   "planFiles": [
@@ -19,9 +19,11 @@
       "title": "F0 · Mevcut durum: QA ve tasarım, temiz profilde ilk ekranı, kontrolleri, erişilebilir ilk",
       "description": "F0 · Mevcut durum — QA ve tasarım, temiz profilde ilk ekranı, kontrolleri, erişilebilir ilk etkileşimi ve kayıt anını belgeler.\nÇıkış ölçütü: Aynı sürümde ikinci kişi kayıtlı adımlarla aynı etkileşime ulaşır. Görülemeyen özellikler ve engeller ayrı listelenir.\n(Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
-      "passes": false,
-      "attempts": 0,
-      "expectCodeDeliverable": true
+      "passes": true,
+      "attempts": 1,
+      "expectCodeDeliverable": true,
+      "lastAgent": "codex",
+      "lastError": null
     },
     {
       "id": "G-02",
@@ -51,5 +53,5 @@
       "expectCodeDeliverable": true
     }
   ],
-  "updatedAt": "2026-12-13T13:47:20.356Z"
+  "updatedAt": "2026-12-13T13:47:20.814Z"
 }

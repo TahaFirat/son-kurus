@@ -6,16 +6,16 @@
   "mode": "goal",
   "prompt": "oluşturdugun tüm md leri düzgünce uygula ve oyunu en son haline getiirip başlat",
   "status": "running",
-  "iteration": 0,
+  "iteration": 1,
   "maxIterations": 8,
   "maxDurationMs": 2700000,
   "maxCostUsd": 5,
-  "costUsd": 0,
+  "costUsd": 0.36296,
   "consecutiveFails": 0,
   "maxConsecutiveFails": 4,
   "untilCondition": null,
-  "lastGreenSha": null,
-  "lastEvidenceSummary": null,
+  "lastGreenSha": "78b53f05d4a1b4bae5b8b26407ba849a38775a9d",
+  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓ (8 dosya)",
   "steeringNotes": [],
   "items": [
     {
@@ -23,9 +23,11 @@
       "title": "F0 · Mevcut durum: QA ve tasarım, temiz profilde ilk ekranı, kontrolleri, erişilebilir ilk",
       "description": "F0 · Mevcut durum — QA ve tasarım, temiz profilde ilk ekranı, kontrolleri, erişilebilir ilk etkileşimi ve kayıt anını belgeler.\nÇıkış ölçütü: Aynı sürümde ikinci kişi kayıtlı adımlarla aynı etkileşime ulaşır. Görülemeyen özellikler ve engeller ayrı listelenir.\n(Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
-      "passes": false,
-      "attempts": 0,
-      "expectCodeDeliverable": true
+      "passes": true,
+      "attempts": 1,
+      "expectCodeDeliverable": true,
+      "lastAgent": "codex",
+      "lastError": null
     },
     {
       "id": "G-02",
@@ -62,7 +64,7 @@
     "docs/04-ROADMAP.md"
   ],
   "startedAt": "2026-12-13T13:47:20.356Z",
-  "updatedAt": "2026-12-13T13:47:20.356Z",
+  "updatedAt": "2026-12-13T13:47:20.814Z",
   "finishedAt": null,
   "errorMessage": null
 }

@@ -91,15 +91,20 @@ def verify(files):
     profile.mkdir(parents=True)
     chrome = os.environ.get("CHROME_PATH")
     if not chrome and os.name == "nt":
-        cache = Path(os.environ["LOCALAPPDATA"]) / "ms-playwright"
-        shells = sorted(cache.glob("chromium_headless_shell-*/*/chrome-headless-shell.exe"))
-        chrome = str(shells[-1]) if shells else r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+        for cand in [
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        ]:
+            if Path(cand).exists():
+                chrome = cand
+                break
     chrome = chrome or "chromium"
     chrome_env = dict(os.environ, CHROME_CRASHPAD_PIPE_NAME="")
-    headless_flag = "--headless" if "headless-shell" in chrome.lower() else "--headless=new"
-    process = subprocess.Popen([chrome, headless_flag, "--no-sandbox",
-        *(["--single-process", "--in-process-gpu"] if os.name == "nt" else []),
+    process = subprocess.Popen([chrome, "--headless=new", "--no-sandbox",
         "--disable-crash-reporter", "--disable-breakpad", "--noerrdialogs", "--disable-dev-shm-usage",
+        "--disable-features=RendererCodeIntegrity,CalculateNativeWinOcclusion",
         "--no-first-run", "--no-default-browser-check",
         "--disable-background-networking", "--enable-unsafe-swiftshader", "--remote-debugging-port=0",
         f"--user-data-dir={profile}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

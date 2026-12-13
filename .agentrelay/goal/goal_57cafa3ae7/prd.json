@@ -1,8 +1,8 @@
 {
   "id": "goal_57cafa3ae7",
   "mode": "goal",
-  "status": "running",
-  "iteration": 0,
+  "status": "aborted",
+  "iteration": 1,
   "maxIterations": 10,
   "costUsd": 0,
   "maxCostUsd": 5,
@@ -21,7 +21,7 @@
       "description": "Sürüm kimliği, hedef cihazlar, desteklenen görünümler ve test edilen paket eşleşiyor. (Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
       "passes": false,
-      "attempts": 0,
+      "attempts": 1,
       "expectCodeDeliverable": true
     },
     {
@@ -70,5 +70,5 @@
       "expectCodeDeliverable": true
     }
   ],
-  "updatedAt": "2026-12-13T12:41:46.227Z"
+  "updatedAt": "2026-12-13T12:43:09.116Z"
 }

@@ -656,11 +656,29 @@ export class PixelStreet {
     b(0,y+16,w,h,'#24243f')
     this.paving(w,y,center)
     b(0,y+15,w,2,'#80617a')
+    if(!menu&&g.winter>=3){
+      b(0,y+15,w,2,'#a4b9db')
+      for(let i=-1;i<w/28+1;i++){
+        const x=i*28+center%28
+        b(x,y+14,19,2,'#dce7f5')
+        b(x+4,y+13,9,1,'#f5f7fa')
+      }
+    }
     for(let i=-1;i<w/20+1;i++)b(i*20+center%20,y+11,1,5,ink)
     const first=Math.floor(-center/168),last=Math.ceil((w-center)/168)
     const camp=g.state==='NIGHT_EVENT'||g.state==='DAY_SUMMARY'
     if(camp){
       const fire=center+p.x*14+23
+      if(p.windbreak){
+        for(let i=0;i<10;i++){
+          const x=fire-66+i*7,top=y-30+i%3
+          b(x,top,7,y-top,ink)
+          b(x+1,top+1,6,y-top-2,i%2?'#764658':'#925968')
+          b(x+2,top+4,1,18,'#59364a')
+          if(g.winter>=3)b(x,top-1,7,2,'#dce7f5')
+        }
+        b(fire-66,y-9,70,4,'#be805c')
+      }
       b(fire-10,y-3,21,6,ink)
       for(let i=0;i<7;i++)b(fire-8+i*2,y-3,3,-8-round(5*Math.sin(this.time*8+i)),i%2?gold:cream)
       this.glow(fire,y-8,38)

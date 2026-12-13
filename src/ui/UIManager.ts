@@ -433,7 +433,7 @@ export class UIManager{
  case 'MINIGAME':
  html=`<section class="glass mini"><h2>${g.mini.type?items[g.mini.type]+' · 3 isabet gerekiyor':'Sokak Müziği'}</h2><p id="result"></p><button id="tap" aria-label="Ritmi yakala"><i style="width:${g.width*200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`;break
  case 'NIGHT_EVENT':
- html=panel('GECE KARARI',`<div class="nightArt">${icon(p.card?'moon':'heart')}<small>KÖPRÜ ALTI KAMPI · 22.00</small></div><h3>${nights[p.card][0]}</h3><p>${nights[p.card][1]}</p><small>♥ Umut &nbsp; ♨ Sıcaklık &nbsp; ▤ Evrak &nbsp; ₺${sign(p.cash)}</small>`+this.actions(g.choices())+'<small>'+(p.dog?'Dostun eşyalarını koruyor.':'Yalnız uyursan %35 olasılıkla en fazla ₺35 kaybedersin.')+'</small>',true,false);break
+ html=panel('GECE KARARI',`<div class="nightArt">${icon(p.card?'moon':'heart')}<small>KÖPRÜ ALTI KAMPI · 22.00</small></div><h3>${nights[p.card][0]}</h3><p>${nights[p.card][1]}</p>${g.winter?`<p class="frostNote">Don uyarısı · ${g.winterNote}</p>`:""}<small>♥ Umut &nbsp; ♨ Sıcaklık &nbsp; ▤ Evrak &nbsp; ₺${sign(p.cash)}</small>`+this.actions(g.choices())+'<small>'+(p.dog?'Dostun eşyalarını koruyor.':'Yalnız uyursan %35 olasılıkla en fazla ₺35 kaybedersin.')+'</small>',true,false);break
  case 'DAY_SUMMARY':
  html=panel('Gün '+p.day+' · 23.00','<p id="summary"></p>'+this.book.journal(g,true)+stats.map((n,i)=>'<small>'+n+' · '+sign(p.stats[i])+'</small>').join('')+skills.map(([n],i)=>'<small>'+n+' +'+sign(p.xp[i]-p.base[i])+' deneyim</small>').join('')+primary('Sabaha uyan',()=>g.morning()),true,false);break
  case 'VICTORY':case 'GAME_OVER':
@@ -558,7 +558,9 @@ export class UIManager{
    }
  }
  const route=[g.route,g.deliveryRoute].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • ')
- put('route',route||(p.firstNight&&p.time<1260?'🌙 Geceyi geçirecek bir yer bul.':''))
+ const winterHint=p.day===2&&p.time>=1020?'Kış geliyor · Hazırlıklar için günlüğe bak.':
+   g.winter&&p.time>=1020&&p.time<1260?'Don uyarısı · Barınağa 21.00’den önce gir.':''
+ put('route',route||(p.firstNight&&p.time<1260?'🌙 Geceyi geçirecek bir yer bul.':winterHint))
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',g.exposed&&g.weather?'Rüzgâr · '+g.feelsLike+'°C':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }

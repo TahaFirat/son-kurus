@@ -19,7 +19,7 @@ function fresh(origin=0,seed=1){
  const bag=items.map(()=>0)
  bag[0]=2;bag[7]=bag[8]=1;bag[13]=+(origin===0);bag[14]=+(origin===1);bag[15]=+(origin===2)
  return {version:3,firstNight:false,mini:newMini(),catDecision:0,asked:Array<boolean>(WALKER_COUNT).fill(false),visited:Array<boolean>(BLOCK_COUNT).fill(false),spent:0,relationships:buildings.map(()=>0),relationshipBase:buildings.map(()=>0),
- laleTrust:-1,laleBreakfast:false,
+ laleTrust:-1,laleBreakfast:false,windbreak:false,
  shared:Array<boolean>(WALKER_COUNT).fill(false),journal:Array<string>(8).fill(''),durability:items.map(()=>100),discovered:[true,false,false,false,false,false],target:-1,
  delivery:-1,origin,seed,day:1,time:360,x:0,cash:origin?30:60,docs:origin===2?25:origin===3?0:8,stats:[18,75,70,85,origin===3?100:80],bag,
  wet:[0,0,0,0],worn:[true,true,true,origin===2],blanket:origin===2,dog:false,rep:0,job:false,sick:false,shift:false,free:false,pet:0,heat:false,umbrella:false,radio:false,tea:false,
@@ -286,6 +286,23 @@ export class GameEngine{
  get offset(){return this.p.x-this.zone*12}
  get building(){return place(this.zone,this.p.seed)}
  // Aynı kayıt ve saat her zaman aynı hava cephesini verir.
+ get winter(){return Math.min(5,Math.max(0,this.p.day-2))}
+ get campCold(){
+   const p=this.p
+   const frost=this.winter*5
+   const wall=p.windbreak?10:0
+   const tea=p.laleTrust===3?7:0
+   const blanket=p.blanket&&p.worn[3]?Math.round(8*(1-p.wet[3]/100)):0
+   const loss=Math.max(0,frost-wall-tea-blanket)
+   return {loss,wall,tea,blanket}
+ }
+ get winterNote(){
+   const {loss,wall,tea,blanket}=this.campCold
+   return (this.winter?'Kampta don nedeniyle ek sıcaklık kaybı: '+loss+' puan. ':'')+
+     (wall?'Rüzgârlık +10. ':'Tamir tezgâhında 1 ahşap ve 1 bantla rüzgârlık yap. ')+
+     (tea?'Lale’nin sıcak çayı +7. ':'Lale’nin güvenini 3’e çıkar. ')+
+     (blanket?'Battaniye +'+blanket+'.':'Kuru battaniyeni giy.')
+ }
  get weather(){
    if(this.p.firstNight)return 1
    const {seed,day,time}=this.p
@@ -293,12 +310,13 @@ export class GameEngine{
    const front=Math.floor((time-360)/180)
    const shift=fronts[front]??0
    const next=base+shift*((seed+day)%2?1:-1)
-   return next>3?2:Math.abs(next)
+   const forecast=next>3?2:Math.abs(next)
+   return this.winter>=3&&time>=1020?Math.max(2,forecast):forecast
  }
  get wind(){return (this.exposed?1.45:1)*(1+this.weather*.35+.25*Math.sin(this.p.time/38))}
  get exposed(){return this.district===0 || this.district===4}
  get feelsLike(){return this.temp-(this.exposed?3:0)-Math.floor(Math.max(...this.p.wet)/20)}
- get temp(){return [7,3,0,-5][this.weather]-Math.floor(Math.abs(this.p.time-810)/120)}
+ get temp(){return [7,3,0,-5][this.weather]-Math.floor(Math.abs(this.p.time-810)/120)-2*this.winter}
  get shelter(){const n=this.p.seed;return [n%4,(n%4+1+Math.floor(n/4)%3)%4]}
  get canContinue(){return validRun(this.saved)}
  level(i:number){return Math.floor(this.p.xp[i]/20)}
@@ -405,10 +423,13 @@ export class GameEngine{
  // Aynı gecenin kaydını açmak kayıp riskini yeniden belirlemez.
  const risk=((p.seed*48271+p.day*69621)%100003)/100003
  const theft=!safe&&!p.dog&&risk<.35?Math.min(35,p.cash):0
- this.money(-theft);this.stat(4,safe?90:60);this.stat(0,safe?-35:12);this.stat(3,(safe?60:-8)+(this.level(2)>=5?15:0))
+ const cold=safe?0:this.campCold.loss
+ this.money(-theft);this.stat(4,safe?90:60);this.stat(0,safe?-35:12);this.stat(3,(safe?60:-8-cold)+(this.level(2)>=5?15:0))
  if(safe){p.wet.fill(0);this.stat(2,this.shelter.includes(3)?-4:12);if(this.shelter.includes(1))this.stat(1,75)}
  if(!p.stats[2])return this.finish(false)
  p.summary=result+(p.delivery===-2?' · Teslimat tamamlandı.':p.delivery>=0?' · Paket zamanında teslim edilemedi.':'')+(theft?' · Gece ₺'+theft+' kaybettin.':p.dog?' · Dostun nöbet tuttu.':'')
+ if(this.winter)p.summary+=' · '+(safe?'Barınak seni dondan korudu.':this.winterNote)
+ else if(p.day===2)p.summary+=' · Kış geliyor. Yarın hava soğuyacak. Barınağa 17.00–21.00 arasında gir.'
  const changes=p.relationships.flatMap((n,i)=>{
    const delta=n-p.relationshipBase[i]
    return delta?[buildings[i]+' '+(delta>0?'+':'')+delta]:[]
@@ -635,6 +656,12 @@ export class GameEngine{
  return a
  }
  if(this.panel==='work'){
+ if(p.day>=2&&!p.windbreak){
+   add('Kampa rüzgârlık yap · 1 ahşap + 1 bant · Kışın her gece +10 sıcaklık koruması',30,()=>{
+     b[6]--;b[7]--;p.windbreak=true
+     this.tell('Rüzgârlık hazır. Kampta kışın daha az üşüyeceksin.',true)
+   },!b[6]||!b[7]?'Parça eksik':p.time>1290?'22.00’ye kadar yetişmez':'')
+ }
  for(let i=9;i<=12;i++){
  const gear=i===11&&b[14],tape=this.level(0)<4&&!b[13],wire=!this.level(0)
  add(items[i]+' · Elektronik'+(gear?'':' + ahşap')+(tape?' + bant':'')+(wire?' + tel':''),0,()=>{

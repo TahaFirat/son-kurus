@@ -34,6 +34,7 @@ export function read<T>(key:string,base:T):T{
      if(raw.asked===undefined)raw.asked=defaults.asked
      if(raw.shared===undefined)raw.shared=defaults.shared
      if(raw.firstNight===undefined)raw.firstNight=false
+     if(raw.windbreak===undefined)raw.windbreak=false
      if(raw.laleTrust===undefined&&raw.laleBreakfast===undefined){
        raw.laleTrust=-1
        raw.laleBreakfast=false

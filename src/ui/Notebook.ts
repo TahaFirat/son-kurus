@@ -79,6 +79,8 @@ export class Notebook {
     if(p.laleTrust>=0){
       tasks[0]={title:'Çiçekçi Lale · Güven '+p.laleTrust+'/3',done:p.laleTrust===3&&!g.breakfastReady,text:g.catNote}
     }
+    if(p.day>=2)tasks.unshift({title:'Kış Geliyor',done:false,
+      text:'3. günden 7. güne kadar hava her gün 2 °C daha soğur. Barınak 17.00–21.00 arasında giriş alır ve seni dondan korur. '+g.winterNote})
     tasks.sort((a,b)=>Number(a.done)-Number(b.done))
     const active=this.selected<0?0:this.selected
     const list=tasks.map((t,i)=>button((t.done?'✓ Tamamlandı · ':'')+t.title,()=>{

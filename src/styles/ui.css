@@ -269,6 +269,7 @@ body>#notice{position:fixed;bottom:var(--b);left:50%;transform:translateX(-50%);
 .journal .panel{width:min(100%,900px)}
 .tasks{margin-bottom:15px}
 .tasks strong{color:var(--mint)}
+.frostNote{padding:10px 12px;background:var(--ink);border-left:4px solid var(--mint);color:var(--paper);line-height:1.45}
 .diary{padding:18px 16px 18px 32px;color:#36283b;background:linear-gradient(90deg,transparent 20px,#b3575780 20px 22px,transparent 22px),repeating-linear-gradient(#ffedc6 0 25px,#d6c6a4 25px 26px);font:17px/26px Georgia,serif}
 .diary p{margin:0;line-height:26px;font-family:var(--ui)}
 .diary strong{color:#843133}

@@ -23,6 +23,64 @@ function game(){
   g.save()
   return g
 }
+test('Kış 3. günde başlar, 7. günde sabitlenir ve akşam kar getirir',()=>{
+  const g=game()
+  for(const day of [2,3,4,5,6,7,12]){
+    Object.assign(g.p,{day,seed:40-day*3,time:360})
+    assert.equal(g.temp,4-2*Math.min(5,day-2))
+    if(day>=5){
+      g.p.time=1020
+      assert.ok(g.weather>=2)
+    }
+  }
+})
+test('Eski kayıtta rüzgârlık yoktur, yapım bir kez ücretlenir ve kayıtla döner',()=>{
+  const g=game()
+  const raw=JSON.parse(storage.get('sonkurus.1.run'))
+  delete raw.windbreak
+  raw.day=2
+  storage.set('sonkurus.1.run',JSON.stringify(raw))
+  const loaded=new GameEngine()
+  loaded.resume()
+  assert.equal(loaded.p.windbreak,false)
+  visit(loaded,0,'work')
+  const build=()=>loaded.choices().find(([name])=>name.includes('rüzgârlık'))
+  assert.ok(build()[2])
+  build()[1]()
+  assert.equal(loaded.p.time,360)
+  loaded.p.bag[6]=1
+  const act=build()[1]
+  act();act()
+  const back=new GameEngine()
+  back.resume()
+  assert.deepEqual([back.p.windbreak,back.p.time,...back.p.bag.slice(6,8)],[true,390,0,0])
+  visit(back,0,'work')
+  assert.ok(!back.choices().some(([name])=>name.includes('rüzgârlık')))
+})
+test('Don kaybı rüzgârlık, Lale ve kuru battaniye ile azalır, barınakta uygulanmaz',()=>{
+  const g=game(),p=g.p
+  p.day=7
+  p.worn[3]=false
+  assert.equal(g.campCold.loss,25)
+  p.windbreak=true
+  assert.equal(g.campCold.loss,15)
+  p.catDecision=1;p.laleTrust=3
+  assert.equal(g.campCold.loss,8)
+  p.worn[3]=true;p.wet[3]=50
+  assert.equal(g.campCold.loss,4)
+  p.wet[3]=0
+  assert.equal(g.campCold.loss,0)
+  g.rest(false,'Kamp')
+  assert.equal(p.stats[3],77)
+  const cold=game()
+  cold.p.day=7;cold.p.worn[3]=false
+  cold.rest(false,'Kamp')
+  assert.equal(cold.p.stats[3],52)
+  const safe=game()
+  safe.p.day=7;safe.p.stats[3]=20
+  safe.rest(true,'Barınak')
+  assert.equal(safe.p.stats[3],80)
+})
 function visit(g,building,panel='door'){
   const zone=Array.from({length:BLOCK_COUNT},(_,i)=>i).find(i=>place(i,g.p.seed)===building)
   assert.notEqual(zone,undefined)

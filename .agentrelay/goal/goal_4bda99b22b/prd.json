@@ -1,10 +1,10 @@
 {
   "id": "goal_4bda99b22b",
   "mode": "goal",
-  "status": "running",
-  "iteration": 3,
+  "status": "completed",
+  "iteration": 4,
   "maxIterations": 8,
-  "costUsd": 1.486558,
+  "costUsd": 1.964801,
   "maxCostUsd": 5,
   "untilCondition": null,
   "planFiles": [
@@ -52,10 +52,12 @@
       "title": "F3 · Yayın: Sürüm sorumlusu dağıtılacak paketi önizleme ortamında kurar, önceki sürü",
       "description": "F3 · Yayın — Sürüm sorumlusu dağıtılacak paketi önizleme ortamında kurar, önceki sürümden yükseltmeyi ve geri dönüşü dener.\nÇıkış ölçütü: T11–T12 geçer. Yayın kontrol listesi tamamlanır ve geri dönüş için uyumlu sürüm belirlenir.\n(Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
-      "passes": false,
-      "attempts": 0,
-      "expectCodeDeliverable": true
+      "passes": true,
+      "attempts": 1,
+      "expectCodeDeliverable": true,
+      "lastAgent": "codex",
+      "lastError": null
     }
   ],
-  "updatedAt": "2026-12-13T13:56:56.142Z"
+  "updatedAt": "2026-12-13T14:15:11.928Z"
 }

@@ -5,17 +5,17 @@
   "messageId": "msg_507a1b47adfb",
   "mode": "goal",
   "prompt": "oluşturdugun tüm md leri düzgünce uygula ve oyunu en son haline getiirip başlat",
-  "status": "running",
-  "iteration": 3,
+  "status": "completed",
+  "iteration": 4,
   "maxIterations": 8,
   "maxDurationMs": 2700000,
   "maxCostUsd": 5,
-  "costUsd": 1.486558,
+  "costUsd": 1.964801,
   "consecutiveFails": 0,
   "maxConsecutiveFails": 4,
   "untilCondition": null,
-  "lastGreenSha": "3f3c02467b0d69b00b379de91e0b38f79e15d9b3",
-  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓ (16 dosya)",
+  "lastGreenSha": "e55a603d1ef96ad38ac05b07b2618b40668fe092",
+  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓ (19 dosya)",
   "steeringNotes": [],
   "items": [
     {
@@ -56,9 +56,11 @@
       "title": "F3 · Yayın: Sürüm sorumlusu dağıtılacak paketi önizleme ortamında kurar, önceki sürü",
       "description": "F3 · Yayın — Sürüm sorumlusu dağıtılacak paketi önizleme ortamında kurar, önceki sürümden yükseltmeyi ve geri dönüşü dener.\nÇıkış ölçütü: T11–T12 geçer. Yayın kontrol listesi tamamlanır ve geri dönüş için uyumlu sürüm belirlenir.\n(Kaynak: docs/04-ROADMAP.md)",
       "sourceDoc": "docs/04-ROADMAP.md",
-      "passes": false,
-      "attempts": 0,
-      "expectCodeDeliverable": true
+      "passes": true,
+      "attempts": 1,
+      "expectCodeDeliverable": true,
+      "lastAgent": "codex",
+      "lastError": null
     }
   ],
   "planFiles": [
@@ -68,7 +70,7 @@
     "docs/04-ROADMAP.md"
   ],
   "startedAt": "2026-12-13T13:47:20.356Z",
-  "updatedAt": "2026-12-13T13:56:56.142Z",
-  "finishedAt": null,
+  "updatedAt": "2026-12-13T14:15:11.928Z",
+  "finishedAt": "2026-12-13T14:15:11.937Z",
   "errorMessage": null
 }

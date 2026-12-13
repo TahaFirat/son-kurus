@@ -19,21 +19,31 @@ let loading = false
 async function enable3D() {
   if (loading || engine.pixel) return
   loading = true
+  let candidate: Scene25D | undefined
   try {
     const { Scene25D } = await import('./graphics/Scene25D.js')
     if (closed || engine.pixel) return
     if (!window.WebGL2RenderingContext) throw new Error()
-    const view = new Scene25D(app)
+    const view = candidate = new Scene25D(app)
+    view.quality = engine.meta.quality
+    view.resize()
+    view.renderer.domElement.addEventListener('webglcontextlost', () => {
+      if (closed || scene !== view) return
+      engine.pixel = true
+      engine.revision++
+      engine.tell('3B bağlantısı kesildi. Piksel görünümünde devam edebilirsin.')
+    }, {once:true})
     view.update(0, engine)
     scene.dispose()
     scene = view
     debug.engine = 'three_webgl'
     debug.webglActive = true
   } catch {
+    candidate?.dispose()
     engine.pixel = true
     write('pixel',true)
     engine.revision++
-    engine.tell("3D açılamadı. Piksel görünümü etkin.")
+    engine.tell("3B açılamadı. Piksel görünümü etkin.")
     for (const canvas of app.querySelectorAll('canvas')) {
       if (canvas !== scene.renderer?.domElement && (!(scene instanceof PixelStreet) || canvas !== scene.canvas)) canvas.remove()
     }
@@ -49,23 +59,24 @@ audio.muted = engine.meta.mute
 scene.quality = engine.meta.quality
 
 const unlock = () => {
-  audio.unlock()
+  if (closed || document.hidden) return
+  if (!audio.unlock()) return
   mixKey=''
   rain=-1
   audio.setMusic(engine.meta.music)
-  window.removeEventListener('pointerdown', unlock)
-  window.removeEventListener('keydown', unlock)
 }
 window.addEventListener('pointerdown', unlock)
 window.addEventListener('keydown', unlock)
 
 function resetInput() {
-  ui.keys.clear()
-  ui.release()
+  ui.resetControls()
 }
 window.addEventListener('resize', resetInput)
 window.addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
+  audio.setHidden(document.hidden)
+  last = performance.now()
+  frames = fpsClock = 0
   if (document.hidden) {
     resetInput()
     engine.checkpoint()
@@ -147,6 +158,8 @@ function frame(now: number) {
   if(engine.pixel && !(scene instanceof PixelStreet)){
     scene.dispose()
     scene = new PixelStreet(app)
+    scene.quality = engine.meta.quality
+    scene.resize()
     debug.engine='canvas2d'
     debug.webglActive=false
   }else if(!engine.pixel && scene instanceof PixelStreet && !loading){
@@ -185,6 +198,7 @@ function frame(now: number) {
   checkpoint.catDecision = persisted?saved.catDecision:0
   debug.drawCalls = info?.calls ?? 0
   debug.triangles = info?.triangles ?? 0
+  debug.glbModelsLoaded = scene instanceof PixelStreet ? 0 : scene.glbModelsLoaded
   debug.entities = scene.entityCount
   debug.customers = scene.pedestrianCount
   debug.portrait = innerHeight > innerWidth
@@ -201,6 +215,7 @@ let animation = requestAnimationFrame(frame)
 void enable3D()
 
 window.addEventListener('pagehide', event => {
+  resetInput()
   if(!document.hidden)engine.checkpoint()
   if (event.persisted) return
   closed = true

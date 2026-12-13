@@ -48,6 +48,12 @@ export class PixelStreet {
       const context=document.createElement('canvas').getContext('webgl2',{alpha:false,antialias:false})
       if(!context)return
       this.screen=new PixelScreen(this.canvas,context)
+      this.screen.renderer.domElement.addEventListener('webglcontextlost',()=>{
+        if(this.disposed)return
+        this.canvas.style.visibility='visible'
+        this.screen?.dispose()
+        this.screen=undefined
+      },{once:true})
       host.prepend(this.screen.renderer.domElement)
       this.canvas.style.visibility='hidden'
     } catch {

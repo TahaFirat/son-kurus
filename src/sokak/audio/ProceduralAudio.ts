@@ -15,10 +15,16 @@ export class ProceduralAudio {
   private weatherFilter: BiquadFilterNode | null = null;
   private heartbeatTimer = 0;
 
+  public setHidden(hidden: boolean): void {
+    if (!this.ctx) return;
+    if (hidden || this.muted) void this.ctx.suspend().catch(() => {});
+    else void this.ctx.resume().catch(() => {});
+  }
+
   public unlock(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume();
+      if (!this.muted && this.ctx.state === 'suspended') {
+        this.setHidden(document.hidden);
       }
       return;
     }
@@ -32,6 +38,7 @@ export class ProceduralAudio {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    this.setHidden(document.hidden);
     if (this.ambientGain && this.ctx) {
       this.ambientGain.gain.setTargetAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime, 0.1);
     }

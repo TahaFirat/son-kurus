@@ -60,14 +60,23 @@ export class ProceduralAudio {
   muted = false
   music = true
 
+  private hidden = false
+  setHidden(hidden:boolean) {
+    this.hidden = hidden
+    const ctx = this.ctx
+    if (!ctx || ctx.state === 'closed') return
+    if (hidden) void ctx.suspend().catch(()=>{})
+    else if (!this.muted) void ctx.resume().catch(()=>{})
+  }
+
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume()
-      return
+      if (!this.hidden && !this.muted && this.ctx.state === 'suspended') this.setHidden(false)
+      return false
     }
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    if (!AC) return
-    this.ctx = new AC()
+    if (!AC) return false
+    try { this.ctx = new AC() } catch { return false }
     this.master = this.ctx.createGain()
     this.master.gain.value = this.muted ? 0 : 0.9
     this.master.connect(this.ctx.destination)
@@ -84,6 +93,7 @@ export class ProceduralAudio {
 
     this.startRain()
     this.startMusic()
+    return true
   }
 
   private noiseBuffer(seconds = 2): AudioBuffer {
@@ -131,7 +141,7 @@ export class ProceduralAudio {
     ]
     const tick = () => {
       if (!this.ctx || !this.musicGain) return
-      if (this.music && !this.muted) {
+      if (this.music && !this.muted && !this.hidden && this.ctx.state === 'running') {
         const chord = chords[this.step % chords.length]
         const t = this.ctx.currentTime
         chord.forEach((f, i) => {
@@ -163,7 +173,13 @@ export class ProceduralAudio {
   setMuted(m: boolean) {
     this.muted = m
     if (!this.ctx || !this.master) return
-    this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.15)
+    const gain = this.master.gain
+    gain.cancelScheduledValues(this.ctx.currentTime)
+    if (m) gain.setValueAtTime(0, this.ctx.currentTime)
+    else {
+      if (!this.hidden && this.ctx.state === 'suspended') this.setHidden(false)
+      gain.setTargetAtTime(0.9, this.ctx.currentTime, 0.03)
+    }
   }
 
   private motors:ReturnType<ProceduralAudio['createMotor']>[]=[]

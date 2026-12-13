@@ -173,6 +173,21 @@ check('T06', () => {
   game.go('PLAYING')
   ui.input()
   assert.equal(game.axis, 0)
+  const pad = {axes:[1], buttons:[{pressed:true}]}
+  Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]})
+  ui.resetControls()
+  ui.input()
+  assert.equal(game.axis,0)
+  assert.equal(game.state,'PLAYING')
+  pad.axes[0]=0
+  pad.buttons[0].pressed=false
+  ui.input()
+  pad.axes[0]=1
+  ui.input()
+  assert.equal(game.axis,1)
+  game.tick(.05)
+  assert.ok(game.speed>0)
+  delete navigator.getGamepads
   ui.pointer = 3
   ui.stick = 1
   ui.input()
@@ -180,6 +195,10 @@ check('T06', () => {
   ui.app.dispatchEvent(Object.assign(new Event('pointercancel'), {pointerId: 3}))
   ui.input()
   assert.equal(game.axis, 0)
+  assert.equal(game.speed,0)
+  const x=game.p.x
+  game.tick(.05)
+  assert.equal(game.p.x,x)
   return 'Yapay odak kaybı ve dokunma iptali olaylarının her birinden sonra hareket ekseni 1’den 0’a döndü.'
 })
 console.log(JSON.stringify(results))

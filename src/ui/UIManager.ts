@@ -59,7 +59,9 @@ export class UIManager{
  }
  private neutral=false
  mix=read('mix',[80,80,80]).map(v=>Math.max(0,Math.min(100,v)))
- private resetControls(){
+ resetControls(){
+   this.g.axis=this.g.speed=0
+   this.pad=true
    this.keys.clear()
    this.release()
    this.neutral=true
@@ -97,7 +99,7 @@ export class UIManager{
  game.sound('tap');this.handlers[Number(btn.dataset.i)]?.();this.sync()}
  })
  window.addEventListener('keydown',e=>{
- if(e.repeat){if(['Space','Enter','KeyE'].includes(e.code))e.preventDefault();return}
+ if(e.repeat){if(['Space','Enter','KeyE','NumpadEnter'].includes(e.code))e.preventDefault();return}
  if(['Space','Enter','KeyE','NumpadEnter'].includes(e.code)){
    if(this.confirming){e.preventDefault();return}
    if(this.completeLine()){this.lastChoice=performance.now();e.preventDefault();return}
@@ -111,6 +113,7 @@ export class UIManager{
  if(game.state==='MINIGAME'&&['Space','Enter'].includes(e.code)){e.preventDefault();game.tap();return}
  if(e.code==='Space'&&(e.target as Element)?.closest?.('button,summary'))return
  if(game.state==='PLAYING'){
+   if(e.code==='ArrowLeft'||e.code==='ArrowRight')e.preventDefault()
    this.keys.add(e.code)
    this.returnIndex=''
  }
@@ -143,14 +146,16 @@ export class UIManager{
  this.sync()
  })
  window.addEventListener('keyup',e=>this.keys.delete(e.code))
- window.addEventListener('blur',()=>{this.keys.clear();this.release();if(game.state==='PLAYING')game.go('PAUSED')})
+ window.addEventListener('blur',()=>{this.resetControls();if(game.state==='PLAYING')game.go('PAUSED')})
  this.app.addEventListener('pointerdown',e=>{
  const target=e.target as Element
  if(target.closest('#stick')){this.pointer=e.pointerId;$('stick').setPointerCapture(e.pointerId);this.drag(e)}
  if(target.closest('#tap')){e.preventDefault();if(!this.confirming)game.tap()}
  })
  this.app.addEventListener('pointermove',e=>this.drag(e))
- for(const k of ['pointerup','pointercancel','lostpointercapture'])this.app.addEventListener(k,e=>{if((e as PointerEvent).pointerId===this.pointer)this.release()})
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])this.app.addEventListener(k,e=>{if((e as PointerEvent).pointerId!==this.pointer)return
+   this.release()
+   if(k!=='pointerup')game.speed=game.axis=0})
  this.sync()
  }
  release(){this.pointer=-1;this.stick=0;if($('thumb'))$('thumb').style.transform=''}
@@ -180,6 +185,14 @@ export class UIManager{
  return `<button data-i="${i}" class="${cls}" ${cls.includes('selected')?'aria-current="step"':''} ${reason?'disabled':''}>${k?icon(k):''}<span>${label}${reason?'<small>'+reason+'</small>':''}</span></button>`
  }
  actions(a:Action[],cls=''){return a.map(([n,f,r])=>this.btn(n,f,undefined,cls,r)).join('')}
+ private viewButton(){
+   const g=this.g
+   return this.btn('Görünüm · '+(g.pixel?'Piksel sanatı':'3B sokak'),()=>{
+     g.pixel=!g.pixel
+     write('pixel',g.pixel)
+     g.revision++
+   },'settings')
+ }
  sound(){return this.btn(this.g.meta.mute?'Sesi aç':'Sesi kapat',()=>{this.g.meta.mute=!this.g.meta.mute;write('meta',this.g.meta);this.g.revision++},this.g.meta.mute?'mute':'sound','square')}
  talk(topic:string){
    this.g.panel=topic
@@ -239,7 +252,7 @@ export class UIManager{
  case 'STORIES':
  html=panel('Hikâyeler ve Başarımlar',`<p>En uzun yolculuk · ${m.best} gün<br>Anahtar teslimi · ${m.wins} kez<br>Sadık dost · ${m.dog?'Tanıştınız':'Henüz tanışmadınız'}</p><h3>Gece defteri · ${m.stories.filter(Boolean).length}/24</h3>`+nights.map(([name,text],i)=>m.stories[i]?'<details><summary>'+name+'</summary><p>'+text+'</p></details>':'').join(''));break
  case 'SETTINGS':
- html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.btn('Görünüm · '+(g.pixel?'Piksel sanatı':'3D'),()=>{g.pixel=!g.pixel;write('pixel',g.pixel);g.revision++},'settings')+['Ortam','Konuşma','Geri bildirim'].map((label,i)=>`<label class="mix">${label}<input type="range" min="0" max="100" data-channel="${i}" value="${this.mix[i]}"></label>`).join('')+this.btn('Replik gösterimi · '+(this.reveal?'Harf harf':'Anında'),()=>{this.reveal=!this.reveal;write('reveal',this.reveal);g.revision++})+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
+ html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.viewButton()+['Ortam','Konuşma','Geri bildirim'].map((label,i)=>`<label class="mix">${label}<input type="range" min="0" max="100" data-channel="${i}" value="${this.mix[i]}"></label>`).join('')+this.btn('Replik gösterimi · '+(this.reveal?'Harf harf':'Anında'),()=>{this.reveal=!this.reveal;write('reveal',this.reveal);g.revision++})+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
  case 'PLAYING':
  if(!p){html='';break}
  html=`<aside class="glass stats"><strong id="place"></strong>${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
@@ -257,7 +270,7 @@ export class UIManager{
    break
  }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
- html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
+ html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
  const local=['door','advice','delivery','cat'].includes(g.panel)
  const title=g.panel==='cat'?'Tekir nerede?':g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
@@ -333,7 +346,7 @@ export class UIManager{
  }
  const g=this.g,p=g.p
  if(!p)return
- const notice=this.noticeEl||$('notice'),msg=g.state==='SETTINGS'&&g.noticeTime>0&&g.notice.startsWith('3D')?g.notice:g.state!=='PLAYING'?'':g.noticeTime>0?g.notice:''
+ const notice=this.noticeEl||$('notice'),msg=(g.state==='SETTINGS'||g.state==='PAUSED')&&g.noticeTime>0&&g.notice.startsWith('3B')?g.notice:g.state!=='PLAYING'?'':g.noticeTime>0?g.notice:''
  if(notice.textContent!==msg)notice.textContent=msg
  if(g.state==='MINIGAME'){
  const cur=$('cursor'),res=$('result')

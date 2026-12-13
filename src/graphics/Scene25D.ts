@@ -1,6 +1,8 @@
 import { FLEET_SIZE,type Traffic,type StreetLife } from './Traffic.js'
 import { BLOCK_COUNT, STREET_END } from '../core/GameEngine.js'
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { loadStudioModel, getLoadedGlbModelCount } from '../engine/AssetLoader.js'
 import { makeTexture, wetPavement, wetAsphalt, rustyMetal, glowSprite, rainStreak, snowFlake } from './ProceduralTextures.js'
 import { District } from './District.js'
 
@@ -122,6 +124,11 @@ export class Scene25D {
     this.buildRain()
     this.buildPedestrians()
     this.buildVehicles()
+    void loadStudioModel('trashcan',{targetHeight:.86,fallbackColor:0x456663}).then(bin=>{
+      if(this.disposed)return
+      bin.position.set(-4.4,.02,-.23)
+      this.scene.add(bin)
+    })
 
     this.resizeObs = new ResizeObserver(() => this.resize())
     this.resizeObs.observe(host)
@@ -139,14 +146,25 @@ export class Scene25D {
     return obj
   }
 
+  private disposed = false
+  get glbModelsLoaded(){return getLoadedGlbModelCount()}
   private buildLights() {
+    const room = new RoomEnvironment()
+    const generator = new THREE.PMREMGenerator(this.renderer)
+    try {
+      this.scene.environment = this.track(generator.fromScene(room)).texture
+      this.scene.environmentIntensity = .85
+    } finally {
+      generator.dispose()
+      room.dispose()
+    }
     this.hemi = new THREE.HemisphereLight(0xfff5e4, 0x2a2f38, 0.85)
     this.scene.add(this.hemi)
 
     this.key = new THREE.DirectionalLight(0xfff0dd, 1.5)
     this.key.position.set(6, 12, 8)
     this.key.castShadow = true
-    this.key.shadow.mapSize.set(1024, 1024)
+    this.key.shadow.mapSize.set(2048, 2048)
     const cam = this.key.shadow.camera as THREE.OrthographicCamera
     cam.left = -14
     cam.right = 14
@@ -770,6 +788,7 @@ export class Scene25D {
   }
 
   dispose() {
+    this.disposed = true
     this.resizeObs.disconnect()
     for(const chunk of this.chunks.values()) this.district.release(chunk.group)
     this.district.dispose()

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>İskele rotası</title>
+<style>iframe{width:390px;height:844px;position:absolute;left:0;top:0;transform:scale(.55);transform-origin:top left}pre{margin-left:225px;white-space:pre-wrap}</style>
+<pre></pre>
+<script type="module">
+const report=line=>document.querySelector('pre').textContent+=line+'\n'
+const check=(ok,name)=>{if(!ok)throw Error(name)}
+const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+window.streetTestStorage=new Map()
+const memory=window.streetTestStorage,key='sonkurus.1.run'
+async function open(){
+ document.querySelector('iframe')?.remove()
+ const f=document.createElement('iframe')
+ f.title='Oyun'
+ f.src='./street-fixture.html'
+ document.body.append(f)
+ const w=f.contentWindow
+ const limit=performance.now()+10000
+ while(!w.game){check(performance.now()<limit,'Açılış');await tick()}
+ return w
+}
+async function route(branch){
+ memory.clear()
+ const w=await open()
+ const {engine:g,ui}=w.game
+ const find=selector=>w.document.querySelector(selector)
+ const press=code=>w.dispatchEvent(new w.KeyboardEvent('keydown',{code,bubbles:true,cancelable:true}))
+ check(!g.canContinue,'Temiz profil')
+ press('Space')
+ ui.update()
+ check(g.state==='PLAYING'&&g.p.catDecision===0,'İskele')
+ press('KeyD')
+ await tick();await tick()
+ check(g.axis===1,'Sağa hareket')
+ w.dispatchEvent(new w.Event('blur'))
+ check(g.state==='PAUSED','Mola')
+ g.go('PLAYING')
+ ui.update()
+ const x=g.p.x
+ await tick();await tick()
+ check(g.axis===0&&g.p.x===x,'Odak dönüşü')
+ const stick=find('#stick')
+ // Sentetik işaretçinin tarayıcıda etkin bir donanım kimliği yoktur.
+ stick.setPointerCapture=()=>{}
+ const pointer=type=>stick.dispatchEvent(new w.PointerEvent(type,{pointerId:7,pointerType:'touch',bubbles:true,clientX:120}))
+ pointer('pointerdown')
+ await tick()
+ check(g.axis>0,'Dokunma')
+ pointer('pointercancel')
+ const stopped=g.p.x
+ await tick();await tick()
+ check(g.axis===0&&g.p.x===stopped,'Dokunma iptali')
+ report('T06 odak ve dokunma')
+ g.p.x=1
+ press('KeyE')
+ find('.answers .quest').click()
+ check(find('.reply').textContent.includes('Tekir')&&g.choices().length===2,'Lale')
+ report('T01 temiz profil')
+ const choice=w.document.querySelectorAll('.answers button')[branch]
+ choice.click()
+ ui.update()
+ find('#actions button')?.dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail:2}))
+ press('KeyE')
+ check(g.state==='PLAYING'&&g.p.catDecision===branch+1&&g.p.journal.filter(Boolean).length===1,'Tek karar')
+ report('T02 tek karar')
+ ui.openPage('journal')
+ ui.update()
+ ;[...w.document.querySelectorAll('.taskList button')].find(b=>b.textContent.includes('Tekir')).click()
+ check(w.document.body.textContent.includes(g.catNote)&&g.catNote.includes(branch?'kapıda':'durakta'),'Defter')
+ g.go('PLAYING')
+ g.p.x=g.floristX
+ check(g.floristHere,'Lale konumu')
+ g.nearby()[0][1]()
+ ui.talk('cat')
+ check(find('.reply').textContent.includes(branch?'Burada beklememi':'durağı tarif ettin'),'İkinci konuşma')
+ report('T03 defter ve konuşma')
+ g.go('PLAYING')
+ g.checkpoint()
+ const saved=memory.get(key)
+ const next=await open()
+ const restored=next.game.engine
+ restored.resume()
+ check(restored.state==='PLAYING'&&JSON.stringify(restored.p)===saved,'Yeniden açılış')
+ restored.nearby()[0][1]()
+ check(restored.state==='BUILDING_MODAL','Yeniden konuşma')
+ report('T04 görünümü kapatıp açma')
+ const incomplete=JSON.parse(saved)
+ delete incomplete.cash
+ for(const bad of ['{',JSON.stringify(incomplete)]){
+   document.querySelector('iframe').remove()
+   memory.set(key,bad)
+   const retry=await open()
+   const game=retry.game.engine
+   check(game.unreadable&&!game.canContinue&&memory.get(key)===bad,'Geçersiz kayıt')
+   const button=[...retry.document.querySelectorAll('button')].find(b=>b.textContent.includes('Yedeği geri yükle'))
+   check(button,'Yedek')
+   button.click()
+   game.resume()
+   check(JSON.stringify(game.p)===saved,'Kurtarma')
+   game.checkpoint()
+ }
+ report('T05 yedek')
+}
+try{
+ for(const branch of [0,1]){
+   report('Dal '+(branch+1))
+   await route(branch)
+   document.querySelector('iframe').remove()
+ }
+ report('Bitti')
+}catch(e){report('Hata '+e.message)}
+</script>
+</html>

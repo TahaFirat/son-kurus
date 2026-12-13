@@ -151,6 +151,7 @@ export function bootstrapGame(): void {
   canvasContainer.addEventListener('pointerdown', e => {
     if (!e.isPrimary || engine.getState().escapedStreets) return;
     canvasContainer.setPointerCapture(e.pointerId);
+    drag.dx = drag.dy = 0;
     drag.id = e.pointerId;
     drag.x = e.clientX;
     drag.y = e.clientY;
@@ -160,9 +161,12 @@ export function bootstrapGame(): void {
     drag.dx = e.clientX - drag.x;
     drag.dy = e.clientY - drag.y;
   });
-  canvasContainer.addEventListener('lostpointercapture', e => {
+  const finishDrag = (e: PointerEvent) => {
     if (drag.id === e.pointerId) drag.id = -1;
-  });
+  };
+  canvasContainer.addEventListener('pointerup', finishDrag);
+  canvasContainer.addEventListener('pointercancel', finishDrag);
+  canvasContainer.addEventListener('lostpointercapture', finishDrag);
 
   const resetInput = (): void => {
     drag.id = -1;
@@ -172,6 +176,7 @@ export function bootstrapGame(): void {
   window.addEventListener('blur', resetInput);
   window.addEventListener('pagehide', () => SaveManager.write(engine.getState()));
   document.addEventListener('visibilitychange', () => {
+    audio.setHidden(document.hidden);
     if (document.hidden) resetInput();
   });
 
@@ -190,9 +195,8 @@ export function bootstrapGame(): void {
       return;
     }
 
-    pressedKeys.add(code);
-
     if (e.repeat) return;
+    pressedKeys.add(code);
 
     if (code === 'KeyE') {
       const spot = engine.findNearestSpot();
@@ -279,6 +283,7 @@ export function bootstrapGame(): void {
     const s = engine.getState();
     const pad=readPad();
     const modalPaused = dialogueUI.isOpen() || notebookUI.isOpen() || s.escapedStreets || document.hidden;
+    if (modalPaused) resetInput();
     uiRoot.inert = dialogueUI.isOpen() || notebookUI.isOpen();
     if (modalPaused) resetInput();
 

@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import re
 import time
 import uuid
@@ -62,7 +62,7 @@ def build_archive(files):
     candidate = ARCHIVE.with_suffix(".zip.tmp")
     with ZipFile(candidate, "w") as archive:
         for name in sorted(files):
-            archive.writestr(name, files[name], compress_type=ZIP_DEFLATED)
+            archive.writestr(ZipInfo(name), files[name], compress_type=ZIP_DEFLATED)
     candidate.replace(ARCHIVE)
 
 
@@ -77,7 +77,12 @@ def verify(files):
     sha = digest(ARCHIVE.read_bytes())
     profile = ROOT / ".npm-local" / ("browser-" + uuid.uuid4().hex)
     profile.mkdir(parents=True)
-    chrome = os.environ.get("CHROME_PATH") or (r"C:\Program Files\Google\Chrome\Application\chrome.exe" if os.name == "nt" else "chromium")
+    chrome = os.environ.get("CHROME_PATH")
+    if not chrome and os.name == "nt":
+        cache = Path(os.environ["LOCALAPPDATA"]) / "ms-playwright"
+        shells = sorted(cache.glob("chromium_headless_shell-*/*/chrome-headless-shell.exe"))
+        chrome = str(shells[-1]) if shells else r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    chrome = chrome or "chromium"
     process = subprocess.Popen([chrome, "--headless", "--no-first-run", "--no-default-browser-check",
         "--disable-background-networking", "--enable-unsafe-swiftshader", "--remote-debugging-port=0",
         f"--user-data-dir={profile}", "about:blank"], stderr=None,
@@ -90,7 +95,9 @@ def verify(files):
             if process.poll() is not None:
                 break
             time.sleep(.1)
-        print(process.poll()); port = int(endpoint.read_text().splitlines()[0])
+        if not endpoint.exists() or not endpoint.read_text().splitlines():
+            raise RuntimeError("Tarayıcı başlatılamadı. CHROME_PATH ayarını kontrol edin.")
+        port = int(endpoint.read_text().splitlines()[0])
         ServerCase.setUpClass()
         url = "http://%s:%s" % ServerCase.address
         env = dict(os.environ, PREVIEW_URL=url, CDP_PORT=str(port), PACKAGE_SHA256=sha,

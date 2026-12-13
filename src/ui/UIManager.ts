@@ -1,6 +1,6 @@
 import {Notebook} from './Notebook.js'
 import {dialogue,portrait} from './Dialogue.js'
-import {BLOCK_COUNT,FARE,isStop,clock,GameEngine,place,type Action,type State} from '../core/GameEngine.js'
+import {isStop,clock,GameEngine,type Action,type State} from '../core/GameEngine.js'
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
 import {storageOK,write,read} from '../core/SaveManager.js'
 import type {Scene25D} from '../graphics/Scene25D.js'
@@ -66,7 +66,7 @@ export class UIManager{
    }
  }
  private neutral=false
- mix=read('mix',[80,80,80]).map(v=>Math.max(0,Math.min(100,v)))
+ mix=[...read('mix',[65,75,70]),read('musicLevel',55)].map(v=>Math.max(0,Math.min(100,v)))
  resetControls(){
    this.g.axis=this.g.speed=0
    this.g.running=false
@@ -97,8 +97,13 @@ export class UIManager{
  this.app.addEventListener('input',e=>{
    const slider=e.target as HTMLInputElement
    if(slider.dataset.channel===undefined)return
-   this.mix[Number(slider.dataset.channel)]=slider.valueAsNumber
-   write('mix',this.mix)
+   const channel=Number(slider.dataset.channel)
+   if(!Number.isInteger(channel)||channel<0||channel>=this.mix.length||!Number.isFinite(slider.valueAsNumber))return
+   this.mix[channel]=Math.max(0,Math.min(100,slider.valueAsNumber))
+   if(channel===3)write('musicLevel',this.mix[3])
+   else write('mix',this.mix.slice(0,3))
+   const value=slider.nextElementSibling
+   if(value)value.textContent='%'+this.mix[channel]
  })
  this.app.addEventListener('wheel',e=>{
    if(game.state!=='PLAYING'||e.ctrlKey||!e.deltaY)return
@@ -184,6 +189,9 @@ export class UIManager{
      choice?.click()
      return
    }
+ }
+ if(e.code==='Escape'&&['ORIGIN_SELECT','SETTINGS','STORIES'].includes(game.state)){
+   game.go('MENU');this.sync();return
  }
  if(e.code==='Escape'){if(game.state==='PLAYING')game.go('PAUSED');else if(['PAUSED','BAG','SKILLS','BUILDING_MODAL'].includes(game.state))game.go('PLAYING')}
  if(e.code==='Space'||e.code==='KeyE'||(!e.code&&e.key?.toLowerCase()==='e')){
@@ -276,6 +284,15 @@ export class UIManager{
  return `<button data-i="${i}" class="${cls}"${tooltip} ${cls.includes('selected')?'aria-current="step"':''} ${reason?'disabled':''}>${k?icon(k):''}<span>${label}${reason?'<small>'+reason+'</small>':''}</span></button>`
  }
  actions(a:Action[],cls=''){return a.map(([n,f,r])=>this.btn(n,f,undefined,cls,r)).join('')}
+ private audioControls(){
+   const g=this.g,m=g.meta
+   const toggle=(key:'mute'|'music')=>()=>{m[key]=!m[key];write('meta',m);g.revision++}
+   const sliders=['Ortam','Konuşma','Efektler','Müzik']
+   return '<div class="row audioSwitch">'+
+     this.btn(m.mute?'Sesi aç':'Sesi kapat',toggle('mute'),m.mute?'mute':'sound')+
+     this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),toggle('music'),'music')+'</div>'+
+     [3,0,1,2].map(i=>`<label class="mix">${sliders[i]}<input type="range" min="0" max="100" data-channel="${i}" value="${this.mix[i]}"><span>%${this.mix[i]}</span></label>`).join('')
+ }
  private viewButton(){
    const g=this.g
    return this.btn('Görünüm · '+(g.pixel?'Piksel sanatı':'3B sokak'),()=>{
@@ -320,11 +337,16 @@ export class UIManager{
  if(s!=='PLAYING')g.waking=false
  this.book.observe(g)
  if(s!=='PAUSED'){this.book.page='';this.book.selected=-1}
+ else if(g.panel==='map'&&!this.book.page){
+   this.book.page='map'
+   this.book.mapDistrict=g.district
+ }
  if(s==='ORIGIN_SELECT')this.book.scroll=0
  if(this.last===key)return
  const old=this.app.querySelector?.<HTMLElement>('.journal .panel')
  if(old&&(!old.querySelector('.tasks.detail')||innerWidth>=768))this.book.scroll=old.scrollTop
  const previous=this.app.className
+ const audioOpen=s==='PAUSED'&&this.app.querySelector?.('details.soundPanel[open]')
  if(previous!==s.toLowerCase())this.resetControls()
  const focused=(document.activeElement as HTMLElement|undefined)?.dataset?.i
  this.line=undefined
@@ -343,6 +365,8 @@ export class UIManager{
  switch(s){
  case 'MENU':
  const backup=g.backup
+ const resume=g.canContinue?this.btn('Devam Et<small>Gün '+g.saved.day+' · '+clock(g.saved.time)+'</small>',()=>g.resume(),'play','gold'):''
+ const start=this.btn('Yeni Oyun',()=>this.newGame(),resume?'arrow':'play',resume?'newRun':'gold')
  html=`<div class="brand"><div class="titleArt">
  <svg class="emblem" viewBox="0 0 180 53" aria-hidden="true">
    <path d="M1 34h51m76 0h51M61 34a29 29 0 0 1 58 0M65 41q7-5 15 0t15 0 15 0 9 0M77 47q7-4 14 0t13 0"/>
@@ -350,13 +374,19 @@ export class UIManager{
  </svg>
  <h1 class="wordmark">SON <em>KURUŞ</em></h1>
  <div class="subtitle">YENİ BİR BAŞLANGIÇ</div></div>
- <nav>${g.unreadable?'<p role="alert">Kayıt açılamadı. Yeniden dene.</p>'+this.btn('Yeniden dene',()=>g.reloadSave())+(backup?this.btn('Yedeği geri yükle · Gün '+backup.day+' · '+clock(backup.time),()=>g.restoreBackup()):''):''}${this.btn('Yeni Oyun',()=>this.newGame(),'play','gold')}${this.btn('Sokakta Hayatta Kalma',()=>location.assign('./sokakta-hayatta-kalma.html'),'arrow')}${this.btn(g.canContinue?'Devam Et · Gün '+g.saved.day:'Devam Et',()=>g.resume(),'arrow','',g.canContinue?'':'Kayıt yok')}${this.btn('Hikâyeler ve Başarımlar',nav('STORIES'),'book')}${this.btn('Ses ve Grafik Kalitesi',nav('SETTINGS'),'settings')}</nav><small class="shortcut">BOŞLUK · ${g.unreadable?'Yeni oyun onayı':g.canContinue?'Kayda dön':'Tamirci olarak başla'}</small></div><div class="corner">${this.sound()}</div>`;break
+ <nav aria-label="Ana menü">${g.unreadable?'<p role="alert">Kayıt açılamadı. Yeniden dene.</p>'+this.btn('Yeniden dene',()=>g.reloadSave())+(backup?this.btn('Yedeği geri yükle · Gün '+backup.day+' · '+clock(backup.time),()=>g.restoreBackup()):''):''}
+ ${resume}${start}
+ ${this.btn('Hikâyeler',nav('STORIES'),'book')}
+ ${this.btn('Ayarlar',nav('SETTINGS'),'settings')}</nav><small class="shortcut">BOŞLUK · ${g.unreadable?'Yeni oyun onayı':g.canContinue?'Kayda dön':'Tamirci olarak başla'}</small></div><div class="corner">${this.sound()}</div>`;break
  case 'ORIGIN_SELECT':
  html=panel('Nereden başlıyorsun?',this.ask?'<p>Yeni bir yolculuk mevcut gün kaydının üzerine yazacak. Kalıcı kazanımların korunur.</p>'+primary('Karakter seçimine geç',()=>{this.ask=false;g.revision++})+(g.canContinue?this.btn('Kayda dön',()=>g.resume()):this.btn('Vazgeç',nav('MENU'))):'<div class="grid">'+origins.map(([name,text],i)=>this.btn('<b>'+name+'</b><small>'+text+'</small>',()=>g.start(i),(['tool','music','home','bolt'] as Icon[])[i],'origin')).join('')+'</div>');break
  case 'STORIES':
  html=panel('Hikâyeler ve Başarımlar',`<p>En uzun yolculuk · ${m.best} gün<br>Kendi odam · ${m.wins-m.shop-m.kitchen}<br>Mahalle tamircisi · ${m.shop}<br>Mahalle sofrası · ${m.kitchen}<br>Sadık dost · ${m.dog?'Tanıştınız':'Henüz tanışmadınız'}</p><h3>Gece defteri · ${m.stories.filter(Boolean).length}/24</h3>`+nights.map(([name,text],i)=>m.stories[i]?'<details><summary>'+name+'</summary><p>'+text+'</p></details>':'').join(''));break
  case 'SETTINGS':
- html=panel('Ses ve Grafik Kalitesi',this.btn(m.mute?'Sesi aç':'Sesi kapat',()=>{m.mute=!m.mute;write('meta',m);g.revision++},'sound')+this.btn('Müzik · '+(m.music?'Açık':'Kapalı'),()=>{m.music=!m.music;write('meta',m);g.revision++},'music')+this.viewButton()+['Ortam','Konuşma','Geri bildirim'].map((label,i)=>`<label class="mix">${label}<input type="range" min="0" max="100" data-channel="${i}" value="${this.mix[i]}"></label>`).join('')+this.btn('Replik gösterimi · '+(this.reveal?'Harf harf':'Anında'),()=>{this.reveal=!this.reveal;write('reveal',this.reveal);g.revision++})+'<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
+ html=panel('Ayarlar',this.audioControls()+
+   '<h3>Görüntü</h3>'+this.viewButton()+
+   this.btn('Diyalog · '+(this.reveal?'Harf harf':'Anında'),()=>{this.reveal=!this.reveal;write('reveal',this.reveal);g.revision++})+
+   '<h3>Grafik kalitesi</h3><div class="row">'+['Düşük','Orta','Yüksek'].map((n,i)=>this.btn(n,()=>{m.quality=i;write('meta',m);g.revision++},undefined,i===m.quality?'gold':'')).join('')+'</div>');break
  case 'PLAYING':
  if(!p){html='';break}
  if(g.waking)this.app.classList.add('waking')
@@ -366,8 +396,8 @@ export class UIManager{
  ${this.zoomButton(false)}
  <span id="zoomLabel"></span>
  ${this.zoomButton(true)}</div>
- <div id="controls"><span><kbd>A</kbd><kbd>D</kbd> Yürü</span><span><kbd>Shift</kbd> Koş</span><span><kbd>E</kbd> Etkileşim</span><span><kbd>M</kbd> Harita</span><span class="mouseHelp">Tıkla · Yürü / Sürükle · Bak</span></div>
- ${g.waking?this.btn('🌙 Geceyi geçirecek bir yer bul.',()=>g.walkTo(12),undefined,'nightGoal'):''}
+ <div id="controls"><span><kbd>A</kbd><kbd>D</kbd> Yürü</span><span><kbd>Shift</kbd> Koş</span><span><kbd>E</kbd> Etkileşim</span><span><kbd>M</kbd> Harita</span></div>
+ ${g.waking?this.btn('Barınağa yürü · 12 m',()=>g.walkTo(12),'moon','nightGoal'):''}
  <div id="ask">${this.btn('Yardım iste',()=>g.requestHelp(),'chat')}</div>
  <div id="walk" hidden>${this.btn('Dur',()=>g.stopWalking(),'pause')}</div><div id="actions" aria-live="polite"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
@@ -382,20 +412,15 @@ export class UIManager{
    break
  }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
- html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+modes()+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Sokakta hareket</h3><small>Yürümek için sokağa dokun ya da A ve D tuşlarını kullan. Uzağa bakmak için sürükle. Koşmak için Shift tuşuna basılı tut ya da kolu sonuna kadar it. Haritada bir blok seçerek oraya yürüyebilirsin. H tuşuyla bir yayaya yaklaş veya yanındakinden yiyecek ya da para iste.</small><h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
+ html=panel('Mola',
+   '<div class="saveLine">'+this.book.name(g.zone)+' · Gün '+p.day+' · '+clock(p.time)+'<small>'+(storageOK?'Kaydedildi · '+clock(g.saved.time):'Kayıt bekliyor')+'</small></div>'+
+   primary('Devam et',nav('PLAYING'))+
+   '<div class="row">'+this.btn('Harita',()=>this.openPage('map'),'map')+this.btn('Günlük',()=>this.openPage('journal'),'book')+'</div>'+
+   '<details class="soundPanel"'+(audioOpen?' open':'')+'><summary>Ses ayarları</summary>'+this.audioControls()+'</details>'+
+   '<details><summary>Hedefler ve oyun modu</summary>'+modes()+'</details>'+
+   '<details><summary>Nasıl oynanır?</summary><p>Sokağa dokunarak yürü, sürükleyerek etrafına bak. Koşmak için kolu sonuna kadar it.</p><small>A / D · Yürü　 Shift · Koş　 E · Etkileşim<br>H · Konuş　 M · Harita　 J · Günlük</small></details>'+
+   this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home'));break
  case 'BUILDING_MODAL':{
- if(g.panel==='bus'){
-   const wait=g.busWait?'Sonraki otobüs '+Math.ceil(g.busWait)+' dakika sonra.':'Otobüs durakta.'
-   const routes=[]
-   for(let i=0;i<BLOCK_COUNT;i++){
-     if(i===g.zone||!isStop(i))continue
-     const arrival=p.time+g.travelTime(i)
-     const reason=p.cash<FARE?'Bakiye yetersiz':arrival>1320?'Seferler bitti':''
-     routes.push(this.btn(this.book.name(i)+' · '+(i+1)+'. blok<small>Varış '+clock(arrival)+'</small>',()=>g.ride(i),'arrow','',reason))
-   }
-   html=panel('Otobüs seferleri','<p>'+wait+' Bilet ₺'+FARE+' · Bakiye ₺'+sign(p.cash)+'</p><div class="answers routes">'+routes.join('')+'</div>'+this.btn('Sokağa dön',nav('PLAYING'),'back','exit'))
-   break
- }
  if(g.panel==='aid'||g.panel==='aidResult'){
    const result=g.panel==='aidResult'
    const asked=p.asked[g.helperId],shared=p.shared[g.helperId],food=g.spareFood
@@ -431,7 +456,7 @@ export class UIManager{
  case 'SKILLS':
  html=panel('Yetenekler ve Yaşam Gelişimi',skills.map(([n,...list],i)=>`<article><b>${n} · ${g.level(i)}/5</b><small>${sign(p.xp[i])} / 100 deneyim</small><meter max="100" value="${p.xp[i]}"></meter>${list.map((a,k)=>'<small class="'+(k<g.level(i)?'done':'')+'">'+(k<g.level(i)?'✓ ':k+1+' · ')+a+'</small>').join('')}</article>`).join(''),true);break
  case 'BAG':
- html=panel('Çanta ve Kıyafet',goal()+this.actions(g.companionActions())+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+g.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+g.capacity+' kg</h3><small>'+(g.weight>g.capacity?'Fazla yük yürüyüşünü yavaşlatıyor. ':'')+'Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
+ html=panel('Çanta ve Kıyafet',this.actions(g.companionActions())+'<h3>Katmanlar</h3>'+gear.map((n,i)=>i===3&&!p.blanket?'':this.btn(n+' · %'+sign(p.wet[i])+' ıslak · '+(p.worn[i]?'Çıkar':'Giy'),()=>{p.worn[i]=!p.worn[i];g.revision++;g.save()})).join('')+'<h3>Taşıdıkların · '+g.weight.toLocaleString('tr-TR',{maximumFractionDigits:2})+' / '+g.capacity+' kg</h3><small>'+(g.weight>g.capacity?'Fazla yük yürüyüşünü yavaşlatıyor. ':'')+'Dayanıklılık · '+sign(p.stats[4])+'/100</small><div class="slots">'+items.map((n,i)=>!p.bag[i]?'':'<article>'+icon((['food','food','food','tool','book','bolt','tool','tool','tool','water','music','music','heat','tool','music','water'] as Icon[])[i]??'bag')+n+' × '+p.bag[i]+'<div class="row">'+([0,1,2,9,10,12,15].includes(i)?this.btn(i===9&&p.umbrella||i===12&&p.heat?'Kapat':i===10?'Dinle ve tüket':'Kullan',()=>g.use(i),undefined,'',i===15&&p.tea?'Bugün boş':''):'')+(i<3&&(p.met||p.dog)?this.btn('Köpeğe ver',()=>g.use(i,true)):'')+'</div></article>').join('')+'</div>',true);break
  case 'MINIGAME':
  html=`<section class="glass mini"><h2>${g.mini.type?items[g.mini.type]+' · 3 isabet gerekiyor':'Sokak Müziği'}</h2><p id="result"></p><button id="tap" aria-label="Ritmi yakala"><i style="width:${g.width*200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`;break
  case 'NIGHT_EVENT':
@@ -490,7 +515,7 @@ export class UIManager{
  trafficUntil=0
  traffic(name:string){
    const caption=$('traffic')
-   if(!caption)return
+   if(!caption||!this.g.meta.mute)return
    caption.textContent=name==='driveRight'?'Araç →':'← Araç'
    this.trafficUntil=performance.now()+1300
  }
@@ -545,7 +570,7 @@ export class UIManager{
  }
  put('place',this.book.name(g.zone)+' · '+(g.zone+1)+'. blok'+(isStop(g.zone)?' · Durak':''))
  put('weather',weather[g.weather])
- put('savedAt',storageOK&&g.saved.seed?'✓ Kaydedildi '+clock(g.saved.time):'')
+ put('savedAt',storageOK&&g.saved.seed?'✓ Kaydedildi':'')
  const ask=$('ask')
  if(ask){
    ask.hidden=g.walkingTo!==null
@@ -568,7 +593,8 @@ export class UIManager{
  const route=[g.route,g.deliveryRoute].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • ')
  const winterHint=p.day===2&&p.time>=1020?'Kış geliyor · Hazırlıklar için günlüğe bak.':
    g.winter&&p.time>=1020&&p.time<1260?'Don uyarısı · Barınağa 21.00’den önce gir.':''
- put('route',route||(p.firstNight&&p.time<1260?'🌙 Geceyi geçirecek bir yer bul.':winterHint))
+ const shelter=g.site==='door'&&g.building===0?'Barınağa gir · Son giriş 21.00':'21.00’den önce barınağa ulaş.'
+ put('route',route||(p.firstNight&&p.time<1260?shelter:winterHint))
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',g.exposed&&g.weather?'Rüzgâr · '+g.feelsLike+'°C':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))
  }

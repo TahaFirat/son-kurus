@@ -39,8 +39,8 @@ async function inspect(frame, path, views, target, id, reload) {
     const label = target.width + ' × ' + target.height + ' · ' + view + (reload ? ' · Yenileme' : ' · İlk açılış')
     status.textContent = label
     if (view === 'pixel') {
-      await until(() => button('Ses ve Grafik Kalitesi'))
-      button('Ses ve Grafik Kalitesi')?.click()
+      await until(() => button('Ayarlar'))
+      button('Ayarlar')?.click()
     }
     if (view === 'scene25d') button('Görünüm · Piksel sanatı')?.click()
     const ready = await until(() => {

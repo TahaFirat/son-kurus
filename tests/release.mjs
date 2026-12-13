@@ -54,7 +54,7 @@ async function run() {
         for (const view of views) {
           console.log(width + 'x' + height, view)
           if (view === 'pixel') {
-            await activate(page.getByRole('button', { name: 'Ses ve Grafik Kalitesi' }))
+            await activate(page.getByRole('button', { name: 'Ayarlar' }))
             await page.getByText('Sürüm · ' + manifest.id, { exact: true }).waitFor()
           } else if (view === 'scene25d') {
             await activate(page.getByRole('button', { name: /Görünüm · Piksel sanatı/ }))

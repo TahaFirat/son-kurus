@@ -35,7 +35,11 @@ export class Notebook {
     const p=g.p
     const boarding=isStop(g.zone)
     const active=this.mapDistrict<0?g.district:this.mapDistrict
-    const hint=boarding?'Bilet ₺'+FARE+' · Bakiye ₺'+p.cash+(g.busWait?' · Bekleme '+Math.ceil(g.busWait)+' dk':' · Kapılar açık'):'Otobüse binmek için bir durağa yürü.'
+    const ticket='Bilet ₺'+FARE+' · Bakiye ₺'+p.cash
+    const hint=!boarding?'Otobüs için bir durağa yürü.':
+      p.cash<FARE?ticket+' · ₺'+(FARE-p.cash)+' eksik':
+      p.time+g.busWait+8>1320?'Seferler bitti. Yürüyerek devam edebilirsin.':
+      ticket+(g.busWait?' · '+Math.ceil(g.busWait)+' dk sonra':' · Kapılar açık')
     const tabs=districts.map((name,j)=>button(
       '<i aria-hidden="true">'+(j===g.district?'◆':j+1)+'</i> '+name,
       ()=>{this.mapDistrict=j;g.revision++},j===active?'selected':''
@@ -56,9 +60,8 @@ export class Notebook {
           g.walkTo(i*12)
         },'blockPin'+(selected?' gold':'')+(i===g.zone?' here':''))
         const mins=g.travelTime(i)
-        const disabled=p.cash<FARE?'Bakiye yetersiz':p.time+mins>1320?'Seferler bitti':''
-        const ride=boarding&&isStop(i)&&g.zone!==i?
-          button(disabled||'Bin · '+clock(p.time+mins)+' varış',()=>g.ride(i),'ride',disabled):''
+        const ride=boarding&&isStop(i)&&g.zone!==i&&p.cash>=FARE&&p.time+mins<=1320?
+          button('Bin · '+clock(p.time+mins)+' varış',()=>g.ride(i),'ride'):''
         stops+='<div class="stop'+(isStop(i)?' station':'')+'">'+mark+ride+'</div>'
       }
       return '<section class="district zone'+j+'"'+(j===active?'':' hidden')+'><div class="skyline" aria-hidden="true"><i></i><b>'+name+'</b></div><div class="stops">'+stops+'</div></section>'

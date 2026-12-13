@@ -25,7 +25,7 @@ const game = new GameEngine()
 game.p = undefined
 const ui = new UIManager(game)
 assert.match(ui.app.innerHTML, /Yeni Oyun/)
-assert.match(ui.app.innerHTML, /Sokakta Hayatta Kalma/)
+assert.doesNotMatch(ui.app.innerHTML, /Sokakta Hayatta Kalma|sokakta-hayatta-kalma/)
 game.go('ORIGIN_SELECT')
 ui.sync()
 assert.match(ui.app.innerHTML, /Nereden/)
@@ -360,6 +360,30 @@ for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,10
   pixels.dispose()
 }
 
+// Eski ses ayarları ve tek harita akışı.
+{
+  globalThis.window=new EventTarget()
+  elements.clear()
+  memory.clear()
+  memory.set('sonkurus.1.mix','[21,37,80]')
+  const run=new GameEngine()
+  const view=new UIManager(run)
+  view.app.classList={add(){}}
+  assert.deepEqual(view.mix,[21,37,80,55])
+  run.start(0)
+  run.p.x=-5
+  run.nearby()[0][1]()
+  view.sync()
+  assert.match(view.app.innerHTML,/Mahalle haritası/)
+  assert.match(view.app.innerHTML,/₺3 eksik/)
+  assert.doesNotMatch(view.app.innerHTML,/Otobüs seferleri|Bakiye yetersiz|class="ride"/)
+  assert.match(view.app.innerHTML,/blockPin/)
+  run.p.cash=10
+  run.revision++
+  view.sync()
+  assert.match(view.app.innerHTML,/class="ride"/)
+}
+
 // Kararı arayüzden ver, kayıt dönüşünde defteri ve konuşmayı karşılaştır.
 for(const branch of [0,1]){
   globalThis.window=new EventTarget()
@@ -376,8 +400,8 @@ for(const branch of [0,1]){
   view.update()
   const initial=JSON.parse(memory.get('sonkurus.1.run'))
   assert.deepEqual([initial.day,initial.time,initial.x,initial.cash,initial.catDecision],[1,1170,0,3,0])
-  assert.equal(elements.get('savedAt').textContent,'✓ Kaydedildi 19:30')
-  assert.match(view.app.innerHTML,/🌙 Geceyi geçirecek bir yer bul\./)
+  assert.equal(elements.get('savedAt').textContent,'✓ Kaydedildi')
+  assert.match(view.app.innerHTML,/Barınağa yürü · 12 m/)
   assert.match(elements.get('actions').innerHTML,/Konuş · Çiçekçi Lale/)
   view.keys.add('KeyD')
   key(branch?'Space':'KeyE')

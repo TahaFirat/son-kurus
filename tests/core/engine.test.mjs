@@ -447,7 +447,7 @@ test('İki yönlü trafikte araçlar çakışmaz, yoğun saatte daha fazla araç
         types.add(v.type)
         for(const other of active){
           if(other===v||other.direction!==v.direction)continue
-          assert.ok(Math.abs(v.x-other.x)>(v.length+other.length)/2)
+          assert.ok(Math.abs(v.x-other.x)*14>Math.round(v.length*9)+Math.round(other.length*9))
         }
       }
     }
@@ -886,17 +886,66 @@ test('Yol tarifi en yakın doğru kapıyı işaretler, yanlış istek ve tekrar 
   assert.ok(g.p.asked.every(v=>!v))
 })
 
-test('Durak tabelasında sefer seçimi bilet ücretini ve süreyi yalnız bir kez uygular',()=>{
+test('Durak tabelasından haritaya geçip yolculuk yapmak bilet ücretini ve süreyi yalnız bir kez uygular',()=>{
   const g=game()
   g.p.x=-5
   const {cash,time}=g.p,minutes=g.travelTime(3)
   assert.equal(g.site,'bus')
   g.nearby()[0][1]()
-  assert.equal(g.panel,'bus')
+  assert.equal(g.state,'PAUSED')
+  assert.equal(g.panel,'map')
   assert.equal(g.ride(1),false)
   assert.equal(g.ride(3),true)
   assert.equal(g.p.cash,cash-6)
   assert.equal(g.p.time,time+minutes)
   assert.equal(g.zone,3)
   assert.equal(g.ride(0),false)
+})
+
+test('Müzik, ortam seviyesinden bağımsızdır ve bekleyen notalar sekme dönüşünde yığılmaz',async()=>{
+  const {ProceduralAudio}=await import('../../src/audio/ProceduralAudio.ts')
+  const audio=new ProceduralAudio()
+  const ctx={currentTime:1,state:'running'}
+  const channel=()=>({gain:{setTargetAtTime(value){this.value=value}}})
+  audio.ctx=ctx
+  audio.musicGain=channel()
+  audio.ambient=channel()
+  audio.setMix([0,35,45,60],false)
+  assert.equal(audio.ambient.gain.value,0)
+  assert.equal(audio.musicGain.gain.value,.6)
+  audio.setMix([80,35,45,60],true)
+  assert.ok(audio.musicGain.gain.value<.6)
+  const notes=[]
+  audio.note=(pitch,when)=>notes.push([pitch,when])
+  let tick
+  const original=globalThis.window
+  try{
+    globalThis.window={setTimeout(fn){tick=fn;return 1}}
+    audio.startMusic()
+    assert.equal(notes.length,2)
+    assert.ok(notes.every(([pitch,t])=>pitch>0&&t>ctx.currentTime))
+    audio.setMusic(false)
+    ctx.currentTime+=60
+    tick()
+    assert.equal(audio.musicGain.gain.value,0)
+    assert.equal(notes.length,2)
+    audio.setMusic(true)
+    tick()
+    assert.equal(notes.length,3)
+    assert.ok(notes.at(-1)[1]>ctx.currentTime)
+    const count=mode=>{
+      notes.length=0
+      audio.soundscape=mode
+      for(let i=0;i<96;i++){
+        audio.step=i
+        audio.scheduleBeat(i,i%6)
+      }
+      return notes.length
+    }
+    assert.ok(count('day')>count('night'))
+    assert.notEqual(count('night'),count('rain'))
+  }finally{
+    if(original===undefined)delete globalThis.window
+    else globalThis.window=original
+  }
 })

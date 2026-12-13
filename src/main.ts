@@ -146,9 +146,12 @@ function frame(now: number) {
     rain=-1
   }
   const speaking=engine.state==='BUILDING_MODAL'
+  const menu=['MENU','SETTINGS','STORIES','ORIGIN_SELECT'].includes(engine.state)
+  audio.soundscape=menu?'day':engine.weather?'rain':
+    engine.state==='NIGHT_EVENT'||engine.p.time>=1140||engine.p.time<360?'night':'day'
   const mix=ui.mix.join(',')+speaking
   if(mix!==mixKey){audio.setMix(ui.mix,speaking);mixKey=mix}
-  const level=engine.state==='MENU'?.5:[0,1,.45,.15][engine.weather]
+  const level=menu?0:[0,1,.45,.15][engine.weather]
   if(level!==rain){
     audio.setRain(level)
     rain=level

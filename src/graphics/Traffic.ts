@@ -18,6 +18,8 @@ const paints=['#b74847','#4d8198','#699888','#e1d6bd','#564d75','#a86645']
 
 // Coordinates are world metres, independent of the camera and render resolution.
 export const FLEET_SIZE=9
+// Görünür yarı genişlik (piksel). Konumlar 1 metre = 14 piksel ile çizilir.
+export const vehicleHalfWidth=(length:number)=>Math.round(length*9)
 const SERVICE=FLEET_SIZE-1
 const interval=600
 const dwell=12
@@ -90,12 +92,13 @@ export class Traffic {
       for(const other of this.cars){
         if(!other.active||other===this.cars[SERVICE]||other.direction!==dir)continue
         const ahead=(other.x-vehicle.x)*dir
-        if(ahead>0)gap=Math.min(gap,ahead-(vehicle.length+other.length)/2)
+        // Ön plandaki araçların ekrandaki genişliğini de takip mesafesine kat.
+        if(ahead>0)gap=Math.min(gap,ahead-(vehicleHalfWidth(vehicle.length)+vehicleHalfWidth(other.length))/14)
       }
       if(walkers)for(const w of walkers){
         if(w.crossing<=0)continue
         const ahead=(w.x-vehicle.x)*dir
-        if(ahead>0)gap=Math.min(gap,ahead-vehicle.length/2)
+        if(ahead>0)gap=Math.min(gap,ahead-vehicleHalfWidth(vehicle.length)/14)
       }
       const safe=Math.max(0,gap-1)
       const target=Math.min(vehicle.cruise,safe/headway,Math.sqrt(2*grip*safe))

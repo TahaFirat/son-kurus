@@ -1,5 +1,5 @@
 import type { Traffic } from '../graphics/Traffic.js'
-﻿type Ctx = AudioContext
+type Ctx = AudioContext
 
 interface Tone {
   freq: number
@@ -20,7 +20,7 @@ const TONES: Record<string, Tone[]> = {
     { freq: 1180, type: 'triangle', dur: 0.09, gain: 0.16 },
     { freq: 1560, type: 'triangle', dur: 0.14, gain: 0.13, slide: 1.2 }
   ],
-  tap: [{ freq: 520, type: 'square', dur: 0.06, gain: 0.1, slide: 1.4 }],
+  tap: [{ freq: 460, type: 'sine', dur: 0.095, gain: 0.065, slide: 0.68 }],
   miss: [{ freq: 180, type: 'sawtooth', dur: 0.16, gain: 0.12, slide: 0.6, filter: 900 }],
   guitar: [
     { freq: 196, type: 'triangle', dur: 0.5, gain: 0.14 },
@@ -30,7 +30,7 @@ const TONES: Record<string, Tone[]> = {
   step: [{ freq: 120, type: 'sine', dur: 0.07, gain: 0.05, slide: 0.7 }],
   door: [{ freq: 240, type: 'sine', dur: 0.22, gain: 0.1, slide: 0.55 }],
   fire: [{ freq: 90, type: 'sawtooth', dur: 0.3, gain: 0.06, filter: 420 }],
-  warn: [{ freq: 640, type: 'square', dur: 0.12, gain: 0.1, slide: 1.5 }],
+  warn: [{ freq: 587, type: 'triangle', dur: 0.24, gain: 0.08, slide: 1.12 }],
   win: [
     { freq: 392, type: 'triangle', dur: 0.3, gain: 0.14 },
     { freq: 523, type: 'triangle', dur: 0.3, gain: 0.13 },
@@ -43,13 +43,27 @@ const TONES: Record<string, Tone[]> = {
   ]
 }
 
+// İskele · 6/8. Her ölçüde bas, üç akor sesi ve iki olası melodi notası.
+// Sıfırlar sus işaretidir. İkinci sekiz ölçü ilk cümleye yanıt verir.
+const score = [
+  [38,57,62,65,69,72], [34,53,57,62,69,0], [41,57,60,65,67,69], [36,55,60,64,67,0],
+  [31,53,58,62,65,67], [38,53,57,62,64,65], [34,53,57,62,62,0], [33,52,57,61,64,0],
+  [38,57,62,65,72,74], [41,57,60,65,72,69], [36,55,60,64,67,64], [34,53,58,62,65,0],
+  [31,53,58,62,67,70], [33,55,57,61,69,64], [38,53,57,62,62,0], [38,52,57,62,0,0]
+] as const
+
+export type Soundscape='day'|'night'|'rain'
 export class ProceduralAudio {
   private ctx: Ctx | null = null
   private ambient:GainNode|null=null
-  private levels=[.8,.8,.8]
+  private levels=[.65,.75,.7,.55]
+  private conversation=false
+  soundscape:Soundscape='day'
   setMix(values:number[],conversation:boolean){
-    this.levels=values.map(v=>v/100)
+    this.levels=this.levels.map((old,i)=>Number.isFinite(values[i])?Math.max(0,Math.min(1,values[i]/100)):old)
+    this.conversation=conversation
     if(this.ambient&&this.ctx)this.ambient.gain.setTargetAtTime(this.levels[0]*(conversation?.32:1),this.ctx.currentTime,.16)
+    this.setMusic(this.music)
   }
   private master: GainNode | null = null
   private musicGain: GainNode | null = null
@@ -85,7 +99,12 @@ export class ProceduralAudio {
     this.ambient.connect(this.master)
     this.musicGain = this.ctx.createGain()
     this.musicGain.gain.value = 0.0
-    this.musicGain.connect(this.ambient)
+    this.musicGain.connect(this.master)
+    const room=this.ctx.createDelay(1)
+    const reflection=this.ctx.createGain()
+    room.delayTime.value=.245
+    reflection.gain.value=.18
+    this.musicGain.connect(room).connect(reflection).connect(this.master)
 
     this.rainGain = this.ctx.createGain()
     this.rainGain.gain.value = 0.0
@@ -131,43 +150,66 @@ export class ProceduralAudio {
     this.rainGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.6)
   }
 
-  private startMusic() {
-    if (this.musicTimer !== null) return
-    const chords = [
-      [196.0, 246.94, 293.66],
-      [174.61, 220.0, 261.63],
-      [146.83, 185.0, 220.0],
-      [164.81, 207.65, 246.94]
-    ]
-    const tick = () => {
-      if (!this.ctx || !this.musicGain) return
-      if (this.music && !this.muted && !this.hidden && this.ctx.state === 'running') {
-        const chord = chords[this.step % chords.length]
-        const t = this.ctx.currentTime
-        chord.forEach((f, i) => {
-          const osc = this.ctx!.createOscillator()
-          const g = this.ctx!.createGain()
-          osc.type = i === 0 ? 'sine' : 'triangle'
-          osc.frequency.value = f
-          g.gain.setValueAtTime(0, t)
-          g.gain.linearRampToValueAtTime(0.05, t + 0.6)
-          g.gain.exponentialRampToValueAtTime(0.0008, t + 3.4)
-          osc.connect(g)
-          g.connect(this.musicGain as GainNode)
-          osc.start(t)
-          osc.stop(t + 3.6)
-        })
-        this.step++
-      }
-      this.musicTimer = window.setTimeout(tick, 3200)
+  private note(midi:number,when:number,seconds:number,volume:number,soft=false){
+    const ctx=this.ctx!,out=this.musicGain!
+    const pitch=440*2**((midi-69)/12)
+    // İki kısmi tonun ayrı sönümü, tuşa ilk dokunuşta kısa bir parlaklık verir.
+    for(let i=0;i<2;i++){
+      const osc=ctx.createOscillator(),amp=ctx.createGain()
+      const attack=soft?.11:.014
+      const duration=i?seconds*.45:seconds
+      osc.frequency.value=pitch*(i?2.003:1)
+      amp.gain.setValueAtTime(0,when)
+      amp.gain.linearRampToValueAtTime(volume*(i?(soft?.09:.23):1),when+attack)
+      amp.gain.exponentialRampToValueAtTime(.0001,when+duration)
+      amp.gain.linearRampToValueAtTime(0,when+duration+.025)
+      osc.connect(amp).connect(out)
+      osc.start(when)
+      osc.stop(when+duration+.03)
     }
-    this.musicTimer = window.setTimeout(tick, 400)
   }
 
-  setMusic(on: boolean) {
-    this.music = on
-    if (!this.ctx || !this.musicGain) return
-    this.musicGain.gain.setTargetAtTime(on && !this.muted ? 0.5 : 0, this.ctx.currentTime, 0.5)
+  private scheduleBeat(when:number,beat:number){
+    const bar=Math.floor(this.step/6)%score.length
+    const [bass,low,mid,high,lead,answer]=score[bar]
+    const night=this.soundscape==='night',rain=this.soundscape==='rain'
+    const variation=Math.floor(this.step/(6*score.length))%2
+    if(beat===0){
+      this.note(bass,when,2.6,.115,true)
+      this.note(low,when+.025,1.75,.06)
+      if(night||rain)this.note(mid,when+.05,2.4,.044,true)
+    }
+    if(beat===1&&!night)this.note(variation?high:mid,when,1.45,.056)
+    if(beat===2&&lead)this.note(lead,when+.012,1.85,night?.067:.088)
+    if(beat===3&&!rain)this.note(high,when,1.65,.048,true)
+    if(beat===4&&answer&&!night)this.note(answer,when,1.4,.072)
+    if(beat===5&&bar%2===0&&!night)this.note(variation?mid:low,when,1.1,.037)
+  }
+
+  private startMusic(){
+    if(this.musicTimer!==null)return
+    let next=0
+    const tick=()=>{
+      const ctx=this.ctx
+      if(!ctx)return
+      if(this.music&&!this.muted&&!this.hidden&&this.levels[3]>0&&ctx.state==='running'){
+        // Geç kalan karelerde eski notaları üst üste çalma.
+        if(next<ctx.currentTime+.008)next=ctx.currentTime+.035
+        while(next<ctx.currentTime+.18){
+          this.scheduleBeat(next,this.step%6)
+          this.step++
+          next+=this.soundscape==='night'?.375:this.soundscape==='rain'?.34:.3
+        }
+      }
+      this.musicTimer=window.setTimeout(tick,75)
+    }
+    tick()
+  }
+  setMusic(on:boolean){
+    this.music=on
+    if(!this.ctx||!this.musicGain)return
+    const level=on&&!this.muted?this.levels[3]*(this.conversation?.28:1):0
+    this.musicGain.gain.setTargetAtTime(level,this.ctx.currentTime,on?.13:.035)
   }
 
   setMuted(m: boolean) {
@@ -218,7 +260,7 @@ export class ProceduralAudio {
       if(!audible&&!this.motors[i])return
       const m=this.motors[i]??=this.createMotor(ctx)
       const set=(param:AudioParam,value:number)=>param.setTargetAtTime(value,now,.045)
-      set(m.volume.gain,audible?.04/(1+(distance/6)**2):0)
+      set(m.volume.gain,audible?.021/(1+(distance/6)**2):0)
       if(!audible)return
       const relative=(v.direction*v.velocity-speed)*Math.tanh(distance/3)
       const pitch=343/(343+relative)

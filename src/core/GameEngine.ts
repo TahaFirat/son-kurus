@@ -240,8 +240,7 @@ export class GameEngine{
  travelTime(zone:number){return this.busWait+4+Math.abs(this.zone-zone)*2}
  ride(zone:number){
    const p=this.p
-   const boarding=this.state==='BUILDING_MODAL'&&this.panel==='bus'&&this.site==='bus'
-   if((this.state!=='PAUSED'&&!boarding)||!isStop(this.zone)||!isStop(zone)||this.zone===zone)return false
+   if(this.state!=='PAUSED'||!isStop(this.zone)||!isStop(zone)||this.zone===zone)return false
    const minutes=this.travelTime(zone)
    if(p.ended||p.time+minutes>1320||!this.money(-FARE))return false
    const wait=this.busWait
@@ -613,7 +612,7 @@ export class GameEngine{
  const p=this.p,a:Action[]=[]
  const open=(id:string)=>{this.panel=id;this.go('BUILDING_MODAL')}
  if(this.site==='stop')a.push(['Lale ile konuş',()=>open('cat')])
- if(this.site==='bus')a.push(['Otobüs seferleri',()=>open('bus')])
+ if(this.site==='bus')a.push(['Haritayı aç',()=>{this.panel='map';this.go('PAUSED')}])
  if(this.site==='door')a.push([this.destination===this.building?'Teslim et':'Konuş',()=>open('door')])
 
  if(this.site==='bin'&&!p.searched[this.zone])a.push(['İNCELE',()=>{

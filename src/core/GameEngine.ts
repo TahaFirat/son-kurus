@@ -73,8 +73,20 @@ export class GameEngine{
    if(retryWrites())this.tell('İlerleme kaydedildi.')
    this.revision++
  }
- // Eski 'pixel' anahtarını WebGL hataları da yazıyordu. Yalnız açık kullanıcı seçimini sakla.
- pixel=read('pixelMode',false)
+ // Only explicit view choices persist. A failed WebGL setup never changes the default.
+ pixel=read('pixelMode',true)
+ zoom=Math.max(0,Math.min(2,Math.round(read('streetZoom',1))))
+ walkingTo:number|null=null
+ pan=0
+ running=false
+ walkTo(x:number){
+   if(this.state!=='PLAYING'||!Number.isFinite(x))return
+   this.walkingTo=Math.max(-5,Math.min(STREET_END,x))
+ }
+ stopWalking(){
+   if(this.walkingTo!==null)this.speed=0
+   this.walkingTo=null
+ }
  sideView=read('sideView',false)
  private accumulator=0
  get interpolation(){return this.state==='PLAYING'?clamp(this.accumulator/FIXED_DT,1):1}
@@ -206,7 +218,7 @@ export class GameEngine{
    }
    return storageOK
  }
- go(s:State){this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.p.visited[this.zone]=true;this.panel='';this.save()}}
+ go(s:State){this.stopWalking();this.running=false;this.state=s;this.revision++;this.speed=this.axis=0;if(s==='PLAYING'){this.p.visited[this.zone]=true;this.panel='';this.save()}}
  start(origin:number){
  if(!Number.isInteger(origin)||origin<0||origin>=4)return
  this.accumulator=this.autosave=0
@@ -329,18 +341,28 @@ export class GameEngine{
  if(this.state!=='PLAYING')return
  const p=this.p
  const load=Math.min(1,Math.max(0,this.weight/this.capacity-1))
- const direction=Number.isFinite(this.axis)?Math.max(-1,Math.min(1,this.axis)):0
+ const manual=Number.isFinite(this.axis)?Math.max(-1,Math.min(1,this.axis)):0
+ if(manual)this.stopWalking()
+ const remaining=this.walkingTo===null?0:this.walkingTo-p.x
+ const direction=manual||Math.sign(remaining)
+ const fast=this.running&&p.stats[4]>12
  const footing=(1-this.traffic.wetness*(this.temp<=0?.16:.06))*(p.stats[3]<20 ? 0.82:1)*(p.sick ? 0.9:1)
- this.speed+=(direction*(p.stats[4]<5?1.7:4.6)*(1-.25*load)*footing-this.speed)*.16
+ const topSpeed=(p.stats[4]<5?1.7:fast?7.3:4.6)*(1-.25*load)*footing
+ const desired=this.walkingTo===null?topSpeed:Math.min(topSpeed,Math.abs(remaining)*12+.35)
+ this.speed+=(direction*desired-this.speed)*(direction?.24:.43)
  const previous=p.x
  p.x=clamp(p.x+5+this.speed*dt,STREET_END+5)-5
+ if(this.walkingTo!==null&&(Math.abs(remaining)<.04||remaining*(this.walkingTo-p.x)<=0)){
+   p.x=this.walkingTo
+   this.stopWalking()
+ }
  if(p.x===previous && (p.x===-5||p.x===STREET_END))this.speed=0
  p.visited[this.zone]=true
  if(!p.discovered[this.district]){
    p.discovered[this.district]=true
    this.record('Yeni bir mahalle keşfettin.');this.stat(2,3)
  }
- if(Math.abs(p.x-previous)>2*dt){this.stat(4,-dt*(1+load)*(this.level(2) ? 0.8:1)*(p.sick?1.5:1));this.xp(2,dt*.5)}
+ if(Math.abs(p.x-previous)>2*dt){this.stat(4,-dt*(1+load)*(fast?2:1)*(this.level(2) ? 0.8:1)*(p.sick?1.5:1));this.xp(2,dt*.5)}
  else if(!p.sick)this.stat(4,dt*.25)
  this.advance(dt/60)
  this.traffic.step(dt,p.x,40,p.time,this.weather,this.sound,this.street.walkers,!this.exposed,this.temp<=0)

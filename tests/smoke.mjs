@@ -114,6 +114,7 @@ document.createElement = () => {
   const canvas = {getContext:()=>context}
   const context = {
     fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},
+    save(){},restore(){},translate(){},scale(){},quadraticCurveTo(){},ellipse(){},arc(){},fill(){},
     createRadialGradient:()=>gradient,createLinearGradient:()=>gradient,
     getImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){},
     fillText(text){canvas.label=text}
@@ -150,7 +151,10 @@ for(const seed of [1,2]){
     const sign = block.children.find(o=>o.material?.map?.image?.label)
     assert.equal(sign.material.map.image.label,buildings[place(i,seed)])
     const batches = block.children.filter(o=>o.isInstancedMesh)
-    assert.equal(batches.length,3)
+    assert.equal(batches.length,5)
+    const panes=batches.find(o=>o.material.uniforms?.interior)
+    assert.equal(panes.count,2)
+    assert.equal(panes.material.uniforms.interior.value.image.width,768)
     assert.ok(batches.reduce((n,b)=>n+b.count,0)>200)
     for(const batch of batches) {
       batch.computeBoundingSphere()
@@ -295,6 +299,19 @@ for(const [clientWidth,clientHeight] of [[390,844],[844,390],[1440,900],[1920,10
     fillText(t){labels.push(t)},save(){},restore(){},translate(){},scale(){}}
   document.createElement=()=>({style:{},clientWidth,clientHeight,getContext:()=>ctx,remove(){}})
   const pixels=new PixelStreet({append(){}})
+  const spans=[]
+  for(const z of [0,1,2]){
+    game.zoom=z
+    pixels.update(0,game)
+    assert.ok(Math.abs(pixels.worldX(.5)-game.p.x)<.08)
+    spans.push(pixels.worldX(1)-pixels.worldX(0))
+  }
+  assert.ok(spans[0]>spans[1]&&spans[1]>spans[2])
+  game.zoom=1
+  game.pan=.25
+  pixels.update(0,game)
+  assert.ok(pixels.worldX(.5)>game.p.x)
+  game.pan=0
   for(const weather of [0,1,2,3]){
     game.p.seed=weather+1
     game.p.dog=game.p.umbrella=true

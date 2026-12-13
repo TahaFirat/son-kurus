@@ -30,33 +30,43 @@ export class Notebook {
 
   name(zone:number){return districts[districtOf(zone)]}
 
+  mapDistrict=-1
   map(g:GameEngine,button:(label:string,click:()=>void,cls:string,reason?:string)=>string){
     const p=g.p
     const boarding=isStop(g.zone)
-    const hint=boarding?'Duraktasın. Bilet ₺'+FARE+' · Bakiye ₺'+p.cash+(g.busWait?' · Bekleme '+Math.ceil(g.busWait)+' dk':' · Kapılar açık'):'Otobüse binmek için durak işaretli bir bloğa yürü.'
-    return '<p>Hedef seçmek ya da işareti kaldırmak için bloğa dokun.</p><small class="transit">'+hint+'</small>'+
-      districts.map((name,j)=>{
-        let stops=''
-        for(let i=0;i<BLOCK_COUNT;i++){
-          if(districtOf(i)!==j)continue
-          const shop=place(i,p.seed)
-          const selected=p.target===i
-          const label=(selected?'⚑ ':'')+(i+1)+' · '+(p.visited[i]||g.destination===shop?buildings[shop]:'Keşfedilmedi')
-          const info=[i===g.zone?'Buradasın':'',isStop(i)?'Durak':''].filter(Boolean).join(' · ')
-          const mark=button(label+(info?'<small>'+info+'</small>':''),()=>{
-            g.markTarget(selected?-1:i)
-            g.go('PLAYING')
-          },selected?'gold':'')
-          const mins=g.travelTime(i)
-          const disabled=p.cash<FARE?'Bakiye yetersiz':p.time+mins>1320?'Seferler bitti':''
-          const ride=boarding&&isStop(i)&&g.zone!==i?
-            button(disabled||'Bin · '+clock(p.time+mins)+' varış',()=>g.ride(i),'ride',disabled):''
-          stops+='<div class="stop">'+mark+ride+'</div>'
-        }
-        return '<section class="district"><b>'+name+'</b><div class="stops">'+stops+'</div></section>'
-      }).join('')
+    const active=this.mapDistrict<0?g.district:this.mapDistrict
+    const hint=boarding?'Bilet ₺'+FARE+' · Bakiye ₺'+p.cash+(g.busWait?' · Bekleme '+Math.ceil(g.busWait)+' dk':' · Kapılar açık'):'Otobüse binmek için bir durağa yürü.'
+    const tabs=districts.map((name,j)=>button(
+      '<i aria-hidden="true">'+(j===g.district?'◆':j+1)+'</i> '+name,
+      ()=>{this.mapDistrict=j;g.revision++},j===active?'selected':''
+    )).join('')
+    const cancel=p.target<0?'':button('Hedefi kaldır',()=>{g.markTarget(-1);g.stopWalking()},'cancelRoute')
+    const areas=districts.map((name,j)=>{
+      let stops=''
+      for(let i=0;i<BLOCK_COUNT;i++){
+        if(districtOf(i)!==j)continue
+        const shop=place(i,p.seed)
+        const selected=p.target===i
+        const label=(selected?'⚑ ':'')+(i+1)+' · '+(p.visited[i]||g.destination===shop?buildings[shop]:'Keşfedilmedi')
+        const metres=Math.round(i*12-p.x)
+        const info=[i===g.zone?'Buradasın':(metres<0?'← ':'→ ')+Math.abs(metres)+' m',isStop(i)?'Durak':''].filter(Boolean).join(' · ')
+        const mark=button(label+'<small>'+info+'</small>',()=>{
+          g.markTarget(i)
+          g.go('PLAYING')
+          g.walkTo(i*12)
+        },'blockPin'+(selected?' gold':'')+(i===g.zone?' here':''))
+        const mins=g.travelTime(i)
+        const disabled=p.cash<FARE?'Bakiye yetersiz':p.time+mins>1320?'Seferler bitti':''
+        const ride=boarding&&isStop(i)&&g.zone!==i?
+          button(disabled||'Bin · '+clock(p.time+mins)+' varış',()=>g.ride(i),'ride',disabled):''
+        stops+='<div class="stop'+(isStop(i)?' station':'')+'">'+mark+ride+'</div>'
+      }
+      return '<section class="district zone'+j+'"'+(j===active?'':' hidden')+'><div class="skyline" aria-hidden="true"><i></i><b>'+name+'</b></div><div class="stops">'+stops+'</div></section>'
+    }).join('')
+    return '<div class="mapInfo"><strong>'+this.name(g.zone)+' · '+(g.zone+1)+'. blok</strong><small>'+hint+'</small></div>'+
+      '<nav class="districtTabs" aria-label="Mahalle seç">'+tabs+'</nav>'+areas+
+      '<div class="mapFoot"><small>Yürümek için bir blok seç. ◆ Konumun</small>'+cancel+'</div>'
   }
-
   selected=-1
   scroll=0
   tasks(g:GameEngine,button:(label:string,click:()=>void,cls:string)=>string){

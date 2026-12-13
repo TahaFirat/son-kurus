@@ -464,3 +464,60 @@ test('Durak, yaya ve kedi durumu görünüm değişiminden etkilenmez',()=>{
   g.tick(.05)
   assert.deepEqual(structuredClone([g.street,g.traffic.cars]),before)
 })
+
+test('İlk görünüm piksel, açık görünüm seçimi ve kamera mesafesi kalıcı',()=>{
+  const fresh=new GameEngine()
+  assert.equal(fresh.pixel,true)
+  assert.equal(fresh.zoom,1)
+  storage.set('sonkurus.1.pixelMode','false')
+  storage.set('sonkurus.1.streetZoom','9')
+  const restored=new GameEngine()
+  assert.equal(restored.pixel,false)
+  assert.equal(restored.zoom,2)
+})
+
+test('Haritadan yürüyüş tam kapıda durur, otobüs bileti harcamaz',async()=>{
+  const {Notebook}=await import('../../src/ui/Notebook.ts')
+  const g=game(),book=new Notebook(),buttons=[]
+  const cash=g.p.cash
+  g.go('PAUSED')
+  const html=book.map(g,(label,click)=>{buttons.push({label,click});return label})
+  assert.equal((html.match(/<section class="district /g)||[]).length,6)
+  buttons.find(b=>b.label.startsWith('3 ·')).click()
+  assert.equal(g.walkingTo,24)
+  for(let i=0;i<600;i++)g.tick(FIXED_DT)
+  assert.equal(g.p.x,24)
+  assert.equal(g.site,'door')
+  assert.equal(g.p.target,2)
+  assert.equal(g.walkingTo,null)
+  assert.equal(g.speed,0)
+  assert.equal(g.p.cash,cash)
+})
+
+test('Elle yön verme, duraklatma ve cadde sınırları otomatik yürüyüşü yönetir',()=>{
+  const g=game()
+  g.walkTo(Number.NaN)
+  assert.equal(g.walkingTo,null)
+  g.walkTo(STREET_END+300)
+  assert.equal(g.walkingTo,STREET_END)
+  g.tick(.05)
+  g.axis=-1
+  g.tick(.05)
+  assert.equal(g.walkingTo,null)
+  assert.ok(g.speed<0)
+  g.walkTo(-90)
+  assert.equal(g.walkingTo,-5)
+  g.go('PAUSED')
+  assert.equal(g.walkingTo,null)
+  g.walkTo(50)
+  assert.equal(g.walkingTo,null)
+})
+
+test('Koşu hız ve dayanıklılık arasında seçim sunar',()=>{
+  const walk=game(),run=game()
+  walk.axis=run.axis=1
+  run.running=true
+  for(let i=0;i<60;i++){walk.tick(FIXED_DT);run.tick(FIXED_DT)}
+  assert.ok(run.p.x>walk.p.x+1)
+  assert.ok(run.p.stats[4]<walk.p.stats[4])
+})

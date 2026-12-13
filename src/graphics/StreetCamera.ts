@@ -46,12 +46,12 @@ export class StreetCamera {
     this.quad.material.uniforms.size.value.set(width,height)
   }
 
-  frame(x:number,dt:number,menu:boolean,focus:boolean,still:boolean,side:boolean){
+  frame(x:number,dt:number,menu:boolean,focus:boolean,still:boolean,side:boolean,scale=1){
     const mix=still||dt===0?1:1-Math.exp(-3*dt)
     this.framing+=(Number(menu)-this.framing)*mix
     this.zoom+=(Number(focus&&!still)-this.zoom)*mix
     const portrait=Math.max(0,1-this.aspect)
-    const base=3.23+.16*this.framing+portrait*1.18-.41*this.zoom
+    const base=(3.23+.16*this.framing+portrait*1.18-.41*this.zoom)*(menu?1:scale)
     if(side){
       const camera=this.side
       const pixel=2*base/this.target.height

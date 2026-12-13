@@ -27,6 +27,7 @@ MEDIA_TYPES = {
     ".gltf": "model/gltf+json",
     ".hdr": "image/vnd.radiance",
     ".wasm": "application/wasm",
+    ".ttf": "font/ttf",
 }
 
 

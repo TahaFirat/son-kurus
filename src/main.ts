@@ -13,6 +13,7 @@ const engine = new GameEngine()
 const audio = new ProceduralAudio()
 const ui = new UIManager(engine, undefined, audio, notice)
 let scene: Scene25D | PixelStreet = new PixelStreet(app,engine.pixel)
+ui.streetPoint=fraction=>scene.worldX(fraction)
 if(!engine.pixel) app.classList.add('warming')
 let closed = false
 let loading = false

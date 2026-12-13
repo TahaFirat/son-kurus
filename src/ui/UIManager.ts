@@ -4,28 +4,35 @@ import {BLOCK_COUNT,isStop,clock,GameEngine,place,type Action,type State} from '
 import {buildings,gear,items,nights,origins,skills,stats,traits,weather} from '../data/GameContent.js'
 import {storageOK,write,read} from '../core/SaveManager.js'
 import type {Scene25D} from '../graphics/Scene25D.js'
-const icons={
- map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17',
- play:'M7 4l13 8-13 8Z',arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7 7-7-7 7-7',
- home:'M2 11 12 3l10 8M5 9v12h14V9M10 21v-7h4v7',
- bag:'M8 6V4q4-3 8 0v2M5 21V10a7 5 0 0 1 14 0v11ZM8 21v-7h8v7M2 13v6m20 0v-6',
- pause:'M8 5v14M16 5v14',book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
- skill:'M12 22V9M8 6a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 18Q3 19 3 11q9 0 9 7ZM12 21q0-8 9-8 0 8-9 8Z',
- settings:'M3 6h6m5 0h7M3 12h12m4 0h2M3 18h2m4 0h12M9 4h4v4H9zM15 10h4v4h-4zM5 16h4v4H5z',
- sound:'M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8m3-11q7 7 0 14',mute:'M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6',
- food:'M4 3v6q3 5 6 0V3M7 3v18M19 21V3q-6 2-5 11h5',
- water:'M12 2Q-3 20 12 22 27 20 12 2ZM8 14q0 3 3 4',
- heart:'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z',
- heat:'M12 3a3 3 0 0 0-3 3v8a5 5 0 1 0 6 0V6a3 3 0 0 0-3-3ZM12 10v8',
- bolt:'M14 2 4 14h7l-1 8 10-12h-7Z',coin:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M10 6v11q7 0 7-6M7 10l7-3m-7 6 7-3',
- moon:'M19 16A10 10 0 0 1 8 4a9 9 0 1 0 11 12Z',
- key:'M14 7a5 5 0 1 0-5 5L2 19v3h4v-3h3l4-8M10 7h.1',
- tool:'M15 3a6 6 0 0 0-6 8l-7 7 4 4 7-7a6 6 0 0 0 8-7l-4 4-5-5Z',
- music:'M9 17V6l12-3v12M9 17a3 3 0 1 0-6 0 3 3 0 1 0 6 0M21 15a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
- close:'M5 5l14 14M5 19 19 5'
+const pixels={
+ home:'M0 7h2V5h2V3h2V1h4v2h2v2h2v2h2v2h-2v6H9v-5H7v5H2V9H0z',
+ back:'M8 1H6v2H4v2H2v2H0v2h2v2h2v2h2v2h2v-3H6v-2h9V6H6V4h2z',
+ coin:'M4 0h8v1h2v2h1v2h1v6h-1v2h-1v2h-2v1H4v-1H2v-2H1v-2H0V5h1V3h1V1h2zm1 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2zM7 4h2v8H7z',
+ moon:'M5 1h5v1H8v2H6v4h2v2h6V8h1v4h-2v2h-2v1H5v-1H3v-2H1V5h1V3h3z',
+ key:'M9 1h5v1h1v6h-2v1H9v2H7v2H5v2H1v-3h2v-2h2V8h2V3h2zm1 2v3h3V3z',
+ music:'M3 3h4V2h5V1h3v11h-1v1h-4v-1H9V9h1V8h3V5H9v1H5v8H4v1H1v-1H0v-3h1v-1h2z',
+ tool:'M9 1h3v2h-2v3h3V4h2v4h-2v1h-3v1H8v2H6v2H4v1H1v-3h2v-2h2V8h2V3h2z',
+ play:'M3 1h2v2h3v2h3v2h3v2h-3v2H8v2H5v2H3z',
+ pause:'M3 2h4v12H3zm7 0h4v12h-4z',
+ close:'M2 2h3v2h2v2h2V4h2V2h3v3h-2v2h-2v2h2v2h2v3h-3v-2H9v-2H7v2H5v2H2v-3h2V9h2V7H4V5H2z',
+ bag:'M5 1h6v2h2v2h1v3h1v6h-2v1H3v-1H1V8h1V5h1V3h2zm2 2v1h2V3zM5 6v1h6V6zm-1 4v3h8v-3zm2 1h4v1H6z',
+ map:'M1 3h2V2h3V1h1v1h3v1h1V2h3V1h1v12h-2v1h-3v1H9v-1H6v-1H5v1H2v1H1zm2 2v7h2V4H4v1zm4-1v7h1v1h1V5H8V4zm4 1v7h1v-1h1V4h-1v1z',
+ book:'M1 2h6v1h2V2h6v12H9v1H7v-1H1zm2 2v8h4V5H6V4zm6 1v7h4V4h-3v1z',
+ skill:'M5 1h6v1h2v3h-2v2H9v2h2V8h4v4h-2v1H9v2H7v-2H3v-1H1V8h4v1h2V7H5V5H3V2h2zm1 2v1h1v1h2V4h1V3z',
+ heart:'M2 2h4v1h1v1h2V3h1V2h4v2h2v4h-2v2h-2v2h-2v2H9v1H7v-1H6v-2H4v-2H2V8H0V4h2zM3 4v3h1V5h2V4z',
+ bolt:'M8 0h5L9 6h5v1l-9 9H4l3-7H2V8z',
+ heat:'M6 1h4v1h1v8h1v4h-2v1H6v-1H4v-4h1V2h1zm1 2v5h2V3z',
+ water:'M7 0h2v3h2v3h2v2h1v4h-1v2h-2v1H5v-1H3v-2H2V8h1V6h2V3h2zM5 8v4h2v-1H6V8z',
+ food:'M1 1h1v4h1V1h2v4h1V1h1v6H5v8H3V7H1zm12 0h2v14h-2v-5h-3V5h1V3h2z',
+ arrow:'M8 1h2v2h2v2h2v2h2v2h-2v2h-2v2h-2v2H8v-3h2v-2H1V6h9V4H8z',
+ sound:'M0 6h3V4h2V2h3v12H5v-2H3v-2H0zm10-1h2v6h-2zm3-3h1v2h1v8h-1v2h-1z',
+ mute:'M0 6h3V4h2V2h3v12H5v-2H3v-2H0zm10-1h2v2h2V5h2v2h-2v2h2v2h-2V9h-2v2h-2V9h2V7h-2z',
+ settings:'M1 3h2V1h3v2h9v2H6v1H3V5H1zm0 5h9V6h3v2h2v2h-2v1h-3v-1H1zm0 5h4v-2h3v2h7v2H1z'
 }
-type Icon=keyof typeof icons
-function icon(k:Icon){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}"/></svg>`}
+type Icon=keyof typeof pixels
+function icon(k:Icon){
+ return `<svg class="pixelIcon" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="${pixels[k]}"/></svg>`
+}
 const $=(id:string)=>document.getElementById(id)!
 const sign=(n:number)=>Math.round(n).toLocaleString('tr-TR')
 export class UIManager{
@@ -61,6 +68,9 @@ export class UIManager{
  mix=read('mix',[80,80,80]).map(v=>Math.max(0,Math.min(100,v)))
  resetControls(){
    this.g.axis=this.g.speed=0
+   this.g.running=false
+   this.g.pan=0
+   this.scout=undefined
    this.pad=true
    this.keys.clear()
    this.release()
@@ -71,6 +81,7 @@ export class UIManager{
    this.g.go('ORIGIN_SELECT')
  }
  openPage(page:'map'|'journal'){
+   if(page==='map')this.book.mapDistrict=this.g.district
    this.book.page=page
    if(page==='journal')this.book.selected=-1
    this.g.go('PAUSED')
@@ -88,8 +99,22 @@ export class UIManager{
    this.mix[Number(slider.dataset.channel)]=slider.valueAsNumber
    write('mix',this.mix)
  })
+ this.app.addEventListener('wheel',e=>{
+   if(game.state!=='PLAYING'||e.ctrlKey||!e.deltaY)return
+   e.preventDefault()
+   if(performance.now()-this.zoomTime<175)return
+   this.zoomTime=performance.now()
+   this.changeZoom(e.deltaY<0?1:-1)
+ },{passive:false})
  this.app.addEventListener('click',e=>{
  const btn=(e.target as Element).closest('button')
+ if(!btn&&game.state==='PLAYING'&&e.target===this.app&&this.streetPoint){
+   if(this.suppressTap){this.suppressTap=false;return}
+   const x=this.streetPoint(e.clientX/Math.max(1,innerWidth))
+   const door=Math.round(x/12)*12
+   game.walkTo(Math.abs(x-door)<1.3?door:x)
+   return
+ }
  if((e.target as Element).closest('.reply,.answers')&&this.completeLine()){this.lastChoice=performance.now();return}
  if(btn&&!btn.disabled){
  if(this.confirming&&(btn.closest('.answers,.night_event,#actions')||e.detail>1))return
@@ -113,12 +138,21 @@ export class UIManager{
  if(game.state==='MINIGAME'&&['Space','Enter'].includes(e.code)){e.preventDefault();game.tap();return}
  if(e.code==='Space'&&(e.target as Element)?.closest?.('button,summary'))return
  if(game.state==='PLAYING'){
+   if(['Equal','NumpadAdd','Minus','NumpadSubtract','Digit0'].includes(e.code)&&!e.ctrlKey&&!e.metaKey){
+     e.preventDefault()
+     this.changeZoom(e.code==='Digit0'?0:['Equal','NumpadAdd'].includes(e.code)?1:-1)
+     return
+   }
+   if(e.code==='Escape'&&game.walkingTo!==null){game.stopWalking();return}
    if(e.code==='ArrowLeft'||e.code==='ArrowRight')e.preventDefault()
    this.keys.add(e.code)
    this.returnIndex=''
  }
  if(e.code==='Escape'&&this.book.page==='journal'&&this.book.selected>=0&&innerWidth<768){
    this.book.selected=-1;game.revision++;this.sync();return
+ }
+ if(game.state==='PAUSED'&&((e.code==='KeyM'&&this.book.page==='map')||(e.code==='KeyJ'&&this.book.page==='journal'))){
+   game.go('PLAYING');this.sync();return
  }
  if(game.state==='PLAYING' && ['KeyM','KeyJ'].includes(e.code)){
    this.openPage(e.code==='KeyM'?'map':'journal')
@@ -149,14 +183,50 @@ export class UIManager{
  window.addEventListener('blur',()=>{this.resetControls();if(game.state==='PLAYING')game.go('PAUSED')})
  this.app.addEventListener('pointerdown',e=>{
  const target=e.target as Element
+ if(target===this.app&&game.state==='PLAYING'&&e.button===0&&e.isPrimary){
+   this.suppressTap=false
+   this.scout={id:e.pointerId,x:e.clientX,moved:false}
+   this.app.setPointerCapture(e.pointerId)
+ }
  if(target.closest('#stick')){this.pointer=e.pointerId;$('stick').setPointerCapture(e.pointerId);this.drag(e)}
  if(target.closest('#tap')){e.preventDefault();if(!this.confirming)game.tap()}
  })
- this.app.addEventListener('pointermove',e=>this.drag(e))
- for(const k of ['pointerup','pointercancel','lostpointercapture'])this.app.addEventListener(k,e=>{if((e as PointerEvent).pointerId!==this.pointer)return
+ this.app.addEventListener('pointermove',e=>{
+   const drag=this.scout
+   if(drag&&e.pointerId===drag.id){
+     const dx=drag.x-e.clientX
+     if(Math.abs(dx)>7)drag.moved=true
+     if(drag.moved)game.pan=Math.max(-.48,Math.min(.48,dx/Math.max(innerWidth,1)))
+   }else this.drag(e)
+ })
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])this.app.addEventListener(k,e=>{
+   const id=(e as PointerEvent).pointerId
+   if(this.scout?.id===id){
+     this.suppressTap=this.scout.moved
+     this.scout=undefined
+     game.pan=0
+   }
+   if(id!==this.pointer)return
    this.release()
    if(k!=='pointerup')game.speed=game.axis=0})
  this.sync()
+ }
+ streetPoint?:(fraction:number)=>number
+ private zoomTime=-Infinity
+ private scout?:{id:number,x:number,moved:boolean}
+ private suppressTap=false
+ private changeZoom(change:number){
+   const g=this.g
+   g.zoom=change?Math.max(0,Math.min(2,g.zoom+change)):1
+   write('streetZoom',g.zoom)
+   this.updateZoom()
+ }
+ private updateZoom(){
+   const label=$('zoomLabel')
+   if(label)label.textContent=['Uzak','Orta','Yakın'][this.g.zoom]
+   const out=$('zoomOut') as HTMLButtonElement|null,into=$('zoomIn') as HTMLButtonElement|null
+   if(out)out.disabled=this.g.zoom===0
+   if(into)into.disabled=this.g.zoom===2
  }
  release(){this.pointer=-1;this.stick=0;if($('thumb'))$('thumb').style.transform=''}
  drag(e:PointerEvent){
@@ -177,9 +247,14 @@ export class UIManager{
  this.pad=press
  const down=(a:string,b:string)=>+(this.keys.has(a)||this.keys.has(b))
  if(Math.abs(a)<=.16)this.neutral=false
+ g.running=g.state==='PLAYING'&&(!!down('ShiftLeft','ShiftRight')||Math.abs(this.stick)>.92||!!cp?.buttons[1]?.pressed)
  g.axis=g.state!=='PLAYING'?0:this.stick||down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||(!this.neutral&&Math.abs(a)>.16?a:0)
  }
  private padBlocked=false
+ private zoomButton(closer:boolean){
+   const i=this.handlers.push(()=>this.changeZoom(closer?1:-1))-1
+   return `<button id="${closer?'zoomIn':'zoomOut'}" data-i="${i}" aria-label="${closer?'Yakınlaştır':'Uzaklaştır'}">${closer?'+':'−'}</button>`
+ }
  btn(label:string,fn:()=>void,k?:Icon,cls='',reason=''){
  const i=this.handlers.push(fn)-1
  const tooltip=cls==='square'&&/^[\p{L} ]+$/u.test(label)?` title="${label}"`:''
@@ -268,7 +343,12 @@ export class UIManager{
  if(!p){html='';break}
  html=`<aside class="glass stats" aria-label="Karakter durumu"><strong id="place"></strong>${stats.map((n,i)=>`<div style="--bar:${['#ffac60','#74d2fa','#ff8481','#ffc151','#81dbab'][i]}">${icon((['food','water','heart','heat','bolt'] as Icon[])[i])}<span>${n}</span><meter aria-label="${n}" id="m${i}" max="100"></meter><b id="v${i}"></b></div>`).join('')}<small id="status"></small></aside>
  <aside class="corner"><div class="glass clock"><i class="dial" id="dial" aria-hidden="true"></i><strong id="clock"></strong><small><span id="weather"></span> <span id="savedAt" role="status"></span></small></div><div class="row"><div class="glass money">${icon('coin')}<b id="cash"></b></div>${this.btn('Çanta',nav('BAG'),'bag','square')}${this.btn('Yetenekler',nav('SKILLS'),'skill','square')}${this.btn('Mahalle haritası',()=>this.openPage('map'),'map','square')}${this.btn('Görev günlüğü',()=>this.openPage('journal'),'book','square')}${this.sound()}${this.btn('Duraklat',nav('PAUSED'),'pause','square')}</div></aside>
- <div id="saveError" hidden><span role="alert">İlerleme kaydedilemedi.</span>${this.btn('Yeniden dene',()=>g.retrySave())}</div><div id="traffic" aria-hidden="true"></div><div id="route" role="status"></div><div id="stick"><i id="thumb"></i></div><div id="controls"><span><kbd>A</kbd><kbd>D</kbd> Yürü</span><span><kbd>E</kbd> Etkileşim</span><span><kbd>J</kbd> Günlük</span><span><kbd>Esc</kbd> Mola</span></div><div id="actions" aria-live="polite"></div>`;this.actionKey='';this.base=this.handlers.length;break
+ <div id="saveError" hidden><span role="alert">İlerleme kaydedilemedi.</span>${this.btn('Yeniden dene',()=>g.retrySave())}</div><div id="traffic" aria-hidden="true"></div><div id="route" role="status"></div><div id="stick"><i id="thumb"></i></div><div id="zoomControls" aria-label="Kamera mesafesi">
+ ${this.zoomButton(false)}
+ <span id="zoomLabel"></span>
+ ${this.zoomButton(true)}</div>
+ <div id="controls"><span><kbd>A</kbd><kbd>D</kbd> Yürü</span><span><kbd>Shift</kbd> Koş</span><span><kbd>E</kbd> Etkileşim</span><span><kbd>M</kbd> Harita</span><span class="mouseHelp">Tıkla · Yürü / Sürükle · Bak</span></div>
+ <div id="walk" hidden>${this.btn('Dur',()=>g.stopWalking(),'pause')}</div><div id="actions" aria-live="polite"></div>`;this.actionKey='';this.base=this.handlers.length;break
  case 'PAUSED':
  if(this.book.page==='map'){
    this.app.classList.add('atlas')
@@ -281,7 +361,7 @@ export class UIManager{
    break
  }
  if(!p){html=panel('Mola',primary('Devam et',nav('PLAYING'))+this.btn('Ana menü',nav('MENU'),'home'));break}
- html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
+ html=panel('Mola','<small>'+(storageOK?'Son kayıt · Gün '+g.saved.day+' · '+clock(g.saved.time):'Kayıt bekliyor')+'</small>'+goal+primary('Devam et',nav('PLAYING'))+this.viewButton()+this.btn('Kaydet ve ana menüye dön',()=>{if(g.save())g.go('MENU');else g.go('PLAYING')},'home')+'<h3>Sokakta hareket</h3><small>Yürümek için sokağa dokun ya da A ve D tuşlarını kullan. Uzağa bakmak için sürükle. Koşmak için Shift tuşuna basılı tut ya da kolu sonuna kadar it. Haritada bir blok seçerek oraya yürüyebilirsin.</small><h3>Cadde rehberi</h3>'+Array.from({length:BLOCK_COUNT},(_,i)=>'<small>'+(g.zone===i?'◆ ':'')+(i+1)+' · '+buildings[place(i,p.seed)]+' · '+['Varil','Bank','Tamir'][i%3]+'</small>').join(''));break
  case 'BUILDING_MODAL':{
  const local=['door','advice','delivery','cat'].includes(g.panel)
  const title=g.panel==='cat'?'Tekir nerede?':g.panel==='work'?'Tamir Tezgâhı':g.panel==='bench'?'Park Bankı':buildings[g.building]
@@ -303,6 +383,7 @@ export class UIManager{
  html=panel(s==='VICTORY'?'Yeni bir hayat':'Yolun sonu','<p>'+(s==='VICTORY'?'Anahtar ilk dönüşte takıldı. Sonra kapı açıldı. Paltomu astım. '+(p.dog?'Dostum pencerenin altına kıvrıldı. ':'')+'Yıllar sonra ilk kez bir formdaki adres satırını boş bırakmayacağım.':'Gün '+p.day+' · Umudun tükendi. Gece defterin ve yaşadıkların bir sonraki yolculuğa kalacak.')+'</p><p>Kalıcı başlangıç desteği · ₺'+Math.min(50,m.best*5)+(m.wins?' ve bir sıcak çorba':'')+'</p>'+primary('Yeniden başla',nav('ORIGIN_SELECT'))+this.btn('Ana menü',nav('MENU'),'home'),false,false);break
  }
  this.app.innerHTML=html
+ if(s==='PLAYING')this.updateZoom()
  if(s==='SETTINGS'){
   const release=document.querySelector?.<HTMLMetaElement>('meta[name="game-release"]')
   if(release){
@@ -395,6 +476,15 @@ export class UIManager{
  put('place',this.book.name(g.zone)+' · '+(g.zone+1)+'. blok'+(isStop(g.zone)?' · Durak':''))
  put('weather',weather[g.weather])
  put('savedAt',storageOK&&g.saved.seed?'✓ Kaydedildi '+clock(g.saved.time):'')
+ const walk=$('walk')
+ if(walk){
+   walk.hidden=g.walkingTo===null
+   const title=walk.querySelector?.('span')
+   if(title&&g.walkingTo!==null){
+     const label=Math.ceil(Math.abs(g.walkingTo-p.x))+' m · Dur'
+     if(title.textContent!==label)title.textContent=label
+   }
+ }
  put('route',[g.route,g.deliveryRoute].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' • '))
  put('cash','₺'+sign(p.cash))
  put('status',[p.sick?'Hasta':'',g.exposed&&g.weather?'Rüzgâr · '+g.feelsLike+'°C':'',p.stats[3]<25?'Üşüyorsun':'',Math.max(...p.wet)>45?'Islak':'',p.stats[0]>80?'Açsın':''].filter(Boolean).join(' · '))

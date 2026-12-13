@@ -36,6 +36,8 @@ export interface SceneHost {
   offset: number
   building: number
   interpolation:number
+  zoom:number
+  pan:number
   sideView:boolean
   wind:number
   weather: number
@@ -57,6 +59,15 @@ export class Scene25D {
   readonly renderer: THREE.WebGLRenderer
   readonly scene: THREE.Scene
   private cameras=new StreetCamera()
+  private currentCamera:THREE.Camera=this.cameras.perspective
+  worldX(fraction:number){
+    const point=new THREE.Vector3(0,0,.29)
+    point.x=this.camX
+    point.project(this.currentCamera)
+    point.x=fraction*2-1
+    point.unproject(this.currentCamera)
+    return point.x
+  }
   private harbour:Harbour
   private ground:StreetSurface
   private contacts:ContactShadows
@@ -407,13 +418,13 @@ export class Scene25D {
     this.pavementLight.position.set(Math.round((renderX-4.59)/12)*12+4.59,3.76,.95)
     this.shopLight.position.set(zone*12,2.54,-.18)
 
-    const targetX=menu?-5.67-Math.min(.78,this.aspect*.34):renderX+(this.still?0:host.speed*.095)
+    const targetX=menu?-5.67-Math.min(.78,this.aspect*.34):renderX+(this.still?0:host.speed*.095)+host.pan*Math.min(15,this.aspect*6)
     const cut=menu!==this.wasMenu||Math.abs(this.camX-targetX)>9
     this.wasMenu=menu
     if(this.still||dt===0||cut)this.camX=targetX
     else this.camX+=(targetX-this.camX)*(1-Math.exp(-5.1*dt))
     const focus=host.state==='NIGHT_EVENT'||host.state==='BUILDING_MODAL'
-    const camera=this.cameras.frame(this.camX,cut?0:dt,menu,focus,this.still,host.sideView)
+    const camera=this.currentCamera=this.cameras.frame(this.camX,cut?0:dt,menu,focus,this.still,host.sideView,[1.28,1,.84][host.zoom])
     const sun=this.harbour.update(this.still?0:dt,this.camX,menu?1:p.day,menu?1004:p.time,host.wind,weather,menu)
     const fog=this.scene.fog as THREE.FogExp2
     fog.color.copy(sun.horizon)

@@ -14,6 +14,7 @@ import shutil
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 ARCHIVE = ROOT / "son-kurus-web.zip"
+REPORT = ROOT / "release-report.json"
 MANIFEST = "assets/release.json"
 PAGES = {"index.html": ["pixel", "scene25d"], "sokakta-hayatta-kalma.html": ["street3d"]}
 TARGETS = [
@@ -64,17 +65,28 @@ def build_archive(files):
         for name in sorted(files):
             archive.writestr(ZipInfo(name), files[name], compress_type=ZIP_DEFLATED)
     candidate.replace(ARCHIVE)
+    REPORT.unlink(missing_ok=True)
 
 
-def verify(files):
-    from test_api_smoke import ServerCase
+def verify_archive(files):
     with ZipFile(ARCHIVE) as archive:
         if sorted(archive.namelist()) != sorted(files) or any(
             archive.read(name) != data or (DIST / name).read_bytes() != data
             for name, data in files.items()
         ):
             raise ValueError("ZIP ile derleme veya hedefler eşleşmiyor")
-    sha = digest(ARCHIVE.read_bytes())
+    return digest(ARCHIVE.read_bytes())
+
+
+def verify(files):
+    from test_api_smoke import ServerCase
+    REPORT.unlink(missing_ok=True)
+    sha = verify_archive(files)
+    def blocked(step, reason):
+        REPORT.write_bytes(encode(dict(release=json.loads(files[MANIFEST])["id"],
+            packageSha256=sha, archiveMatched=True, targets=TARGETS, pages=PAGES,
+            failedStep=step, reason=reason, verified=False)))
+        sys.exit(reason)
     profile = ROOT / ".npm-local" / ("browser-" + uuid.uuid4().hex)
     profile.mkdir(parents=True)
     chrome = os.environ.get("CHROME_PATH")
@@ -83,9 +95,14 @@ def verify(files):
         shells = sorted(cache.glob("chromium_headless_shell-*/*/chrome-headless-shell.exe"))
         chrome = str(shells[-1]) if shells else r"C:\Program Files\Google\Chrome\Application\chrome.exe"
     chrome = chrome or "chromium"
-    process = subprocess.Popen([chrome, "--headless", "--no-first-run", "--no-default-browser-check",
+    chrome_env = dict(os.environ, CHROME_CRASHPAD_PIPE_NAME="")
+    headless_flag = "--headless" if "headless-shell" in chrome.lower() else "--headless=new"
+    process = subprocess.Popen([chrome, headless_flag,
+        "--disable-crash-reporter", "--disable-breakpad", "--noerrdialogs", "--disable-dev-shm-usage",
+        "--no-first-run", "--no-default-browser-check",
         "--disable-background-networking", "--enable-unsafe-swiftshader", "--remote-debugging-port=0",
-        f"--user-data-dir={profile}", "about:blank"], stderr=None,
+        f"--user-data-dir={profile}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env=chrome_env,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         endpoint = profile / "DevToolsActivePort"
@@ -96,14 +113,21 @@ def verify(files):
                 break
             time.sleep(.1)
         if not endpoint.exists() or not endpoint.read_text().splitlines():
-            raise RuntimeError("Tarayıcı başlatılamadı. CHROME_PATH ayarını kontrol edin.")
+            blocked("chromium", "Tarayıcı bağlantısı kurulamadı. Görünümler doğrulanmadı.")
         port = int(endpoint.read_text().splitlines()[0])
         ServerCase.setUpClass()
         url = "http://%s:%s" % ServerCase.address
-        env = dict(os.environ, PREVIEW_URL=url, CDP_PORT=str(port), PACKAGE_SHA256=sha,
+        report = profile / "report.json"
+        env = dict(os.environ, PREVIEW_URL=url, CDP_PORT=str(port), PACKAGE_SHA256=sha, REPORT_PATH=str(report),
                    MANIFEST_SHA256=digest(files[MANIFEST]))
-        subprocess.run(["node", "tests/release.mjs"], cwd=ROOT, env=env, check=True)
-        subprocess.run(["node", "tests/preview.spec.mjs"], cwd=ROOT, env=env, check=True)
+        for script in ("tests/release.mjs", "tests/preview.spec.mjs"):
+            try:
+                subprocess.run(["node", script], cwd=ROOT, env=env, check=True, timeout=240)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                blocked(script, "Tarayıcı doğrulaması tamamlanamadı. Yayın onaylanmadı.")
+        if verify_archive(files) != sha or package() != files:
+            raise ValueError("Paket test sırasında değişti")
+        report.replace(REPORT)
     finally:
         ServerCase.doClassCleanups()
         if process.poll() is None:

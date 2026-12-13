@@ -11,7 +11,10 @@ test('Canlı önizleme açılır ve kullanıcı girişine yanıt verir', async t
   const { chromium } = createRequire(import.meta.url)('playwright-core')
   const browser = process.env.CDP_PORT
     ? await chromium.connectOverCDP("http://127.0.0.1:" + Number(process.env.CDP_PORT))
-    : await chromium.launch({ executablePath: process.env.CHROME_PATH })
+    : await chromium.launch({
+        executablePath: process.env.CHROME_PATH,
+        args: ['--no-sandbox', '--disable-crash-reporter', '--disable-breakpad', '--noerrdialogs', '--disable-dev-shm-usage'],
+      })
   t.after(() => browser.close())
   for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
     await t.test(`${viewport.width} px`, async check => {

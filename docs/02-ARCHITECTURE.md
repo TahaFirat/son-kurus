@@ -1,124 +1,106 @@
-# 02 · Oyunun güncel teknik mimarisi ve API kontratı
+# Son Kuruş · Teknik mimari ve API sözleşmesi
 
-**Kapsam** · T-03 · 13 Aralık 2026 · Yalnızca belgeleme
+**T-03 · 13 Aralık 2026 · LOCKED · Ana oyun · `1.0.0-c14525889ef95f67`**
 
-## Oyun şu anda hangi parçalardan oluşuyor?
+[Oyun özeti](01-RESEARCH.md) · [Tasarım](03-DESIGN-SPEC.md) · [Doğrulama](04-ROADMAP.md)
 
-Kod haritası, mahalleler ve görevler etrafında kurulan bir sokak oyununa işaret ediyor. Oyuncunun karşısına çıkan içerik için seçim, diyalog ve defter modülleri var. Dünya tarafında sokak, trafik, kalabalık ve hava durumu ayrı bileşenlerle temsil ediliyor. Oyun durumunun yönetimi ile kayıt işlemleri de ayrı dosyalarda yer alıyor.
+Bu belge mevcut kodu tarif eder. Bu teslimde HTTP rotası, kayıt şeması veya çalışma zamanı davranışı değişmedi.
 
-Görüntü tarafında hem piksel sokak bileşenleri hem de bir 2.5D sahne bulunuyor. Giriş dosyasındaki `enable3D()` bir 3B etkinleştirme noktası olduğunu gösteriyor. Hangi görünümün açılışta seçildiği, görünümler arasında oyun sırasında geçiş yapılıp yapılamadığı ve hangi efektlerin etkin olduğu haritadan anlaşılamıyor.
+## Çalışan uygulamanın sınırları
 
-**Kanıt sınırı.** Bu özet, kilitli görev tanımındaki AST sembol haritasına ve yerel varlık listesine dayanır. Dosya ve sembol adları mevcut yapıyı gösterir. Aşağıdaki bağlantılar mimari yorumdur. Önerilen doğrulama kuralları ve bütçeler ölçüm sonucu ya da uygulanmış özellik olarak okunmamalıdır.
-
-## Sistem sınırları
-
-Oklar beklenen veri akışını gösterir. Kesikli oklar, kullanımını ayrıca doğrulamak gereken bağlantılardır. Şema birebir TypeScript içe aktarma grafiği değildir.
+[Kaynak HTML](../index.html), `#stage` sahnesini, `#app` arayüzünü ve `#notice` bildirimini kurar. [Vite](../vite.config.ts) geliştirmede [src/main.ts](../src/main.ts) ve [ui.css](../src/styles/ui.css) dosyalarını işler. Derlenmiş ana sayfa `./assets/game.js` ve adı içerik özetini taşıyan CSS dosyasını yükler. `sokakta-hayatta-kalma.html` ayrı bir derleme girdisidir.
 
 ```mermaid
 flowchart LR
-    Input["Oyuncu girdisi"] --> Main["main.ts · frame / resetInput"]
-    Main --> Core["GameEngine · Action / State"]
-    Data["GameContent / WorldData"] --> Core
-    Core --> UI["UIManager · Dialogue · Notebook"]
-    UI -->|"Seçim"| Core
-    Core <-->|"Kayıt ve geri yükleme"| Save["SaveManager"]
-    Core --> View["Sokak görünümü"]
-    View -.-> Pixel["PixelStreet / PixelScreen"]
-    View -.-> Scene["Scene25D / District"]
-    Main -.->|"enable3D"| Scene
-    Scene -.-> World["Traffic / Crowd / WeatherSystem"]
-    Assets["Yerel GLB ve HDR"] -.-> Studio["AssetLoader / SceneRig"]
-    Studio -.-> Scene
-    Core -.-> Audio["ProceduralAudio / SoundFX"]
-    Core -.-> Debug["DebugBridge · telemetri"]
+    HTML["index.html"] --> Main["main.ts · frame"]
+    Main --> UI["UIManager"]
+    UI -->|"Girdi ve seçim"| G["GameEngine"]
+    G <-->|"run, meta"| S["SaveManager"]
+    S <--> LS["localStorage"]
+    Data["StreetLayout + GameContent"] --> G
+    G --> Life["StreetLife + Traffic"]
+    G -->|"Oyun durumu"| UI
+    UI --> N["Notebook + Dialogue"]
+    G -->|"Durum ve sokak"| P["PixelStreet"]
+    G -->|"Durum ve sokak"| D["Scene25D"]
+    Main -->|"enable3D"| D
+    Main --> A["ProceduralAudio"]
+    Main --> X["window.__GAME_DEBUG__"]
 ```
 
-Bir görev seçimini izlerken ilk bakılacak yerler `Choice`, `Action` ve `State` tipleridir. Seçimin oyun dünyasındaki sonucu ile defterdeki karşılığının aynı durumdan türemesi önerilir. Örneğin defter bir adımı tamamlandı gösterirken sahne hâlâ önceki adımı gösteriyorsa önce durum geçişi, ardından iki görünümün okuduğu veri karşılaştırılmalı.
+Oklar çalışma anındaki veri akışını gösterir. [GameEngine](../src/core/GameEngine.ts) konum, zaman ve etkileşimler için belirleyicidir. Ana haritanın mahalleleri [StreetLayout](../src/data/StreetLayout.ts) içindedir. [GameContent](../src/data/GameContent.ts) işletme, geçmiş, beceri, eşya ve olay dizilerini sağlar. [Notebook](../src/ui/Notebook.ts) üç görev satırını doğrudan oyun durumundan üretir. `WorldData.ts` içindeki diğer mahalle adlarını bu rotaya taşımayın.
 
-## Klasörler ve sorumluluklar
+## Bir karenin sırası
 
-| Konum | Haritada görülen dosyalar | İnceleme konusu |
-|---|---|---|
-| `src/main.ts` | `frame`, `resetInput`, `enable3D` | Kare döngüsü, girdi ve görünüm başlangıcı |
-| `src/core/` | `GameEngine.ts`, `SaveManager.ts` | Oyun durumu, eylemler, kayıt ve geri yükleme |
-| `src/data/` | `GameContent.ts`, `WorldData.ts` | Seçimler, mahalleler, eşyalar ve görev tanımları |
-| `src/ui/` | `UIManager.ts`, `Dialogue.ts`, `Notebook.ts` | Arayüz, portre, konuşma ve defter |
-| `src/graphics/` | `StreetView.ts`, `PixelStreet.ts`, `PixelScreen.ts`, `Scene25D.ts`, `District.ts` | Sokak görünümü, piksel ekranı ve sahne bölümleri |
-| `src/graphics/` | `Traffic.ts`, `WeatherSystem.ts`, `ProceduralTextures.ts`, `HopePostShader.ts` | Trafik, hava, doku üretimi ve görüntü işleme |
-| `src/entities/` | `ActorRig.ts` | Eklem yapısı, aktör ve kalabalık |
-| `src/audio/` | `ProceduralAudio.ts` | Tonlar ve ses üretimi |
-| `src/engine/` | `AssetLoader.ts`, `SceneRig.ts`, `ProceduralTextures.ts`, `SoundFX.ts`, `DebugBridge.ts` | Model yükleme, sahne kurulumu, dokular, ses efektleri ve tanılama |
-| `public/assets/` | `models/*.glb`, `env/studio_small_08_1k.hdr` | Proje envanterinde listelenen yerel varlıklar |
+1. `frame(now)` bir sonraki kareyi planlar. Gizli belgede işlem yapmaz. Geçen süreyi saniyeye çevirir ve 0–0,05 aralığıyla sınırlar. [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame) ekran yenileme sıklığının değişebildiğini ve arka planda çağrıların durabildiğini açıklar.
+2. [UIManager](../src/ui/UIManager.ts) girişleri okur. Ana döngü ses tercihlerini, konuşma durumunu, yağışı ve kaliteyi eşler. `engine.tick(dt)` sonlu pozitif süreleri biriktirir. Simülasyon `1/60` saniyelik adımlar kullanır. Durum değişirse kalan birikim temizlenir.
+3. `PLAYING` içinde elle yön verme otomatik yürüyüşü keser. Motor hedefi, yükü, zemini ve dayanıklılığı hesaba katar. Konum `[-5, 353]` aralığındadır. Normal üst hız 4,6, koşu üst hızı 7,3 birim/sn. Koşu için dayanıklılık 12’nin üzerinde olmalı.
+4. Serbest yürüyüşte `advance(dt/60)` çağrılır. Kesintisiz 60 saniyelik simülasyon bir oyun dakikasıdır. İş, seyahat ve konuşma kendi sürelerini ekler. Trafik adımından ve otobüs eşlemesinden sonra `street.update` yayaları ve kedileri ilerletir. `MINIGAME` kendi sayacını kullanır. Açık sohbet sırasında normal yürüyüş durur.
+5. [ProceduralAudio](../src/audio/ProceduralAudio.ts) trafiği günceller. Etkin sahne çizilir, `ui.update()` görünür metinleri yeniler. Odak kaybı girişi sıfırlar. Sekme gizlenirken `checkpoint()` uygun durumları kaydeder. Sayfa kapanırken sahne ve ses kaynakları bırakılır.
 
-**İki benzer dosyaya dikkat.** `graphics/ProceduralTextures.ts` içinde `Quality`, `paint`, `sign` ve `halo` gibi semboller var. `engine/ProceduralTextures.ts` ise karo ve ahşap dokuları için `createCheckeredTileTexture` ve `createWoodPlankTexture` işlevlerini içeriyor. Bir doku sorununu incelerken dosya adı tek başına yeterli olmaz.
+## Durumlar ve eylem sözleşmesi
 
-Varlık listesinde mutfak ekipmanları, yiyecekler, şefler ve müşteriler de bulunuyor. Bu liste tek başına oynanabilir bir restoran döngüsünü kanıtlamıyor. Benzer şekilde araç ve kedi davranışlarına ilişkin gerçekçilik planı, tamamlanmış özelliklerin envanteri olarak kullanılmamalı.
+| Durum | Giriş ve kalıcılık |
+|---|---|
+| `MENU`, `ORIGIN_SELECT`, `STORIES`, `SETTINGS` | `start(origin)` yalnız 0–3 tamsayılarını kabul eder. `resume()` geçerli kaydı kopyalar. Bu menüler oyun kaydının üstüne yazmaz. |
+| `PLAYING` | `go('PLAYING')` hareketi temizler, bloğu ziyaret edildi olarak işaretler ve kaydeder. Serbest oyunda yaklaşık 10 simülasyon saniyesinde bir otomatik kayıt alınır. |
+| `BUILDING_MODAL` | `panel` bina, yaya, Lale, durak veya başka bir konu seçer. Bir sohbeti açmak tek başına yardım hakkı tüketmez. |
+| `PAUSED`, `BAG`, `SKILLS` | Harita ve günlük `PAUSED` altında `Notebook.page` ile ayrılır. Çanta ve yetenekler ayrı durumlardır. |
+| `MINIGAME` | Müzik `type=0` için 12 sn, onarım `type=9..12` için 8 sn. Aktif denemede süre, isabet ve seri kayda girer. |
+| `NIGHT_EVENT`, `DAY_SUMMARY` | 22.00’de gece seçimi açılır. Barınakta erken dinlenme doğrudan özete gidebilir. Özet saat 23.00, sonraki sabah 06.00. |
+| `GAME_OVER`, `VICTORY` | `finish` meta ilerlemeyi saklar ve aktif yolculuk kaydını kaldırır. |
 
-## Veri modelleri ve şema sınırları
+`Action = [string, () => void, string?]` sırasıyla etiket, işlem ve varsa engel açıklamasıdır. `nearby()` eski konum, nesne, durum veya sürümden kalan çağrıları eler. `choices()` içindeki genel eylem üreticisi engeli ve `revision` değerini denetler. Gece kartlarındaki `Choice = [string, number, number, number, number]` etiket, umut, sıcaklık, para ve evrak değişimlerini taşır. Yaya işlemleri ayrıca kendi panelini ve kişi kimliğini doğrular.
 
-Harita tip adlarını veriyor. Alan adları, zorunluluklar, birleşim tiplerinin üyeleri ve kayıt biçimi görünmüyor. Bu yüzden aşağıdaki tablo kavramsal şemayı ve entegrasyonda sınanacak kuralları verir. Gerçek veri üreten bir istemci için TypeScript tanımları esas alınmalı.
+### Yaya ve ulaşım
 
-| Model ve tanım yeri | Temsil ettiği kavram | Önerilen bütünlük kontrolü |
-|---|---|---|
-| `State`, `Action` · `core/GameEngine.ts` | Oyun anı ve onu değiştiren istek | Geçersiz eylem önceki durumu korumalı. |
-| `Choice` · `data/GameContent.ts` | İçerikte sunulan seçim | Yalnızca o anda sunulan seçim bir kez uygulanmalı. |
-| `NeighborhoodType`, `Neighborhood` · `data/WorldData.ts` | Mahalle sınıfı ve mahalle tanımı | Mahalle referansları tanımlı bir hedefe çözülmeli. |
-| `ItemDefinition` · `data/WorldData.ts` | Eşyanın içerik tanımı | Eşya kullanan bir adımın referansı içerikte bulunmalı. |
-| `Quest`, `QuestStep` · `data/WorldData.ts` | Görev ve görev adımı | Kayıttan dönen ilerleme ilgili görevin geçerli bir adımına veya bitiş durumuna karşılık gelmeli. |
-| `SceneHost`, `Chunk` · `graphics/Scene25D.ts` | Sahne bağlantısı ve dünya bölümü | Bir bölüm kaldırıldığında ona ait geçici sahne kaynakları serbest bırakılmalı. |
-| `VehicleType`, `Vehicle` · `graphics/Traffic.ts` | Araç sınıfı ve araç örneği | Sonlu olmayan konum ve hız değerleri çizime ulaşmamalı. |
-| `GameDebugTelemetry` · `engine/DebugBridge.ts` | Tanılama verisi | Yalnızca açıkça izin verilen ölçümler yayımlanmalı. |
+| Çağrı | Girdi, karar ve etki |
+|---|---|
+| `requestHelp(id?: number)` | Kimlik verilmezse `StreetLife.closest` yardım istenmemiş en yakın uygun yayayı arar. Geçitteki kişi elenir. 3,2 birimden uzakta takip başlar. Takipte mesafe 2’nin altına düşünce aynı kimlikle konuşma açılır. |
+| `askFor(kind: 'money' \| 'food')` | `aid` panelinde, 22.00 öncesinde, aynı kaldırımda ve menzildeki kişi için çalışır. Ret dahil geçerli yanıtta `asked[id]` işaretlenir. Para veya yiyecek en çok bir kez eklenir. |
+| `shareFood()` | `bag[0..2]` içindeki ilk dolu yuvadan bir adet düşer. `shared[id]` işaretlenir. `asked[id]` değişmez. |
+| `askDirections(kind: number)` | `aidDirections` içinde 0–6 tamsayısı bekler. `place(i,seed)` ile eşleşen en yakın blok `target` olur. Tarif, yürüyüşü kendiliğinden başlatmaz. |
+| `finishConversation` | Yanıtı ve sonuç metnini hazırlar, aktif saatle günlüğe yazar, `aidResult` paneline geçer, süreyi ilerletir ve kaydeder. Saat 22.00’ye ulaşırsa geceye geçişi de kontrol et. |
+| `ride(zone: number)` | Haritada veya durak panelinde farklı iki geçerli durak, yeterli para ve 22.00’yi geçmeyen varış gerekir. Ücret ₺6. Süre, bekleme + 4 + blok farkının mutlak değerinin iki katıdır. |
 
-### Kayıt yaşam döngüsü
+Yardım kararı için `ticket = (seed × 37 + day × 61 + id × 73) % 101`. Eşik yiyecekte 64, parada 43. Yağış 5, itibar en fazla 10 ekler. Hızı 1,3’ten yüksek bir yaya 09.00 öncesinde veya 17.00 ile 19.00 arasında acele ediyorsa 17 düşülür. `ticket < eşik` kabul anlamına gelir. Yenileme günlük sayıyı değiştirmez. Saat ve hava eşik üzerinde etkilidir.
 
-Önerilen kabul kuralı, geçersiz bir kaydın oynanabilir durumu bozmamasıdır.
+### Aynı sokağın iki çizim yolu
 
-1. **Okuma.** `read()` çevresinde kayıt yokluğu, okunamayan veri ve erişim hatası ayrı ayrı sınanmalı. Depolama teknolojisi haritada belirtilmemiş.
-2. **Doğrulama.** `restore()` ve `validRun()` incelenirken yapısal denetim ile içerik referanslarının denetimi ayrı ele alınmalı. İşlevlerin çağrı sırası ve mevcut doğrulama kapsamı bilinmiyor.
-3. **Kurtarma.** Geçersiz veri etkin duruma geçirilmemeli. `fresh()` üzerinden yeni başlangıç sunulacaksa kullanıcı karar verene kadar eski kayıt korunmalı.
-4. **Yazma.** `write()` başarısız olduğunda arayüz kaydın başarılı olduğunu göstermemeli. Başarılı yazma sonrası yeniden açılışta konum, zaman ve görev ilerlemesi kayıttan önceki değerlerle karşılaştırılmalı.
+- [Traffic.ts](../src/graphics/Traffic.ts) içindeki `StreetLife` 36 yaya ve 6 kedi barındırır. `Traffic` 9 araçlık havuz kullanır. Yaya verisinde `x, dir, lane, crossing, depth, pace, phase, moving` bulunur. `lift` kedinin sıçrama alanıdır. Oyuncuya yaklaşmak beklemeyi kısaltabilir.
+- [PixelStreet](../src/graphics/PixelStreet.ts) ayak çizgisini `ground + 5 + 4 × lane` üzerinden hesaplar. Geçitte `depth` ile ekranın altına doğru taşır. Sıralama önce ayak çizgisi, eşitlikte kimliktir. Oyuncu `ground + 12` hizasındadır. `walkerAt` görünür diziyi tersten tarar. [PixelScreen](../src/graphics/PixelScreen.ts) WebGL üzerinden de ölçekleme yapabilir.
+- [Scene25D](../src/graphics/Scene25D.ts) dinamik yüklenir. Oyuncu `z=1,97`, yaya kaldırımda `z=0,38 + 0,82 × lane` hizasındadır. Yolda derinlik 9,39’a yaklaşır. `z > 3,52` durumunda kök yüksekliği −0,095 olur. [Resident.pose](../src/graphics/Resident.ts) uzuvları oynatır. [ContactShadows](../src/graphics/ContactShadows.ts) gölge eşiği 3,53 kullanır. Aradaki dar aralık geçit testinde ayrı izlenmeli.
+- Başlangıç tercihi pikseldir. 3B başlatılamazsa veya bağlantı kesilirse oyun piksele döner. `debug.view` ve `debug.projection` ile görünümü ayır. `webglActive` tek başına yeterli değildir. `window.__GAME_DEBUG__.customers` çizilen yaya sayısıdır, tek kişinin görünürlük kanıtı için kimliğini de izlemek gerekir.
 
-## API kontratı ve erişim noktaları
+## Kayıt sözleşmesi
 
-**HTTP API.** Verilen haritada doğrulanmış bir sunucu rotası, HTTP yöntemi, kimlik doğrulama akışı veya JSON istek/yanıt şeması yok. Harici bir istemcinin çağırabileceği belgelenmiş uç nokta sayısı **0**. Bu bulgu, harita dışındaki servisler hakkında hüküm vermez. Yerel varlık yolları statik dosya konumlarıdır.
+[SaveManager](../src/core/SaveManager.ts) tarayıcıdaki `localStorage` alanını `sonkurus.1.` önekiyle kullanır. Farklı portlar ayrı kayıt alanlarıdır. `run.version=3` şema sürümüdür. Paket kimliğinden bağımsızdır.
 
-**Uygulama içi yüzey.** Aşağıdaki adlar kodda ilgili davranışı bulmaya yarar. Parantezler işlev adını belirtir, parametre sayısını göstermez. Sembollerin dışa aktarım durumu ve dönüş tipleri haritadan çıkarılamaz.
+| Anahtar veya alan | Yorum |
+|---|---|
+| `run`, `backup` | Oyun anı ve başarılı yazımda tutulmaya çalışılan aynı anın kopyası. Yedek bir önceki günü garanti etmez. |
+| `meta`, `notebook` | En iyi gün, zaferler, açılan hikâyeler, ses ve kalite tercihleri ile ayrı defter başlangıç değerleri. |
+| `pixelMode`, `sideView`, `streetZoom`, `mix` | Görünüm, kamera, yakınlık ve ses kanalları. |
+| `seed`, `origin`, `day`, `time`, `x` | Başlangıç değeri 1–99999. Süre dakika cinsinden, aktif günde 360–1320. Özet 1380. |
+| `stats`, `bag`, `xp`, `relationships` | Beş ihtiyaç, 16 eşya, dört beceri ve yedi işletme türünün güveni. Dizi sırası içerik indekslerine bağlıdır. |
+| `catDecision`, `delivery` | Tekir için 0 bekliyor, 1 durak, 2 kapı. Paket için −1 alınmadı, 0–6 kaynak işletme türü, −2 teslim edildi. |
+| `visited`, `discovered`, `target` | 30 blok, 6 mahalle ve −1 veya 0–29 hedefi. UI blok numarasını bir artırarak gösterir. |
+| `asked`, `shared`, `journal` | İki ayrı 36 kişilik günlük dizi ve sekiz satırlık olay geçmişi. Sabah temizlenir. |
 
-| İhtiyaç | İlgili semboller | Entegrasyon kontrolü |
-|---|---|---|
-| Oyun döngüsünü izleme | `main.ts` → `frame()`, `resetInput()`, `enable3D()` | Odak kaybı sonrası basılı kalan girdi ve ikinci kare döngüsü oluşmasını sınayın. |
-| Durumu yorumlama | `GameEngine`, `place()`, `clock()`, `fresh()`, `validRun()` | Yeni başlangıç ve geri yükleme sonrasında konum ile saat gösterimini karşılaştırın. |
-| Kaydı yönetme | `SaveManager.ts` → `read()`, `restore()`, `write()` | Bozuk veri ve yazma hatasında son geçerli kaydı koruyun. |
-| Konuşmayı gösterme | `portrait()`, `dialogue()`, `Notebook`, `UIManager` | Hızlı çift seçimle aynı görev adımının iki kez ilerlemediğini sınayın. |
-| Sahne ve model hazırlama | `createStudioSceneRig()`, `loadStudioModel()`, `prepareShadowsAndNormalize()` | Ölçek, gölge ve yükleme hatalarını ayrı değerlendirin. |
-| Eksik modeli izleme | `buildStylizedFallbackProp()`, `getLoadedGlbModelCount()` | Yedek nesne ile gerçekten yüklenen GLB sayısını birbirinden ayırın. |
-| Tanılama | `publishGameDebugState()`, `GameDebugTelemetry` | Yayın hedefini ve izin verilen alanları doğrulayın. |
+`read` 262.144 karakteri aşan veriyi yüklemez. Şablon alanlarını, dizileri, sonlu sayıları ve metinleri denetler. Eski kayıtlarda eksik yardım alanlarını tamamlar. Desteklenen 7 ve 14 blokluk geçmişleri genişletir. `validRun` ayrıca konumu, süreyi, sayaçları ve mini oyun tutarlılığını sınar. Okunamayan kayıtta ana menüden yeniden okuma ve geçerliyse yedeği yükleme seçenekleri vardır. Başarısız yazım bellekte bekler. `retryWrites()` tekrar dener. Sekme kapandıktan sonra bellek kuyruğunun kalıcılığı yoktur.
 
-## Performans bütçeleri
+`resume()` kayıtlı oyuncuyu kopyalayıp `StreetLife` ve `Traffic` nesnelerini yeniden oluşturur. Durum önceliği gün özeti, gece, mini oyun, ardından serbest oyundur. Yaya koordinatı, yürüyüş hedefinin takibi ve açık konuşma paneli yeniden kurulmaz. Haritadaki `p.target` kalır.
 
-Aşağıdaki sayılar önerilen ilk kabul eşikleridir. Mevcut sürüm için profil sonucu bulunmuyor. Her ölçümde cihaz, tarayıcı, ekran çözünürlüğü, piksel oranı ve etkin görünüm kaydedilmeli.
+## HTTP ve dağıtım
 
-| Ölçüm | Hedef | Deney |
-|---|---:|---|
-| Masaüstü kare aralığı, 1920 × 1080 | p95 ≤ 16,7 ms | Isınma sonrası yoğun trafikte 60 saniye yürüyüş |
-| Mobil kare aralığı, 390 × 844 | p95 ≤ 33,3 ms | Aynı rota ve benzer trafik yoğunluğu |
-| Seçimden ilk görünür geri bildirime süre | p95 ≤ 100 ms | Diyalog ve defterde toplam en az 50 etkileşim |
-| Oynanışta ana iş parçacığını 50 ms üzerinde tutan görev | 60 saniyede 0 | Bölge geçişi ve kayıt sırasında performans izi |
-| Sahne kaynaklarının kalıcı artışı | Isınma sonrasına göre ≤ %5 | Aynı bölgeye 10 gidiş dönüş sonrası canlı doku ve geometri sayılarını ayrı karşılaştırma |
+[app.py](../app.py) yalnız `127.0.0.1` üzerinde dinler. `PORT` varsayılanı 8000’dir. Oyun kaydı için sunucuya yazma rotası yoktur.
 
-p95, örneklerin yüzde 95'inin altında veya eşit kaldığı değerdir. Piksel ve 2.5D yolları ayrı çalıştırılabiliyorsa sonuçları ayrı raporlayın. Kare süresi aşımında önce ana iş parçacığı ile GPU yükünü ayırın. Bölge geçişinde sıçrama varsa doku üretimini ve model hazırlığını, sürekli düşüş varsa görünür araç ve aktör sayısını inceleyin.
+| Yöntem ve yol | Beklenen yanıt |
+|---|---|
+| `GET /api/health` | `200` · `application/json; charset=utf-8` · `{"ok":true}`. Sayfanın hazır olduğunu ayrıca sınayın. |
+| `GET` veya `HEAD` ile `/`, `/index.html`, `/sokakta-hayatta-kalma.html` | `dist` içinden HTML. Giriş eksik veya boşsa `503 BUILD_REQUIRED`. |
+| `/assets/*` ve `/public/*` | İlki sırayla `dist/assets` ve `public/assets` içinde arar. İkincisi `public` kökünü kullanır. JS, CSS, GLB ve HDR için sırasıyla `application/javascript`, `text/css`, `model/gltf-binary` ve `image/vnd.radiance` döner. |
+| `POST /api/health` | `405 METHOD_NOT_ALLOWED` ve `Allow: GET`. |
+| `GET /api/missing` | `404` · `{"error":{"code":"NOT_FOUND","message":"Kaynak bulunamadı."}}` |
 
-## Güvenlik bütçeleri
-
-Bu eşikler önerilen yayın koşullarıdır. Uygulanmış korumalar hakkında denetim sonucu yoktur.
-
-| Sınır | İzin verilen ihlal | Doğrulama |
-|---|---:|---|
-| Girdi ve kayıt | 0 geçersiz durum geçişi | Bilinmeyen eylem, bozuk kayıt ve geçersiz görev referansı deneyin. |
-| Varlık yolu | 0 izinli kök dışı erişim | Model anahtarını sabit envanterden çözün. Üst dizin, kodlanmış ayraç, mutlak yol ve dış URL girişlerini yükleme öncesi reddedin. |
-| Diyalog ve defter | 0 çalıştırılabilir kullanıcı içeriği | Dışarıdan gelen metinleri düz metin olarak gösterin. İşaretleme içeren girdinin çalışmadığını sınayın. |
-| Hata ve telemetri | 0 gizli anahtar, ham kayıt veya çağrı yığını sızıntısı | Yükleme ve kayıt hatalarında kullanıcı mesajını ve tanılama çıktısını inceleyin. |
-
-## Başka bir ekibe aktarırken
-
-Oyunu mahalleler, görevler, diyaloglar ve sokak simülasyonu üzerinden anlatın. Mevcut teknik dayanak, istemci tarafındaki oyun ve görüntüleme modülleridir. Oynanabilir bölüm sayısı, varsayılan görüntü modu, kayıtların nerede saklandığı ve gerçek cihaz performansı için çalışma zamanı doğrulaması gerekir. Yeni bir entegrasyona başlamadan önce özellikle `State`, `Action`, `Choice` ve kayıt biçiminin gerçek tanımlarını eşleştirin.
+Hata yanıtlarında `no-store` ve `nosniff` kullanılır. Diğer tanımlı kodlar `422 INVALID_REQUEST` ve `500 INTERNAL_ERROR`. Test kayıtlarına ham depolama içeriği veya hata yığını eklemeyin. Vite önizlemesi sağlık rotasını taklit eder. Statik dosya ve hata testlerini [gerçek ASGI uygulamasında](../test_api_smoke.py) çalıştırın.

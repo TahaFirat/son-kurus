@@ -1,94 +1,121 @@
-# 04 · Uygulama yol haritası ve test planı
+# Son Kuruş · Uygulama yol haritası ve test planı
 
-## Oyunun bugünkü hali
+**T-05 · 13 Aralık 2026 · Yerel inceleme · `1.0.0-c14525889ef95f67`**
 
-Repo haritası, mahalleler ve sokaklar etrafında kurulan, diyalog ve seçim içeren bir oyuna işaret ediyor. Oyuncunun deneyimini anlamak için ilk olarak şu kısa akışı incelemek gerekiyor. Bir konuma gir, bir etkileşim bul, seçim yap, sonucunu kontrol et ve oyunu yeniden aç. Bu akış, oyuncunun dünyada ne yapabildiğini ve hangi kararlarının kalıcı olduğunu gösterecek.
+[Araştırma](01-RESEARCH.md) · [Motor ve API](02-ARCHITECTURE.md) · [Tasarım kararları](03-DESIGN-SPEC.md)
 
-**Kanıt sınırı** — Bu belge kilitli sözleşmeye, AST repo haritasına ve ekip devir notlarına dayanır. Oyun çalıştırılmadı. Semboller, ilgili kodun bulunduğunu gösterir. Hangi özelliklerin oyuncuya açık olduğu, birbirine nasıl bağlandığı ve hangi platformlarda çalıştığı henüz doğrulanmadı.
+**Karar** · Önce yan yana geçişleri görüntü üzerinde doğrula ve aynı noktada birbiriyle yarışan eylemleri düzelt. Mevcut testler kayıt, konuşma ve ulaşım için dayanak sağlıyor. Bu belge çalışmasında kaynak kod, derlenmiş paket ve yayın durumu değişmedi.
 
-| Alan | Haritada görülen yapı | İlk oynanışta yanıtlanacak soru |
+## Kanıt defteri
+
+| İnceleme | Sonuç | Kapsam |
 |---|---|---|
-| Dünya ve ilerleme | `WorldData` içinde mahalle, görev, görev adımı ve eşya tanımları, `GameEngine` içinde `place()` ve `clock()` | Başlangıç konumu neresi? Konum, zaman veya görev hangi eylemle değişiyor? |
-| Kararlar ve arayüz | `GameContent.Choice`, `Dialogue`, `Notebook`, `UIManager` | Oyuncu kararının sonucunu nerede görüyor? Defter neyi hatırlatıyor? |
-| Oturum | `fresh()`, `validRun()`, `SaveManager` içinde `read()`, `write()`, `restore()` | Kayıt ne zaman oluşuyor? Geri dönünce hangi bilgiler korunuyor? |
-| Görüntü ve hareket | `PixelStreet`, `PixelScreen`, `Scene25D`, `enable3D()`, `resetInput()`, `frame()` | İlk açılan görünüm hangisi? Görünüm değişimi oyuncuya açık mı? |
-| Sokak atmosferi | `Traffic`, `Crowd`, `WeatherSystem`, `ProceduralAudio` | Aynı sokakta hangi görsel ve işitsel olaylar gerçekten tetikleniyor? |
+| `npm test` · Node 24.23.0 | Geçti | [40 motor testi](../tests/core/engine.test.mjs), [5 veri ve varlık testi](../tests/content/world_data.spec.mjs), [genel kontroller](../tests/smoke.mjs) ve [T01–T06](../tests/roadmap.mjs). Bu çalıştırmada 18 günlük otomatik deneme 100/100 sonuç verdi. Bu sayı gerçek oyuncu başarısını ölçmez. |
+| `python -B -m unittest test_api_smoke test_static_assets` | 9 test geçti | [HTTP hata ve sağlık yanıtları](../test_api_smoke.py) ile [statik dosyalar](../test_static_assets.py). |
+| Canlı oyun · AgentRelay · 619 × 550 | Kısmen doğrulandı | Temiz başlangıç, Tekir’in yerini söyleme, yardım reddi, yenileme, günlük, sefer, kamera seçimi ve tarifle barınağa yürüyüş. İncelenen anlarda tarayıcı tanılamasında hata kaydı yoktu. |
+| Yakın geçiş deneyi | Üç hızda aynı sonuç | 30, 60 ve 120 kare/sn girişlerinde 24’er yan yana geçiş. Geçit dışındaki yakın örneklerde şerit ve derinlik değişimi sıfır. Aşağıdaki yöntem yalnızca simülasyon verisini sınar. |
+| Çizim ve gerçek cihazlar | Açık | Ekran görüntüsü aracı çekim bilgisi döndürdü. Görüntü pikselleri incelenemedi. Ayak teması, anlık kaybolma, fiziksel dokunma, ses kalitesi ve cihaz performansı onaylanmadı. |
 
-Ekipteki gerçekçilik planında geçen eklemli kedi hareketleri, ayrıntılı araç sesleri ve fizik iyileştirmeleri gelecek çalışma adaylarıdır. Stüdyo envanterindeki mutfak modelleri de tek başına yemek yapma mekaniğini kanıtlamaz. İlk incelemede yalnızca erişilebilen içerik güncel özellik listesine alınır.
+[İlk oturum](F0-ILK-OTURUM.md) ve [yayın notu](F3-YAYIN.md) daha eski paket kimlikleri taşıyor. Eski bir prova yeni paketin onayı olarak kullanılamaz.
 
-## Fazlar ve kabul kriterleri
+## Sıradaki işler
 
-Bu teslim yalnızca belgedir. Aşağıdaki fazlar, bir sonraki uygulama ve doğrulama çalışması için önerilen sırayı gösterir. Süre tahmini için önce F0 bulguları gerekir.
+| Öncelik | Kapsam ve dosya | Tamamlanma ölçütü |
+|---|---|---|
+| 1 · Hareket | [Traffic](../src/graphics/Traffic.ts), [PixelStreet](../src/graphics/PixelStreet.ts), [Scene25D](../src/graphics/Scene25D.ts), [Resident](../src/graphics/Resident.ts) | T13 ve T14’te aynı yaya yaklaşmadan ayrılışa kadar izlenir. Geçit dışında sebepsiz dikey sıçrama, kimlik değişimi veya kayıp kare bulunmaz. |
+| 1 · Eylem erişimi | [GameEngine](../src/core/GameEngine.ts) içindeki `site`, `nearby`, `requestHelp` ile [UIManager](../src/ui/UIManager.ts) içindeki `#actions` ve `#ask` | T15 ve T16 geçer. Lale ve seferler aynı noktada erişilir. Aynı kişiye yol sormak için ikinci yardım hakkı verilmez. |
+| 1 · İşlem sonucu | `finishConversation`, `choices`, [Dialogue](../src/ui/Dialogue.ts), [Notebook](../src/ui/Notebook.ts) | T17 ve T18 geçer. Son dakika işleminin süresi ve sonucu açıkça görünür. Yenilemede ikinci kazanç yoktur. |
+| 2 · Ekran ve ses | [ui.css](../src/styles/ui.css), `UIManager`, [ProceduralAudio](../src/audio/ProceduralAudio.ts) | T06–T10 üç görünümde tekrarlanır. En uzun satır, kayıt uyarısı, hareket azaltma ve ses kapalı akış için sonuç kaydedilir. |
+| 3 · Günlük hayat | Barınak, fırın ve geri dönüş önerisini mevcut saat ve işletme güveniyle bağla. | T19’da oyuncu vardiya sonunu, yola ne zaman çıkacağını ve kapı şartını önceden anlayabilir. T01–T06 tekrar geçer. |
+| 4 · Yayın | [Paketleme](../release.py), [önizleme](../release_preview.py), [geri dönüş](../rollback.py) | T11–T12 güncel paketle tamamlanır. Aşağıdaki yayın kontrolü aynı sürüm kimliğiyle kaydedilir. |
 
-```mermaid
-flowchart TD
-    A["F0 · Mevcut sürümü gözle"] --> B["F1 · Oynanış ve kayıt"]
-    B --> C["F2 · Görüntü, ses ve giriş"]
-    C --> D["F3 · Sürüm adayını doğrula"]
-    D --> E{"Yayın ölçütleri sağlandı mı?"}
-    E -->|Hayır| F["Kusuru düzelt ve ilgili testi yinele"]
-    F --> D
-    E -->|Evet| G["Kademeli yayın ve izleme"]
-    G --> H{"Kritik gerileme var mı?"}
-    H -->|Evet| I["Yayını durdur ve geri dön"]
-    H -->|Hayır| J["Dağıtımı tamamla"]
+## Yeniden üretilebilen bulgular
+
+### Durakta Lale otobüs eylemini kapatıyor · T15
+
+1. İskele’de Lale’ye Tekir’in durakta olduğunu söyle. `catDecision=1` olmalı.
+2. İlk blokta en sola, `x=-5` konumuna git. E ile sunulan eylemi kaydet.
+3. Aynı konumda M ile 4. bloğa giden otobüsü dene. İkinci denemede Lale’ye yerini söylemeden aynı adımları tekrarla.
+
+Motor deneyinde `catDecision=0` ve `2` için “Otobüs seferleri”, `1` için yalnız “Lale ile konuş” çıktı. Üç durumda da haritadan `ride(3)` çalıştı. Saat 06.00’dan 06.10’a, bakiye ₺60’tan ₺54’e geldi. **Geçici çözüm** olarak ilk blokta M ile haritayı açıp “Bin” seçilebilir. Düzeltilmiş akışta iki eylem tek bir durak panelinde yer almalı.
+
+### Yardım istenmiş kişi klavyeyle yeniden seçilemiyor · T16
+
+Tamirciyle başlangıçta `seed=2` ve `id=0` kullan. Yiyecek isteyince ekmek gelir ve saat 06.02 olur. Sokağa dönünce `helper` aynı kişiyi atlar. Doğrudan `requestHelp(0)` çağrısı ise sohbeti açar ve `shareFood()` başarılı olur. Aynı başlangıçta `seed=1` ile ret dalını sına. Her iki dalda da yardım hakkı kullanılmıştır. Sorun, paylaşım ve tarif seçeneklerine yeniden ulaşma yolundadır.
+
+### Gece sınırı ve paket saatleri · T17–T18
+
+Dakikayı doğrudan ayarlayan motor deneylerinde `seed=2` ve `event=4` kullanıldı. Böylece önceki saatlerin rastlantısal olayları ölçüme karışmadı. Her satıra ayrı başlangıçla girildi.
+
+| Başlangıç | Denenen işlem | Mevcut sonuç |
+|---|---|---|
+| 21.44 / 21.45 | Beş dakikalık paket alımı | İlkinde 21.49’da bitti. İkincisi “Bugün artık çok geç” gerekçesiyle engellendi. |
+| 21.50 / 21.51 | Doğru kapıda ₺65 teslim ödülü, aynı işlem iki kez çağrıldı | İlkinde ₺60 → ₺125, `delivery=-2` ve tek gece geçişi. İkincisinde ₺60 korundu ve işlem engellendi. |
+| 21.57 | Sevgi’den yiyecek iste | 21.59’da bir ekmek ve sohbet sonucu görüldü. |
+| 21.58 / 21.59 | Aynı iki dakikalık istek | İki durumda da bir ekmek ve günlük kaydı oluştu. Durum doğrudan `NIGHT_EVENT` oldu. İkinci denemede saat yalnız bir dakika ilerledi. |
+
+**Önerilen karar** · Tam süresi güne sığmayan işlemi başlamadan engelle. Tam 22.00’de biten işlem için gece seçiminin üstünde sonuç özeti göster. Tamamlanmış işlemi aynı karede gelen ikinci onayla tekrar çalıştırma. Bu davranış henüz uygulanmadı.
+
+## Hareket deneyini tekrarlama
+
+[Motor testindeki](../tests/core/engine.test.mjs) bellek içi depolamayı ve modül çözümlemesini kullan. Her giriş hızı için depoyu boşalt. Yeni bir `GameEngine` oluştur, `start(0)` çağır, `p.seed=2` yap, kaydet ve `traffic` alanına `new Traffic(() => 0.5)` ata. Trafik kendi rastgele sayı üreticisini kullandığından yalnız oyun başlangıç değerini sabitlemek yeterli değildir.
+
+1. 60 simülasyon saniyesi boyunca `tick(1/fps)` çağır. İlk 10 saniye sağa, sonra sola koş. Her 10 saniyede yön değiştir. Her kare `running=true` ver.
+2. Her çağrıdan önce oyuncunun `x` değerini ve yaya alanlarını kopyala. Aynı `id` için önceki ve sonraki karede `crossing=0` ve son mesafe 1,3 birimden küçükse örneği incele.
+3. İki karenin işaretli yaya-oyuncu mesafelerinin çarpımı negatifse bir geçiş say. Uygun yakın örneklerde `lane` veya `depth` değişirse ayrı sayaç artır. Geçit başlangıçlarını `crossing` sıfırdan pozitif değere geçtiğinde say.
+
+| Giriş hızı | Yakın geçiş | Geçide giriş | Yakında şerit veya derinlik değişimi | Son x | Oyun dakikası |
+|---|---:|---:|---:|---:|---:|
+| 30 kare/sn | 24 | 12 | 0 | 18,8614 | 361 |
+| 60 kare/sn | 24 | 12 | 0 | 18,8614 | 361 |
+| 120 kare/sn | 24 | 12 | 0 | 18,8614 | 361 |
+
+**Ayrı geometri deneyi.** `Resident(2)` için kök yükseklik 0, zaman 0 ve şemsiye kapalıyken tam bir adımı 120 eşit fazda örnekle. `pose` ve `updateMatrixWorld(true)` sonrasında iki alt bacak ağının tüm köşelerini dünya uzayına çevir. Her fazın en küçük Y değeri, hareketsiz durumda yaklaşık −0,011, 0,68 adım genliğinde −0,065 ile −0,030 arasındaydı. Bu örnekte en alttaki nokta kök düzleminin altında kaldı. Yüzey, kamera ve gölge hesaba katılmadan oyuncunun gördüğü hatanın nedeni belirlenemez.
+
+**Canlı takip.** Aynı kişinin yaklaşma, üst üste gelme ve ayrılma anlarını AgentRelay ile karşılaştır. Konum ve şerit sabitken yalnız ayaklar sıçrıyorsa poz ve çizim sırasını izle. Bütün sokak birlikte kayıyorsa kamera ve ölçeklemeyi incele. Kişi görünür listeden düşüyorsa kamera sınırını kontrol et. Kişi listede kalıyorsa oyuncu, şemsiye, araç ve ekran panelinin örtmesini ayrı ayrı dene.
+
+## Kabul testleri
+
+T01–T06 kimlikleri mevcut otomasyonla uyumludur. T13–T19 ek kabul senaryolarıdır. Bu satırlar tek başına otomasyon veya başarı kaydı oluşturmaz.
+
+| Kimlik | Deneme | Beklenen sonuç |
+|---|---|---|
+| T01 | İki boş profilde ilk kapıya git. | Lale iki yanıt sunar. Yeni profilde başkasının ilerlemesi yoktur. |
+| T02 | Metin akarken ve bittikten sonra çift onay ver. | Tek karar ve tek günlük satırı. Sonraki panel yanlışlıkla atlanmaz. |
+| T03 | İki ayrı profilde Tekir’in yerini söyle ve sakla. | İlk dalda Lale durakta, ikinci dalda kapıda. Not ve ikinci konuşma eşleşir. |
+| T04 | Karar, yardım ve tarif sonrasında yenile. | Konum, günlük, çanta, hedef ve haklar korunur. Açık konuşma ve hareket yeniden başlamaz. |
+| T05 | Kopya kayıtta eksik alan, geçersiz değer ve yazma hatası dene. | Menü kurtarma sunar. Hatalı yazımda başarı gösterilmez. Tekrar deneme son ilerlemeyi korur. |
+| T06 | Hareket ederken odağı kaybet, dokunmayı iptal et, geri dön. | Hareket ekseni sıfırlanır. Yeni giriş olmadan yürüyüş sürmez. |
+| T07 | Piksel, 3B perspektif ve 3B yan kamera arasında geç. | Konum, hedef, saat ve seçilen kişinin kimliği korunur. Eski sahne geride kalmaz. |
+| T08 | 390 × 844, 619 × 550, 844 × 390, 1366 × 768 ve 1920 × 1080’de en uzun paneli aç. | Son seçenek, geri dönüş ve kayıt uyarısı erişilebilir. Yatay taşma veya çakışan hedef yoktur. |
+| T09 | Müzik, ortam, konuşma, geri bildirim ve genel sesi ayrı dene. Üç kez sekme değiştir. | Sesler katlanmaz. Sessizde trafik yönü ve işlem sonucu okunabilir. |
+| T10 | 15 sn ısınma sonrası aynı yoğun rotada üç kez 60 sn ölç. | Aşağıdaki performans hedeflerini görünüm ve cihaz başına raporla. |
+| T11 | İzole paket önizlemesinde `trashcan` model yüklemesini kesip geri getir. | Yedek çizimle oyun sürer. Sonraki başarılı yüklemede kayıt korunur. |
+| T12 | Önceki paket → aday → önceki paket sırasını kayıt kopyasıyla dene. | İki Tekir dalı, çanta ve eski kayıtlar okunur. Uyumsuzlukta yazma yapmadan geri dönülür. |
+| T13 | Her iki yönde, yürüyüş ve koşuda, kuru ve yağışlı havada bir yayanın yanından geç. | Kaldırımda ani yükselme, kimlik değişimi veya örtülme sonrası kaybolma yoktur. |
+| T14 | Geçitte araç yaklaşırken ve cadde ucunda yaya dönerken izle. | Temas gölgesi doğru zeminde kalır. Geçitte konuşma açılmaz. Aynı yöndeki yayalar aralarını korur. |
+| T15 | Üç Tekir durumunda ilk durakta E, dokunma ve haritayı dene. | Lale ve sefer erişimi çakışmaz. İptalde kesinti olmaz. Bilet yalnız bir kez düşer. |
+| T16 | Ret ve kabulden sonra aynı kişiyi H ile yeniden seç. | İkinci istek kapalı, tarif açık. Paylaşım bir öğün tüketir. Yeni sabah iki hak yenilenir. |
+| T17 | Paketi son geçerli dakikada ve bir dakika sonra almayı ve teslim etmeyi dene. | Süre ve engel açıklaması doğru. Ödül ve güven yalnız bir kez işlenir. |
+| T18 | 21.57, 21.58 ve 21.59’da iki dakikalık isteği tekrarla. | Önerilen kuralda 21.59 engellenir. 21.58 sonucu gecede görünür. Kayıt dönüşünde çoğalma olmaz. |
+| T19 | Sabah barınakta iş sor, çalış, akşam geri dön. | Tahmini varış ve kapı şartları yola çıkmadan anlaşılır. Vazgeçme etkin hedefi bozmaz. |
+
+## Çalıştırma ve yayın kontrolü
+
+Aşağıdaki komutları proje kökünde, mevcut FastAPI önizlemesi açıkken kullan. Testler tarayıcı başlatmaz.
+
+```powershell
+$env:PREVIEW_URL = 'http://127.0.0.1:8000'
+npm.cmd test
+python -B -m unittest test_api_smoke test_static_assets
 ```
 
-| Faz | Sorumlu ve yapılacak iş | Çıkış ölçütü |
-|---|---|---|
-| F0 · Mevcut durum | QA ve tasarım, temiz profilde ilk ekranı, kontrolleri, erişilebilir ilk etkileşimi ve kayıt anını belgeler. | Aynı sürümde ikinci kişi kayıtlı adımlarla aynı etkileşime ulaşır. Görülemeyen özellikler ve engeller ayrı listelenir. |
-| F1 · Oyun mantığı | Oyun mantığı ekibi bir seçimin önceki ve sonraki durumunu karşılaştırır. Geçerli ve bozuk kayıtlarla geri yüklemeyi sınar. | T01–T05 geçer. Yeniden açılışta doğrulanmış kalıcı alanlar eşleşir. Tek seçim iki kez uygulanmaz. |
-| F2 · Sunum | Grafik, ses ve arayüz ekibi F0 rotasını desteklenen görünümlerde ve ekran boyutlarında tekrarlar. | T06–T10 kapsamındaki geçerli senaryolar geçer. Giriş takılması, erişilemeyen zorunlu kontrol veya ilerlemeyi engelleyen görüntü kaybı kalmaz. |
-| F3 · Yayın | Sürüm sorumlusu dağıtılacak paketi önizleme ortamında kurar, önceki sürümden yükseltmeyi ve geri dönüşü dener. | T11–T12 geçer. Yayın kontrol listesi tamamlanır ve geri dönüş için uyumlu sürüm belirlenir. |
+Sonraki kaynak değişikliğinde önce `npm run build` ile [paket komutunu](../package.json) çalıştır. Üretilen sürüm ile açılan sayfadaki `game-release` değerini eşleştir. Görsel doğrulamada yalnız AgentRelay kullan. `browser_navigate` ve `browser_snapshot` ile doğru sayfa ve durumu kontrol et. `browser_screenshot` ile görüntüyü incele. `browser_diagnostics` ile istisnaları ve başarısız istekleri denetle.
 
-**Kapsam kararı** — F0'da bir özellik görünmüyorsa önce sürüm hedefi kontrol edilir. Hedeflenen ancak açılamayan özellik engel olarak kaydedilir. Kapsam dışı özellik için gerekçe yazılır. Çalıştırılmamış bir test başarılı sayılmaz.
+**Performans hedefleri** · Her tur için kare aralıklarının 95. yüzdeliğini al. Üç sonucun ortancasını raporla. Masaüstünde 16,7 ms, mobilde 33,3 ms başlangıç hedefi kullan. En az 50 etkileşimde ilk geri bildirim için 95. yüzdelik 100 ms altında olsun. On gidiş dönüşten sonra canlı doku ve geometri sayısının sürekli artmadığını kontrol et. Bunlar ölçülmüş sonuçlar değildir.
 
-## Tekrarlanabilir test düzeni
-
-1. Sürüm kimliğini, cihazı, işletim sistemini, tarayıcı sürümünü, ekran ölçüsünü ve etkin görünümü kaydet. Gerçek oyuncu kayıtlarını korumak için ayrı test profili kullan.
-2. Temiz oturumda ilk erişilebilir seçim ekranına git. Kontrol adlarını, ekran metnini ve izlenen yolu aynen kaydet. Bu yolu sonraki testlerde sabit tut.
-3. Seçimden önce **A**, seçimden ve doğrulanmış kayıt anından sonra **B**, yeniden açılışta **C** gözlemini al. Görülebilen konum, görev adımı, eşya, diyalog ve defter bilgilerini karşılaştır. Kendiliğinden ilerleyen saat ve rastgele çevre olaylarını ayrı değerlendir.
-4. A ile B arasındaki beklenen değişimi oyun metni veya onaylanmış davranış tanımından belirle. B ile C arasında yalnızca kalıcı olması beklenen alanları karşılaştır. Beklenti belirsizse sonucu incelemeye bırak.
-
-### Mantık ve kayıt
-
-| Kimlik | Uygulama | Beklenen sonuç |
-|---|---|---|
-| T01 | Kayıtsız profilde başlat, F0 rotasını iki temiz oturumda tekrarla. | Başlangıç ekranı kullanılabilir. Önceki denemeden ilerleme taşınmaz. |
-| T02 | A durumundan tek seçim yap. Aynı noktada hızlı çift tıklama veya art arda onay ile yeniden dene. | Bir kararın etkisi bir kez uygulanır. İkinci giriş sonraki ekranı istemeden geçmez. |
-| T03 | Ayrı profillerde aynı kararın iki farklı seçeneğini dene. Varsa görev ve defter ekranlarını açıp kapat. | Her dal kendi tanımlı sonucunu verir. Görünen bilgiler çelişmez. Ortak sonuca bağlanan dallarda yapay fark aranmaz. |
-| T04 | B kaydından sonra sekmeyi kapat, aynı profilde tekrar aç ve devam et. | C'deki kalıcı bilgiler B ile eşleşir. Son karar yeniden işlenmez ve sonraki etkileşim çalışır. |
-| T05 | Geçerli test kaydının kopyasını al. Ayrı denemelerde eksik alanlı ve okunamayan kopyalarla açılışı sına. | Geçersiz durum oyuna uygulanmaz. Açılış kilitlenmez. Oyuncu güvenli bir başlangıca veya kurtarma yoluna erişir. Sağlam kopya geri yüklenebilir. |
-
-### Sunum, performans ve dağıtım
-
-| Kimlik | Uygulama | Beklenen sonuç |
-|---|---|---|
-| T06 | Hareket sırasında sekme değiştir, tuşu dışarıda bırak ve geri dön. Varsa dokunmatik girişi de kesintiye uğrat. | Yeni giriş olmadan hareket sürmez. Tek komut tek tepki üretir. |
-| T07 | Desteklenen her görünümde aynı konuma ulaş. Geçiş sunuluyorsa A durumunda görünümü değiştir. | Konum ve ilerleme korunur. Diyalog ve kontroller kullanılabilir kalır. |
-| T08 | 390 × 844, 1366 × 768 ve 1920 × 1080 ölçülerinde en uzun erişilebilir diyaloğu ve defteri aç. | Metin okunabilir, son seçenek ve kapatma kontrolü erişilebilir. Üst üste binen alanlar girişi engellemez. |
-| T09 | Sesli bir sahnede ilk kullanıcı etkileşimini, sekmeye geri dönüşü ve varsa sessize alma işlemini üç kez dene. | Aynı ortam sesi katlanmaz. Sessiz tercih etkin olduğu sürece ses başlamaz. |
-| T10 | Aynı cihazda 15 saniye ısınmadan sonra yoğun sokak rotasını 60 saniyelik üç tur çalıştır. Kare sürelerini ve bellek eğilimini kaydet. | Önerilen hedef, üç turun 95. yüzdelik kare sürelerinin ortancasının 33,3 ms veya altında olmasıdır. Sürekli bellek artışı varsa aynı rotada tekrar ölçüp nedenini incele. |
-| T11 | Önizlemede önbelleksiz açılış yap. Gerçekten istenen bir görsel varlığı test ortamında engelle, sonra erişimi geri aç. | Normal açılışta zorunlu dosyalar yüklenir. Kesintide anlaşılır hata veya yedek görüntü sunulur. Erişim dönünce kayıt kaybı olmadan devam edilir. |
-| T12 | Önceki sürümün test kaydıyla adayı aç, ilerle ve kaydet. Geri dönüşü önce izole bir kopyada prova et. | Eski kayıt adayda okunur. Geri dönülen sürüm yeni kaydı güvenle okur veya uyumsuz kaydı koruyan kurtarma yöntemi doğrulanır. |
-
-T10 eşiği ölçülmüş performans verisi değildir. Hedef cihaz ve eşik F0'da kesinleştirilir. Önceki yayın yoksa T12 için ilk sürüm gerekçesi kaydedilir ve aynı paketin yeniden kurulmasıyla kayıt korunumu sınanır.
-
-## Canlıya alma kontrol listesi
-
-### Yayından önce
-
-- [ ] Sürüm kimliği, hedef cihazlar, desteklenen görünümler ve test edilen paket eşleşiyor.
-- [ ] Her testin sonucu, ortamı, beklenen ve gözlenen davranışı, kanıtı ve sorumlusu kayıtlı. Engelli ve kapsam dışı testlerin gerekçesi var.
-- [ ] Açılışı veya ilerlemeyi durduran, kayıt kaybettiren ya da zorunlu kontrolleri erişilemez kılan açık hata yok.
-- [ ] Dağıtım adresinde temiz yükleme ve yenileme çalışıyor. Zorunlu kaynaklarda eksik dosya, boş yanıt veya yanlış içerik türü yok.
-- [ ] Hata ekranları ve test kanıtları gizli anahtar, ham oyuncu kaydı veya çağrı yığını içermiyor.
-- [ ] Geri dönüş paketi, kayıt uyumluluğu, karar sorumlusu ve kurtarma adımları prova edildi.
-
-### Yayın sırasında ve sonrasında
-
-- [ ] Önce sınırlı dağıtımda T01, T02 ve T04'ü tekrarla. Yeni başlangıç ve kayıtlı devam akışını ayrı ayrı doğrula.
-- [ ] İlk 30 dakikada açılış hatalarını, eksik kaynakları ve kayıt şikâyetlerini izle. Ölçüm altyapısı yoksa başlangıçta ve süre sonunda aynı kontrolleri elle tekrarla.
-- [ ] Kayıt kaybı, tekrarlanabilir açılış çökmesi veya ilerleme engeli görülürse dağıtımı durdur. Etkilenen kayıtları koru. T12'de doğrulanan uyumlu sürüme dön. Uyumluluk belirsizse eski sürümün yeni kayıtların üzerine yazmasını önle.
-- [ ] Geri dönüşten sonra temiz ve kayıtlı profilde açılışı yeniden doğrula. Sorun giderilince başarısız senaryoyu ve temel oynanış rotasını tekrar çalıştır.
-- [ ] Dağıtımı tamamlamadan önce sürüm kararını ve kalan riskleri kaydet. Güncel oyun özetine yalnızca gözlenen özellikleri, gerçek kontrol adlarını ve doğrulanan kayıt davranışını taşı.
+- [ ] Test kaydında sürüm, cihaz, tarayıcı, ekran, piksel oranı, giriş türü, kamera, konum, saat, beklenen ve gözlenen davranış var.
+- [ ] İlerlemeyi engelleyen kayıp karakter, erişilemeyen eylem ve kayıt kaybı kalmadı. T13–T18 yeniden sınandı.
+- [ ] Zorunlu JS, CSS, yazı ve model dosyaları dolu. Normal kullanımda konsol, WebGL ve ağ hatası yok. Kasıtlı kesinti deneyi ayrı raporlandı.
+- [ ] Önceki uyumlu paket ayrı dizinde doğrulandı. Gerçek oyuncu kaydı üzerine deneme yapılmadı. Kanıtlarda ham kayıt ve çağrı yığını yok.
+- [ ] Yayın kararı verilirse ilk 30 dakikada temiz açılış, kayıt dönüşü ve durak rotası tekrarlandı. Kritik kayıpta dağıtım durduruldu ve uyumu doğrulanmış pakete dönüldü.

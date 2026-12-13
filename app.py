@@ -3,6 +3,7 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
@@ -80,23 +81,42 @@ async def read_index(request: Request):
 ERRORS = {
     404: ("NOT_FOUND", "Kaynak bulunamadı."),
     405: ("METHOD_NOT_ALLOWED", "Bu istek yöntemi desteklenmiyor."),
+    422: ("INVALID_REQUEST", "İstek bilgilerini kontrol edin."),
+    500: ("INTERNAL_ERROR", "İstek tamamlanamadı. Lütfen yeniden deneyin."),
     503: ("BUILD_REQUIRED", "Oyun dosyaları eksik veya boş. Lütfen daha sonra yeniden deneyin."),
 }
 
 
-@app.exception_handler(HTTPException)
-async def http_error(request, exc):
-    code, message = ERRORS.get(exc.status_code, ("REQUEST_ERROR", "İstek işlenemedi."))
+def error_response(status: int):
+    code, message = ERRORS.get(status, ("REQUEST_ERROR", "İstek işlenemedi."))
     return JSONResponse(
         {"error": {"code": code, "message": message}},
-        status_code=exc.status_code,
-        headers=exc.headers,
+        status_code=status,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
         media_type=JSON_TYPE,
     )
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request, exc):
+    response = error_response(exc.status_code)
+    if exc.status_code == 405:
+        response.headers["Allow"] = "GET" if request.scope["path"] == "/api/health" else "GET, HEAD"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    return error_response(422)
+
+
+@app.exception_handler(Exception)
+async def internal_error(request, exc):
+    return error_response(500)
 
 
 app.mount("/assets", GameFiles(dist / "assets", public / "assets"))
 app.mount("/public", GameFiles(public))
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8000")), access_log=False)

@@ -5,6 +5,7 @@ import platform
 import re
 import subprocess
 import sys
+import unicodedata
 from datetime import datetime, timezone
 from tempfile import NamedTemporaryFile
 from zipfile import BadZipFile
@@ -56,10 +57,27 @@ def fields(obj, names):
     require(isinstance(obj, dict) and set(obj) == set(names.split()), "Eksik veya beklenmeyen alan.")
 
 
+UNSAFE = re.compile(
+    r"[^\w .,·×’'!?()/%:+–—-]|://|\.\.|%[0-9a-f]{2}|[\w-]{24,}|"
+    r"bearer\b|authorization|api[ _-]?key|password|passwd|secret|token|private[ _-]?key|"
+    r"cookie|session[ _-]?id|gizli anahtar|parola|şifre|(?:sk|ghp|github_pat|xox[baprs])[-_]|"
+    r"AKIA[A-Z0-9]{16}|AIza[\w-]+|eyJ[\w-]+\.|"
+    r"traceback|stack[ _-]?trace|\bat\s+\S+.*:\d+|\bfile .+line \d+|"
+    r"\.(?:[cm]?[jt]sx?|py|html):\d+|:\d+:\d+|"
+    r"localstorage|sessionstorage|sonkurus\.|['\w]\s*:\s*['\w-]", re.I)
+
+
 def label(value):
     require(isinstance(value, str) and 0 < len(value.strip()) <= 500 and value.isprintable()
-            and not re.search(r"[{}<>]|://|Bearer |api[_-]?key|password|Traceback|\bat .+\(.*:\d+", value, re.I),
+            and not UNSAFE.search(unicodedata.normalize("NFKC", value)),
             "Metin boş veya güvenli değil.")
+
+
+def timestamp(value):
+    require(isinstance(value, str) and re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+        value) and datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo is not None,
+        "Test zamanı geçersiz.")
 
 
 def validate(report, package, results):
@@ -72,14 +90,14 @@ def validate(report, package, results):
         case = row["id"]
         fields(row, "id owner expected browser status" + (" engine" if case in AUTO else ""))
         require(row["expected"] == CASES[case][1], case + " beklentisi değişti.")
-        label(row["owner"])
+        require(row["owner"] == CASES[case][0], "Sorumlu geçersiz.")
         browser = row["browser"]
         fields(browser, "status environment observed evidence reason testedAt")
         status = browser["status"]
         require(status in ("passed", "failed", "blocked", "out_of_scope"), case + " sonucu geçersiz.")
-        for k in ("observed", "evidence", "testedAt"):
+        for k in ("observed", "evidence"):
             label(browser[k])
-        require(datetime.fromisoformat(browser["testedAt"]).tzinfo is not None, "Saat dilimi eksik.")
+        timestamp(browser["testedAt"])
         env = browser["environment"]
         fields(env, "device os browser viewport view")
         for value in env.values():
@@ -95,7 +113,9 @@ def validate(report, package, results):
             engine = row["engine"]
             fields(engine, "status observed environment evidence testedAt")
             label(engine["environment"])
-            require(datetime.fromisoformat(engine["testedAt"]).tzinfo is not None, "Motor zamanı eksik.")
+            label(engine["observed"])
+            timestamp(engine["testedAt"])
+            require(engine["status"] in ("passed", "failed"), "Motor sonucu geçersiz.")
             require(engine["evidence"] == "tests/roadmap.mjs#" + case and
                     all(engine[k] == results[case][k] for k in ("status", "observed")),
                     case + " motor kanıtı tekrarlanamadı.")
@@ -137,6 +157,21 @@ def record(package, results, observations=None):
     return dict(**package, tests=rows)
 
 
+def archive_previous(raw):
+    old = json.loads(raw)
+    package = {k: old[k] for k in ("release", "packageSha256", "sourceSha256")}
+    require(re.fullmatch(r"\d+\.\d+\.\d+(?:-[\w.-]+)?-[a-f0-9]{16}", package["release"])
+            and all(re.fullmatch(r"[a-f0-9]{64}", package[k]) for k in ("packageSha256", "sourceSha256")),
+            "Arşiv kimliği geçersiz.")
+    # Eski paketi yeniden çalıştırmadan biçimi ve metinleri denetle.
+    validate(old, package, {r["id"]: r["engine"] for r in old["tests"] if r["id"] in AUTO})
+    data = (json.dumps(old, ensure_ascii=False, indent=2) + "\n").encode()
+    archive = ROOT / ("qa-report-" + release.digest(data) + ".json")
+    if not archive.exists():
+        with archive.open("xb") as backup:
+            backup.write(data)
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -161,10 +196,7 @@ def main():
             previous = REPORT.read_bytes()
             require(args.record or json.loads(previous)["packageSha256"] != package["packageSha256"],
                     "Mevcut rapor korunuyor.")
-            archive = ROOT / ("qa-report-" + release.digest(previous) + ".json")
-            if not archive.exists():
-                with archive.open("xb") as backup:
-                    backup.write(previous)
+            archive_previous(previous)
         with NamedTemporaryFile(dir=ROOT, mode="w", encoding="utf-8", delete=False) as temp:
             json.dump(report, temp, ensure_ascii=False, indent=2)
             temp.write("\n")

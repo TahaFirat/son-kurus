@@ -2,6 +2,7 @@
 import hashlib
 import json
 import sys
+from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -155,9 +156,19 @@ def verify(files):
     try:
         result = json.loads(REPORT.read_bytes())
         expected = evaluate(files, sha, result["checks"])
+        if "emulated" in result:
+            if (result.pop("emulated") is not True
+                    or not re.fullmatch(r"(?:win32|linux|darwin) [0-9.]{1,24} (?:x64|arm64|ia32|arm)", result.pop("platform"))
+                    or not re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,6}){1,3}", result.pop("chromium"))):
+                raise ValueError
+        if "testedAt" in result:
+            stamp = result.pop("testedAt")
+            if not re.fullmatch(r"[0-9T:.+-]{19,32}Z?", stamp) or not datetime.fromisoformat(
+                    stamp.replace("Z", "+00:00")).tzinfo:
+                raise ValueError
     except (ValueError, TypeError, KeyError):
         sys.exit("Tarayıcı raporu eksik veya geçersiz.")
-    if any(encode(result.get(k)) != encode(v) for k, v in expected.items()) or not expected["verified"]:
+    if encode(result) != encode(expected) or not expected["verified"]:
         sys.exit("Paket, görünüm veya cihaz doğrulaması eksik.")
     print(expected["release"], sha)
 

@@ -17,8 +17,8 @@ from app import MEDIA_TYPES
 def preview():
     files = release.package()
     sha = release.verify_archive(files)
-    token = "/" + secrets.token_hex(16)
-    page = (release.ROOT / "tests/release.html").read_bytes()
+    token = secrets.token_hex(16)
+    page = (release.ROOT / "tests/release.html").read_bytes().replace(b"__PREVIEW_NONCE__", token.encode())
     complete = threading.Event()
     lock = threading.Lock()
 
@@ -32,11 +32,14 @@ def preview():
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
 
         def do_GET(self):
-            if self.path == token:
+            if self.headers.get("Host") != address:
+                return self.respond(403)
+            if self.path == "/test":
                 return self.respond(200, page, "text/html; charset=utf-8")
             name = unquote(self.path.split("?")[0][1:]) or "index.html"
             if name not in files:
@@ -45,7 +48,9 @@ def preview():
             self.respond(200, files[name], mime or "application/octet-stream")
 
         def do_POST(self):
-            if self.path != token or self.headers.get("Origin") != origin:
+            if (self.path != "/test" or self.headers.get("Host") != address
+                    or self.headers.get("Origin") != origin
+                    or not secrets.compare_digest(self.headers.get("X-Preview-Nonce", "").encode(), token.encode())):
                 return self.respond(403)
             with lock:
                 if complete.is_set():
@@ -71,12 +76,13 @@ def preview():
                     complete.set()
                 else:
                     print("Eksik cihaz profili için aynı adresi diğer profilde açın.", flush=True)
-            except (ValueError, OSError, KeyError):
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, RecursionError):
                 self.respond(400)
 
     with ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT", "0"))), Handler) as server:
-        origin = "http://127.0.0.1:%d" % server.server_port
-        print("AgentRelay test adresi", origin + token, flush=True)
+        address = "127.0.0.1:%d" % server.server_port
+        origin = "http://" + address
+        print("AgentRelay test adresi", origin + "/test", flush=True)
         server.timeout = 1
         deadline = time.monotonic() + 300
         while not complete.is_set() and time.monotonic() < deadline:

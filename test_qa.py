@@ -1,10 +1,28 @@
 import unittest
+import json
+from unittest.mock import patch
 from copy import deepcopy
 
 import qa
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_private_data_rejected_before_storage(self):
+        for value in ("access_token test", "sk-testexample", "ＡＰＩ＿ＫＥＹ demo",
+                      "Authorization Basic demo", "eyJabc.def.ghi", "secret demo",
+                      "sonkurus.1.run", "player: 42", "%7B%22run%22%7D",
+                      "save@game.js:11:4", "at player (native.js:8)", "a" * 40):
+            with self.assertRaises(ValueError):
+                qa.label(value)
+        self.results["T01"]["observed"] = "access_token test"
+        report = qa.record(self.package, self.results)
+        with self.assertRaises(ValueError):
+            self.validate(report)
+        report["release"] = "1.0.0-" + "0" * 16
+        with patch.object(qa, "ROOT") as root, self.assertRaises(ValueError):
+            qa.archive_previous(json.dumps(report))
+        root.__truediv__.assert_not_called()
+
     def setUp(self):
         self.package = dict(release="test", packageSha256="a" * 64, sourceSha256="b" * 64)
         self.results = {case: dict(status="passed", observed="Doğrulandı.") for case in qa.AUTO}

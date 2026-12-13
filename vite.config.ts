@@ -30,7 +30,7 @@ function configurePreviewRoutes({ middlewares }: ViteDevServer | PreviewServer) 
 
 export default defineConfig({
   base: './',
-  server,
+  server: { ...server, hmr: { overlay: false } },
   preview: server,
   resolve: {
     preserveSymlinks: true,

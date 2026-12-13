@@ -91,7 +91,8 @@ class ReportTests(unittest.TestCase):
                 patch.object(release, "REPORT") as source:
             source.read_bytes.return_value = release.encode(report)
             release.verify(self.files)
-            for field in ("release", "packageSha256", "manifestSha256", "pages", "targets"):
+            for field in ("release", "packageSha256", "manifestSha256", "pages", "targets",
+                          "testedAt", "stack", "rawSave", "token"):
                 source.read_bytes.return_value = release.encode({**report, field: "old"})
                 with self.assertRaises(SystemExit):
                     release.verify(self.files)

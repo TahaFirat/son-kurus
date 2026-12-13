@@ -97,7 +97,9 @@ try {
     else localStorage.setItem(key, original)
   }
   host.remove()
-  const response = await fetch(location.href, {method:'POST', body:JSON.stringify(rows)})
+  const response = await fetch('/test', {
+    method:'POST', headers:{'X-Preview-Nonce':'__PREVIEW_NONCE__'}, body:JSON.stringify(rows)
+  })
   if (!response.ok) throw Error()
   const result = await response.json()
   const passed = result.checks.filter(c => c.deviceMatched && c.ready && c.reloaded && c.fits).length

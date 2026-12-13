@@ -5,29 +5,31 @@
   "messageId": "msg_998374a97e9c",
   "mode": "goal",
   "prompt": "hayır oyunu tamamen o md lere göre güncelleyceksin",
-  "status": "running",
-  "iteration": 0,
+  "status": "completed",
+  "iteration": 1,
   "maxIterations": 8,
   "maxDurationMs": 2700000,
   "maxCostUsd": 3,
-  "costUsd": 0,
+  "costUsd": 0.748031,
   "consecutiveFails": 0,
   "maxConsecutiveFails": 3,
   "untilCondition": null,
-  "lastGreenSha": null,
-  "lastEvidenceSummary": null,
+  "lastGreenSha": "be44e038bebc64ecd66cd98cc45412be20d9d326",
+  "lastEvidenceSummary": "stage1_static_scope: ✓ · stage2_lsp_semantic: ✓ · stage3_affected_tests: ✓ · stage4_live_http: ✓",
   "steeringNotes": [],
   "items": [
     {
       "id": "G-01",
       "title": "hayır oyunu tamamen o md lere göre güncelleyceksin",
       "description": "hayır oyunu tamamen o md lere göre güncelleyceksin",
-      "passes": false,
-      "attempts": 0
+      "passes": true,
+      "attempts": 1,
+      "lastAgent": "codex",
+      "lastError": null
     }
   ],
   "startedAt": "2026-12-12T21:51:21.601Z",
-  "updatedAt": "2026-12-12T21:51:21.601Z",
-  "finishedAt": null,
+  "updatedAt": "2026-12-12T22:01:30.122Z",
+  "finishedAt": "2026-12-12T22:01:30.132Z",
   "errorMessage": null
 }

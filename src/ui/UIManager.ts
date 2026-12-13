@@ -191,7 +191,11 @@ export class UIManager{
      g.pixel=!g.pixel
      write('pixel',g.pixel)
      g.revision++
-   },'settings')
+   },'settings')+(g.pixel?'':this.btn('Kamera · '+(g.sideView?'Piksel yan görünüm':'Perspektif'),()=>{
+     g.sideView=!g.sideView
+     write('sideView',g.sideView)
+     g.revision++
+   },'map'))
  }
  sound(){return this.btn(this.g.meta.mute?'Sesi aç':'Sesi kapat',()=>{this.g.meta.mute=!this.g.meta.mute;write('meta',this.g.meta);this.g.revision++},this.g.meta.mute?'mute':'sound','square')}
  talk(topic:string){

@@ -4,6 +4,7 @@ export interface Vehicle {
   direction:number
   x:number
   velocity:number
+  distance:number
   type:VehicleType
   paint:string
   length:number
@@ -42,7 +43,7 @@ export class Traffic {
     const v=this.cars[SERVICE]
     const phase=servicePhase(minutes)
     const seconds=phase>interval/2?phase-interval:Math.max(0,phase-dwell)
-    if(!v.active||Math.abs(minutes-this.lastService)>1||Math.abs(stop-this.stop)>48)this.stop=stop
+    if(!v.active||Math.abs(minutes-this.lastService)>1||Math.abs(stop-this.stop)>=24)this.stop=stop
     this.lastService=minutes
     v.active=minutes<1320&&Math.abs(seconds)<10
     v.direction=1
@@ -51,32 +52,39 @@ export class Traffic {
     v.length=7.5
     v.velocity=Math.min(11,Math.abs(seconds)*2)
     v.load=seconds>0?1:0
-    v.x=this.stop+Math.sign(seconds)*(Math.min(5.5,Math.abs(seconds))**2+11*Math.max(0,Math.abs(seconds)-5.5))
+    const displacement=Math.sign(seconds)*(Math.min(5.5,Math.abs(seconds))**2+11*Math.max(0,Math.abs(seconds)-5.5))
+    v.x=this.stop+displacement
+    v.distance=displacement+80
     v.door=v.active&&phase<dwell
   }
 
   readonly cars:Vehicle[]=Array.from({length:FLEET_SIZE},(_,i)=>({
-    active:false,direction:i%2?1:-1,x:0,velocity:0,type:'car',paint:'',length:4,passed:false,cruise:0,load:0,door:false
+    active:false,direction:i%2?1:-1,x:0,velocity:0,distance:0,type:'car',paint:'',length:4,passed:false,cruise:0,load:0,door:false
   }))
   private wait=[.25,2.2]
   private random:()=>number
   constructor(random=Math.random){this.random=random}
 
-  step(dt:number,center:number,radius:number,minutes:number,weather:number,pass:(sound:string)=>void,walkers?:StreetLife['walkers']){
+  reset(minutes:number,wetness:number){
+    for(const v of this.cars)v.active=false
+    this.lastTime=minutes
+    this.wetness=wetness
+    this.wait=[.25,2.2]
+  }
+
+  step(dt:number,center:number,radius:number,minutes:number,weather:number,pass:(sound:string)=>void,walkers?:StreetLife['walkers'],shade=false,cold=false){
     if(Math.abs(minutes-this.lastTime)>1){
-      for(const v of this.cars)v.active=false
-      this.wait=[.25,2.2]
-      this.wetness=weather ? .6 : 0
+      this.reset(minutes,weather?.6:0)
     }
     this.lastTime=minutes
-    this.wetness=Math.max(0,Math.min(1,this.wetness+dt*(weather ? .025 : -.006)))
+    this.wetness=Math.max(0,Math.min(1,this.wetness+dt*(weather ? .025 : shade?-.002:-.006)))
     const rush=(minutes>=420&&minutes<555)||(minutes>=990&&minutes<1140)
     const factor=minutes>=1200?1.85:rush ? 0.64:1
     for(const vehicle of this.cars){
       if(!vehicle.active||vehicle===this.cars[SERVICE])continue
       const dir=vehicle.direction
       const [accel,brake,headway]=handling[vehicle.type]
-      const grip=brake*(1-.36*this.wetness)
+      const grip=brake*(1-(cold?.51:.36)*this.wetness)
       let gap=Infinity
       for(const other of this.cars){
         if(!other.active||other===this.cars[SERVICE]||other.direction!==dir)continue
@@ -94,6 +102,7 @@ export class Traffic {
       vehicle.load=Math.max(0,change/(accel*dt||1))
       vehicle.velocity=Math.min(vehicle.velocity+change,safe/(dt||1))
       vehicle.x+=vehicle.velocity*dir*dt
+      vehicle.distance+=vehicle.velocity*dt
       const offset=(vehicle.x-center)*dir
       if(!vehicle.passed && offset>=-6){
         vehicle.passed=true
@@ -125,6 +134,8 @@ export class Traffic {
       slot.passed=false
       slot.cruise=cruise
       slot.velocity=speed
+      slot.distance=0
+      slot.load=0
       slot.length=length
       slot.type=type
       slot.paint=type==='taxi'?'#ffc442':type==='bus'?'#319090':type==='minibus'?'#5688da':paints[Math.floor(this.random()*paints.length)]
@@ -133,9 +144,18 @@ export class Traffic {
   }
 }
 
+export const STRIDE=.46
+export function pawOffset(phase:number,leg:number){
+  const u=(phase+([0,.5,.65,.15][leg]))%1
+  if(u<.54)return {x:(.27-u)*STRIDE,lift:0}
+  const t=(u-.54)/.46
+  return {x:(-.27+.54*t*t*(3-2*t))*STRIDE,lift:.082*Math.sin(Math.PI*t)}
+}
+
 export class StreetLife {
   readonly cats=Array.from({length:6},(_,i)=>({
-    x:i*60-3.95,home:i*60-3.95,dir:1,phase:0,lift:0,activity:'dinleniyor',jump:0
+    x:i*60-3.95,home:i*60-3.95,dir:1,phase:0,lift:0,activity:'dinleniyor',jump:0,
+    jumpStart:0,landing:0,hunger:.16,curiosity:.4+i*.06
   }))
   readonly walkers=Array.from({length:36},(_,i)=>({
     x:i*10,crossing:0,depth:0,dir:i%2?1:-1,pace:1+i%5*.14,phase:i,pause:0,target:i*10
@@ -171,28 +191,36 @@ export class StreetLife {
       const noise=cars.find(v=>v.active&&v.velocity>5&&Math.abs(v.x-cat.x)<5)
       const cycle=(this.time+cat.home+4)%24
       const near=Math.abs(player-cat.home)<5
-      const target=weather?cat.home:near&&trust===1?player-.8:cat.home+(cycle<10?2.5:0)
+      cat.hunger=Math.min(1,cat.hunger+dt/120)
+      const follows=near&&trust===1&&cat.home<0
+      const target=weather?cat.home:follows?Math.max(-4.68,player-.8):cat.home+(cycle<10?1.95+cat.curiosity:0)
       const delta=target-cat.x
       if(cat.jump>0){
         cat.jump=Math.max(0,cat.jump-dt)
         const u=1-cat.jump/.6
-        cat.lift=u<.15?-.07:u>.9?-.05:2.4*(u-.15)*(.9-u)
-        if(u>.15&&u<.9)cat.x+=cat.dir*2*dt
-        if(!cat.jump)cat.lift=0
+        const air=Math.min(1,Math.max(0,(u-.2)/.62))
+        cat.x=cat.jumpStart+(cat.landing-cat.jumpStart)*air
+        cat.activity=u<.2?'çömeliyor':u<.82?'sıçrıyor':'iniyor'
+        cat.lift=1.32*air*(1-air)
       }else if(noise){
         cat.dir=Math.sign(noise.x-cat.x)||1
         cat.activity='dinliyor'
       }else if(Math.abs(delta)>.12){
         cat.dir=Math.sign(delta)
         cat.activity='yürüyor'
-        if(Math.abs(delta)>1.4&&Math.abs(cat.x-cat.home)<.1&&cycle<1){
+        const landing=cat.x+cat.dir*.91
+        if(!weather&&Math.abs(delta)>1.4&&Math.abs(cat.x-cat.home)<.1&&cycle<1&&
+          landing>=-4.75&&Math.abs(landing-cat.home)<3){
+          cat.jumpStart=cat.x
+          cat.landing=landing
           cat.jump=.6
+          cat.activity='çömeliyor'
         }else{
-          const step=Math.min(1.5,Math.abs(delta)+.4)*dt
+          const step=Math.min(.92+cat.hunger*.53,Math.abs(delta)+.4)*dt
           cat.x+=cat.dir*step
-          cat.phase+=step*9
+          cat.phase=(cat.phase+step/STRIDE)%1
         }
-      }else cat.activity=cycle<14?'temizleniyor':cycle<17?'geriniyor':'dinleniyor'
+      }else cat.activity=weather?'sığınıyor':cycle<14?'temizleniyor':cycle<17?'geriniyor':'dinleniyor'
     }
   }
 }

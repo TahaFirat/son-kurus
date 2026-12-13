@@ -73,8 +73,10 @@ export class GameEngine{
    if(retryWrites())this.tell('İlerleme kaydedildi.')
    this.revision++
  }
- pixel=read('pixel',true)
+ pixel=read('pixel',false)
+ sideView=read('sideView',false)
  private accumulator=0
+ get interpolation(){return this.state==='PLAYING'?clamp(this.accumulator/FIXED_DT,1):1}
  private autosave=0
  constructor(){
    if(!validRun(this.saved))this.saved=fresh(0,0)
@@ -340,7 +342,7 @@ export class GameEngine{
  if(Math.abs(p.x-previous)>2*dt){this.stat(4,-dt*(1+load)*(this.level(2) ? 0.8:1)*(p.sick?1.5:1));this.xp(2,dt*.5)}
  else if(!p.sick)this.stat(4,dt*.25)
  this.advance(dt/60)
- this.traffic.step(dt,p.x,40,p.time,this.weather,this.sound,this.street.walkers)
+ this.traffic.step(dt,p.x,40,p.time,this.weather,this.sound,this.street.walkers,!this.exposed,this.temp<=0)
  this.syncService()
  this.street.update(dt,p.x,p.catDecision,this.weather,this.traffic.cars)
  this.autosave+=dt

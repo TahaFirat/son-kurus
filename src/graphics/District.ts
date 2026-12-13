@@ -6,6 +6,14 @@ import { brickWall, plasterWall, makeTexture, signTexture, windowGlow } from './
 const paint = [0x31868a,0x576ba1,0xbc5134,0x527a62,0x348190,0x865578,0x96603e]
 const accents = ['#96ffdd','#acdfff','#ffce79','#b5f5ad','#a2fafa','#ffbed7','#ffe19b']
 const iron = 0x182739, ivory = 0xffdfac, oak = 0x9a5734
+const quarters = [
+  {wall:0xffead2,trim:0x287e84,brick:false,height:7.4},
+  {wall:0xf4d4ac,trim:0x9e403b,brick:true,height:9.6},
+  {wall:0xe2c290,trim:0x6b4232,brick:false,height:7.9},
+  {wall:0xcebdba,trim:0x44627c,brick:true,height:6.4},
+  {wall:0xf1ddca,trim:0x58734c,brick:false,height:10.4},
+  {wall:0xb4c2d0,trim:0x495574,brick:true,height:11.2}
+]
 
 // One draw per finish, including the small fittings and shop displays.
 class Batch {
@@ -27,8 +35,13 @@ class Batch {
 }
 
 export class District {
-  private walls = [brickWall(256),plasterWall(256)].map(c =>
-    new T.MeshStandardMaterial({map:makeTexture(c,3,2),roughness:.86}))
+  private surfaces = [brickWall(256),plasterWall(256)].map(c=>makeTexture(c,3,2))
+  private walls = quarters.map(({wall,brick})=>{
+    const map=this.surfaces[brick?0:1]
+    return new T.MeshStandardMaterial({map,color:wall,bumpMap:map,bumpScale:.08,roughness:.87})
+  })
+  private flags = new Set<T.Mesh<T.PlaneGeometry,T.MeshStandardMaterial>>()
+  private cloth = quarters.map(q=>new T.MeshStandardMaterial({color:q.trim,side:T.DoubleSide}))
   private fittings = new T.MeshStandardMaterial({roughness:.62})
   private light = new T.MeshBasicMaterial({toneMapped:false})
   private glass = new T.MeshBasicMaterial({map:makeTexture(windowGlow()),toneMapped:false})
@@ -42,17 +55,54 @@ export class District {
     this.pool = new T.MeshBasicMaterial({...options,opacity:.26})
   }
 
+  illuminate(night:number,wind:number,time:number){
+    this.halo.opacity=.12+.54*night
+    this.pool.opacity=.06+.31*night
+    this.glass.color.setScalar(.47+.53*night)
+    this.light.color.setScalar(.65+.35*night)
+    for(const flag of this.flags){
+      const pos=flag.geometry.getAttribute('position')
+      for(let i=0;i<pos.count;i++){
+        const u=i%13/12
+        const wave=Math.sin(7*u-time*wind*2.8+flag.position.x)
+        pos.setXYZ(i,-u*(.68+wind*.07),-.44*Math.floor(i/13)-.15*u+.04*u*wave,u*.13*wave)
+      }
+      pos.needsUpdate=true
+      flag.geometry.computeVertexNormals()
+    }
+  }
+
   block(index:number,seed:number) {
     const group = new T.Group()
     group.position.x = index*12
+    if(index<0)return group
+    const district=Math.min(5,Math.floor(index/5))
+    const {trim,height}=quarters[district]
     const kind = place(index+7,seed)
     const color = paint[kind]
     const solid = new Batch(), panes = new Batch(), lamps = new Batch()
     const box = solid.add.bind(solid)
-    const wall = new T.Mesh(new T.BoxGeometry(10.6,8,3),this.walls[kind%2])
-    wall.position.set(0,4,-2.95)
+    const top=height+(index%3)*.38
+    const wall = new T.Mesh(new T.BoxGeometry(10.6,top,3),this.walls[district])
+    wall.position.set(0,top/2,-2.95)
     wall.receiveShadow = wall.castShadow = true
     group.add(wall)
+    box(0,top,-2.86,10.93,.22,3.75,trim)
+    box(0,top-.18,-1.39,10.85,.11,.47,ivory)
+    box(4.5,top+.45,-2.5,.67,1.23,.57,0x674234)
+    for(let y=6.94;y<top-.6;y+=2.04)for(let j=-2;j<=2;j++){
+      const x=j*2.08
+      box(x,y,-1.41,1.48,1.69,.2,trim)
+      panes.add(x,y,-1.28,1.27,1.48,.06,(index+j)%3===0?ivory:0x597488)
+      box(x,y-.81,-1.18,1.7,.09,.46,ivory)
+    }
+    const flag=new T.Mesh(new T.PlaneGeometry(1,.44,12,1),this.cloth[district])
+    flag.position.set(-4.74,4.63,.01)
+    flag.frustumCulled=false
+    group.add(flag)
+    this.flags.add(flag)
+    box(-4.74,4.2,0,.045,1.08,.045,iron)
+    box(-4.74,3.71,-.67,.066,.07,1.44,iron)
 
     // Recessed entrance, brass fittings and a projecting illuminated fascia.
     box(0,1.38,-1.38,10.6,2.76,.18,color)
@@ -78,7 +128,7 @@ export class District {
       box(x,2.11,-.98,3.51,.08,.1,iron)
       box(x,.46,-.95,3.83,.14,.56,ivory)
       for(let j=0;j<11;j++){
-        const col = j%2 ? ivory : color
+        const col = district===3?trim:j%2 ? ivory : color
         box(x+(j-5)*.35,2.6,-.72,.35,.07,1.14,col,.26)
         box(x+(j-5)*.35,2.36,-.17,.35,.22,.07,col)
       }
@@ -104,10 +154,21 @@ export class District {
     for(let j=-2;j<=2;j++){
       const x=j*2.08
       box(x,4.83,-1.39,1.57,2,.24,iron)
+      for(const side of [-1,1]){
+        box(x+side*.9,4.94,-1.19,.28,1.72,.12,trim)
+        for(let s=0;s<10;s++)box(x+side*.9,4.26+s*.15,-1.121,.26,.042,.04,iron)
+      }
       panes.add(x,4.83,-1.24,1.35,1.8,.08,(j+kind)%3?0xffe4bc:0x345171)
       box(x,3.92,-1,1.84,.12,.9,ivory)
       box(x,4.59,-.59,1.83,.07,.07,iron)
       for(let k=-4;k<=4;k++) box(x+k*.21,4.26,-.59,.034,.66,.034,iron)
+      if((index+j)%2===0&&district!==3){
+        box(x,4.19,-.5,1.2,.19,.22,0x9d543c)
+        for(let k=-4;k<=4;k++){
+          box(x+k*.125,4.32,-.49,.1,.17+Math.sin(k)*.09,.18,k%2?0x578143:0x305a4d)
+          box(x+k*.125,4.43+Math.sin(k)*.05,-.45,.071,.083,.08,k%2?0xec7966:ivory)
+        }
+      }
     }
     // Street lanterns, hanging festoon cables and distant apartment lights.
     box(4.59,1.79,.62,.092,3.58,.092,iron)
@@ -127,12 +188,35 @@ export class District {
     }
     const cable=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),32,.014,4),this.fittings)
     group.add(cable)
-    box(6,4,-8,4,8,3,0x243853)
-    for(let i=0;i<18;i++) lamps.add(5+i%3,.8+Math.floor(i/3)*1.15,-6.45,.47,.6,.1,i%4?0x436482:0xf8b673)
+    if(district!==0){
+      box(6,4,-8,4,8,3,0x243853)
+      for(let i=0;i<18;i++) lamps.add(5+i%3,.8+Math.floor(i/3)*1.15,-6.45,.47,.6,.1,i%4?0x436482:0xf8b673)
+    }
+    if(district===3){
+      for(let i=0;i<2;i++){
+        box(4.56-i*.4,4.6,-.33,.14,2.03,.15,0x859ba2)
+        box(4.56-i*.4,5.6,-.33,.22,.12,.24,iron)
+      }
+      for(let k=0;k<8;k++)box(-2.7+k*.24,.07,1.33,.19,.14,.2,k%2?iron:0xd79f3e)
+    }else if(district===1||district===2){
+      for(let k=0;k<5;k++){
+        box(1.76+k*.37,.27,.62,.35,.52,.42,oak)
+        for(let j=0;j<4;j++)box(1.66+k*.37+j%2*.16,.57,.5+Math.floor(j/2)*.19,.15,.12,.14,[0xd8a649,0x88a447,0xc65338][k%3])
+      }
+    }else{
+      const x=district===4?1.94:5.29
+      box(x,.29,.09,.76,.58,.76,0x735548)
+      box(x,1.33,.09,.16,2.16,.17,oak)
+      for(let k=0;k<32;k++){
+        const r=.54*Math.sqrt(k/32)
+        box(x+Math.sin(k*2.4)*r,2.64+.51*Math.cos(k*53),.09+Math.cos(k*2.4)*r,
+          .38,.35,.41,[0x31584a,0x64854f,0x486942,0x859650][k%4],k*.4)
+      }
+    }
     // Sort bins, benches and repair stations by their actual interaction zones.
-    box(-3.5,.45,.54,1.12,.85,.83,0x345860)
-    box(-3.5,.91,.54,1.24,.12,.92,iron)
-    for(let i=-2;i<=2;i++) box(-3.5+i*.19,.45,.98,.044,.68,.05,0x5c8686)
+    box(-3.18,.45,1.22,.88,.85,.7,0x345860)
+    box(-3.18,.91,1.22,.99,.12,.79,iron)
+    for(let i=-2;i<=2;i++) box(-3.18+i*.15,.45,1.58,.044,.68,.05,0x5c8686)
     if(index%3){
       const h=index%3===1 ? .48 : .88
       for(const dx of [-.81,.81]) box(3+dx,h/2,-.26,.1,h,.56,iron)
@@ -150,7 +234,12 @@ export class District {
       box(-4.9,2.5,.7,.85,.84,.1,0x285892)
       lamps.add(-4.9,2.5,.77,.56,.4,.04,ivory)
       box(-4.9,2.55,.8,.45,.16,.04,iron)
-      for(let j=0;j<9;j++) box(-4.9,.01,4.1+j*.58,1.9,.035,.29,0xb8b6a9)
+      box(-4.3,2.22,-.13,2.06,.092,1.24,trim,.08)
+      lamps.add(-4.3,2.16,.31,1.75,.032,.055,ivory)
+      for(const dx of [-.89,.89])box(-4.3+dx,1.1,-.56,.068,2.21,.068,iron)
+    }
+    if(index%5===2){
+      for(let j=0;j<11;j++)box(0,-.083,3.96+j*.58,1.97,.012,.28,0xb8b6a9)
     }
     solid.flush(group,this.fittings)
     panes.flush(group,this.glass,false)
@@ -159,6 +248,7 @@ export class District {
   }
 
   release(group:T.Group) {
+    for(const flag of this.flags)if(flag.parent===group)this.flags.delete(flag)
     group.traverse(o=>{
       if(o instanceof T.InstancedMesh) o.dispose()
       if(o instanceof T.Mesh) o.geometry.dispose()
@@ -167,6 +257,8 @@ export class District {
   }
 
   dispose() {
+    this.flags.clear()
+    this.cloth.forEach(m=>m.dispose())
     for(const mat of [...this.walls,...this.signs.values(),this.glass,this.fittings,this.light]){
       mat.map?.dispose()
       mat.dispose()

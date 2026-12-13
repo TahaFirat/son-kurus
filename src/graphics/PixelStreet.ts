@@ -1,4 +1,4 @@
-import {type Vehicle} from './Traffic.js'
+import {pawOffset,type Vehicle} from './Traffic.js'
 ﻿import type { PixelScreen } from './PixelScreen.js'
 import { BLOCK_COUNT, districtOf, districts, isStop, place, type GameEngine } from '../core/GameEngine.js'
 import { buildings } from '../data/GameContent.js'
@@ -34,11 +34,11 @@ export class PixelStreet {
   entityCount=1
   pedestrianCount=2
 
-  constructor(host:HTMLElement){
+  constructor(host:HTMLElement,accelerate=true){
     this.canvas.style.imageRendering='pixelated'
     host.append(this.canvas)
     this.observer.observe(host)
-    if(window.WebGL2RenderingContext)void this.attachScreen(host)
+    if(accelerate&&window.WebGL2RenderingContext)void this.attachScreen(host)
     this.resize()
   }
   private async attachScreen(host:HTMLElement){
@@ -324,7 +324,7 @@ export class PixelStreet {
       b(x-5,-8,10,7,ink)
       b(x-4,-9,8,9,ink)
       b(x-3,-7,6,5,'#63647a')
-      b(x-1+Math.sin(v.x*3)*1.5,-6+Math.cos(v.x*3),2,2,cream)
+      b(x-1+Math.sin(v.distance/.339)*1.5,-6+Math.cos(v.distance/.339),2,2,cream)
     }
     if(v.door){
       b(l-24,-roof+3,10,roof-5,ink)
@@ -352,9 +352,9 @@ export class PixelStreet {
       b(7,-10+nod,1,1,gold)
       b(-7,-11+round(Math.sin(g.street.time*4)),2,6,ink)
       for(let i=0;i<4;i++){
-        const step=cat.activity==='yürüyor'?Math.sin(cat.phase+i*Math.PI+(i>1?Math.PI:0)):0
+        const step=cat.activity==='yürüyor'?pawOffset(cat.phase,i):{x:0,lift:0}
         const paw=groom&&i===3
-        b((i<2?-5:2)+round(step*2)+(stretch&&i>1?3:0),paw?-6:-4,2,paw?2:4-round(Math.max(0,step)),ink)
+        b((i<2?-5:2)+round(step.x*14)+(stretch&&i>1?3:0),paw?-6:-4,2,paw?2:4-round(step.lift*14),ink)
       }
       c.restore()
     }

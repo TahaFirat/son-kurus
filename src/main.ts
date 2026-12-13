@@ -1,4 +1,4 @@
-import { storageOK, write } from './core/SaveManager.js'
+import { storageOK } from './core/SaveManager.js'
 import { PixelStreet } from './graphics/PixelStreet.js'
 import { block, GameEngine } from './core/GameEngine.js'
 import { ProceduralAudio } from './audio/ProceduralAudio.js'
@@ -12,7 +12,7 @@ const notice = document.getElementById('notice') as HTMLElement
 const engine = new GameEngine()
 const audio = new ProceduralAudio()
 const ui = new UIManager(engine, undefined, audio, notice)
-let scene: Scene25D | PixelStreet = new PixelStreet(app)
+let scene: Scene25D | PixelStreet = new PixelStreet(app,engine.pixel)
 let closed = false
 let loading = false
 
@@ -33,6 +33,7 @@ async function enable3D() {
       engine.revision++
       engine.tell('3B bağlantısı kesildi. Piksel görünümünde devam edebilirsin.')
     }, {once:true})
+    view.still=motion.matches
     view.update(0, engine)
     scene.dispose()
     scene = view
@@ -41,7 +42,6 @@ async function enable3D() {
   } catch {
     candidate?.dispose()
     engine.pixel = true
-    write('pixel',true)
     engine.revision++
     engine.tell("3B açılamadı. Piksel görünümü etkin.")
     for (const canvas of app.querySelectorAll('canvas')) {
@@ -95,6 +95,7 @@ const debug = {
   webglActive: false,
   drawCalls: 0,
   triangles: 0,
+  projection: 'pixel',
   modelStatus: 'inactive',
   glbModelsLoaded: 0,
   entities: 0,
@@ -158,7 +159,7 @@ function frame(now: number) {
 
   if(engine.pixel && !(scene instanceof PixelStreet)){
     scene.dispose()
-    scene = new PixelStreet(app)
+    scene = new PixelStreet(app,!engine.notice.startsWith('3B'))
     scene.quality = engine.meta.quality
     scene.resize()
     debug.engine='canvas2d'
@@ -183,6 +184,7 @@ function frame(now: number) {
   const info = scene.renderer?.info.render
   // Piksel görünümü de WebGL ile ölçeklenebilir.
   debug.view = scene instanceof PixelStreet ? 'pixel' : 'scene25d'
+  debug.projection = scene instanceof PixelStreet?'pixel':engine.sideView?'orthographic':'perspective'
   debug.webglActive = !!info
   debug.engine = info ? 'three_webgl' : 'canvas2d'
   const p = engine.p

@@ -16,14 +16,6 @@ on:
         options:
           - "true"
           - "false"
-      register_bundle_only:
-        description: "Only register Bundle ID com.tahafirat.sonkurus (no Xcode build)"
-        required: false
-        default: "false"
-        type: choice
-        options:
-          - "false"
-          - "true"
       build_number:
         description: "Optional iOS build number override"
         required: false
@@ -36,44 +28,33 @@ concurrency:
 
 jobs:
   build-ios:
-    name: Build iOS with Xcode on Cloud Mac
+    name: Build & Upload iOS with Xcode Cloud Signing
     runs-on: macos-latest
     timeout-minutes: 45
     env:
       APP_BUNDLE_ID: com.tahafirat.sonkurus
       APP_NAME: Son Kurus
-      KEYCHAIN_NAME: build-signing.keychain-db
-      KEYCHAIN_PASSWORD: ci-temp-keychain-${{ github.run_id }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-      BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-      P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
 
     steps:
       - name: 1. Checkout Repository
         uses: actions/checkout@v4
 
-      - name: 2. Setup Python venv for ASC automation
+      - name: 2. Setup Python venv for ASC API
         run: |
           python3 -m venv "$RUNNER_TEMP/asc-venv"
-          "$RUNNER_TEMP/asc-venv/bin/pip" install --quiet --upgrade pip pyjwt cryptography requests pillow
+          "$RUNNER_TEMP/asc-venv/bin/pip" install --quiet --upgrade pip pyjwt cryptography requests
           echo "$RUNNER_TEMP/asc-venv/bin" >> "$GITHUB_PATH"
 
-      - name: 3. Register Bundle ID Only (optional mode)
-        if: ${{ inputs.register_bundle_only == 'true' }}
-        env:
-          REGISTER_BUNDLE_ONLY: "true"
-        run: python3 scripts/asc_provision.py
-
-      - name: 4. Setup Node.js 24
-        if: ${{ inputs.register_bundle_only != 'true' }}
+      - name: 3. Setup Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: "24"
 
-      - name: 5. Install Dependencies, Build Web & Sync Capacitor iOS
-        if: ${{ inputs.register_bundle_only != 'true' }}
+      - name: 4. Build Web & Sync Capacitor iOS
         run: |
           rm -f package-lock.json
           npm install
@@ -81,57 +62,82 @@ jobs:
           npx vite build --configLoader native
           npx cap sync ios
 
-      - name: 6. Import Certificate & Provision Profile via ASC API (SPM-safe)
-        if: ${{ inputs.register_bundle_only != 'true' }}
-        env:
-          EXPORT_OPTIONS_PLIST: ios/App/exportOptions.plist
-          PATCH_PBXPROJ: ios/App/App.xcodeproj/project.pbxproj
+      - name: 5. Prepare ASC Key, Register Bundle ID & Check App Record
         run: |
-          if [ -n "$BUILD_CERTIFICATE_BASE64" ] && [ -n "$P12_PASSWORD" ] && [ -n "$APP_STORE_CONNECT_API_KEY" ] && [ -n "$APP_STORE_CONNECT_KEY_ID" ] && [ -n "$APP_STORE_CONNECT_ISSUER_ID" ]; then
-            CERT_PATH="$RUNNER_TEMP/distribution_cert.p12"
-            echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+          python3 - << 'PYEOF'
+          import os, pathlib, re, time, jwt, requests
 
-            CERT_SERIAL_HEX=$(
-              (openssl pkcs12 -in "$CERT_PATH" -passin "pass:$P12_PASSWORD" -nokeys -clcerts 2>/dev/null || \
-               openssl pkcs12 -legacy -in "$CERT_PATH" -passin "pass:$P12_PASSWORD" -nokeys -clcerts 2>/dev/null) \
-              | openssl x509 -noout -serial | sed 's/serial=//' | tr -d ':\n' | tr '[:lower:]' '[:upper:]'
-            )
-            export CERT_SERIAL_HEX
-            echo "CERT_SERIAL_HEX=$CERT_SERIAL_HEX" >> "$GITHUB_ENV"
-            echo "Detected .p12 certificate serial: $CERT_SERIAL_HEX"
+          bundle_id = os.environ["APP_BUNDLE_ID"].strip()
+          app_name = os.environ["APP_NAME"].strip()
+          team_id = os.environ["APPLE_TEAM_ID"].strip()
+          key_id = os.environ["APP_STORE_CONNECT_KEY_ID"].strip()
+          issuer_id = os.environ["APP_STORE_CONNECT_ISSUER_ID"].strip()
+          raw = os.environ["APP_STORE_CONNECT_API_KEY"].strip()
 
-            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
-            security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
-            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
-            if ! security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_NAME"; then
-              echo "Retrying .p12 import after PKCS12 legacy re-wrap..."
-              openssl pkcs12 -in "$CERT_PATH" -passin "pass:$P12_PASSWORD" -nodes -out "$RUNNER_TEMP/tmp.pem" || \
-                openssl pkcs12 -legacy -in "$CERT_PATH" -passin "pass:$P12_PASSWORD" -nodes -out "$RUNNER_TEMP/tmp.pem"
-              openssl pkcs12 -export -legacy -in "$RUNNER_TEMP/tmp.pem" -out "$RUNNER_TEMP/legacy.p12" -passout "pass:$P12_PASSWORD"
-              security import "$RUNNER_TEMP/legacy.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_NAME"
-              rm -f "$RUNNER_TEMP/tmp.pem" "$RUNNER_TEMP/legacy.p12"
-            fi
-            security list-keychain -d user -s "$KEYCHAIN_NAME" login.keychain-db
-            security default-keychain -s "$KEYCHAIN_NAME"
-            security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
-            rm -f "$CERT_PATH"
+          b64 = re.sub(r"-----BEGIN [^-]+-----|-----END [^-]+-----|\s+", "", raw)
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(b64[i:i+64] for i in range(0, len(b64), 64)) + "\n-----END PRIVATE KEY-----\n"
 
-            security find-identity -v -p codesigning "$KEYCHAIN_NAME"
-            python3 scripts/asc_provision.py
-            echo "HAS_SIGNING=true" >> "$GITHUB_ENV"
-          else
-            echo "Apple signing secrets not yet configured — running unsigned Xcode archive verification."
-            echo "HAS_SIGNING=false" >> "$GITHUB_ENV"
-          fi
+          key_dir = pathlib.Path.home() / ".appstoreconnect" / "private_keys"
+          key_dir.mkdir(parents=True, exist_ok=True)
+          key_path = key_dir / f"AuthKey_{key_id}.p8"
+          key_path.write_text(pem, encoding="utf-8")
+          os.chmod(key_path, 0o600)
 
-      - name: 7. Xcode Resolve Packages, Archive & Export IPA
-        if: ${{ inputs.register_bundle_only != 'true' }}
+          now = int(time.time()) - 20
+          token = jwt.encode(
+              {"iss": issuer_id, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
+              pem, algorithm="ES256", headers={"kid": key_id, "typ": "JWT"}
+          )
+          hdrs = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+          # 1) Ensure Bundle ID is registered in Apple Developer
+          r = requests.get("https://api.appstoreconnect.apple.com/v1/bundleIds", headers=hdrs, params={"filter[identifier]": bundle_id, "filter[platform]": "IOS"}, timeout=30)
+          found_bid = next((b["id"] for b in r.json().get("data", []) if b["attributes"]["identifier"] == bundle_id), None)
+          if found_bid:
+              print(f"[ASC] Bundle ID already registered: {bundle_id} ({found_bid})")
+          else:
+              cr = requests.post("https://api.appstoreconnect.apple.com/v1/bundleIds", headers=hdrs, json={
+                  "data": {"type": "bundleIds", "attributes": {"identifier": bundle_id, "name": f"{app_name} iOS", "platform": "IOS"}}
+              }, timeout=30)
+              print(f"[ASC] Register Bundle ID {bundle_id} -> HTTP {cr.status_code}")
+              if cr.status_code >= 400:
+                  print(cr.text[:1000])
+
+          # 2) Check if App Store Connect App record exists
+          ar = requests.get("https://api.appstoreconnect.apple.com/v1/apps", headers=hdrs, params={"filter[bundleId]": bundle_id}, timeout=30)
+          apps = ar.json().get("data", [])
+          app_exists = "true" if apps else "false"
+          if apps:
+              print(f"[ASC] Found App Store Connect App: {apps[0]['attributes'].get('name')} (ID={apps[0]['id']})")
+          else:
+              print(f"[ASC] App record NOT YET CREATED in App Store Connect for {bundle_id}!")
+
+          # 3) Patch DEVELOPMENT_TEAM into ONLY the App target Release & Debug blocks (SPM-safe!)
+          pbx_path = pathlib.Path("ios/App/App.xcodeproj/project.pbxproj")
+          pbx = pbx_path.read_text(encoding="utf-8")
+          for marker in ("504EC3171FED79650016851F /* Debug */ = {", "504EC3181FED79650016851F /* Release */ = {"):
+              idx = pbx.find(marker)
+              if idx != -1:
+                  end = pbx.find("\n\t\t};", idx)
+                  block = pbx[idx:end]
+                  block = re.sub(r"DEVELOPMENT_TEAM\s*=\s*[^;]+;\s*", "", block)
+                  block = block.replace("CODE_SIGN_STYLE = Automatic;", f"CODE_SIGN_STYLE = Automatic;\n\t\t\t\tDEVELOPMENT_TEAM = {team_id};", 1)
+                  pbx = pbx[:idx] + block + pbx[end:]
+          pbx_path.write_text(pbx, encoding="utf-8")
+          print(f"[ASC] Configured DEVELOPMENT_TEAM={team_id} with Automatic Cloud Signing (SPM-safe).")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write(f"ASC_KEY_PATH={key_path}\n")
+              f.write(f"ASC_APP_EXISTS={app_exists}\n")
+          PYEOF
+
+      - name: 6. Xcode Archive & Cloud-Signed Upload to App Store Connect
         env:
           INPUT_BUILD_NUM: ${{ inputs.build_number }}
         run: |
           BUILD_NUM="${INPUT_BUILD_NUM:-${{ github.run_number }}}"
           MARKETING_VER=$(node -p "require('./package.json').version")
-          echo "Building Son Kurus v${MARKETING_VER} (Build #${BUILD_NUM})..."
+          echo "Archiving Son Kurus v${MARKETING_VER} (Build #${BUILD_NUM}) with Cloud Signing..."
 
           cd ios/App
           for attempt in 1 2 3; do
@@ -139,77 +145,65 @@ jobs:
             sleep 10
           done
 
-          if [ "$HAS_SIGNING" = "true" ]; then
-            xcodebuild \
-              -project App.xcodeproj \
-              -scheme App \
-              -destination 'generic/platform=iOS' \
-              -configuration Release \
-              MARKETING_VERSION="$MARKETING_VER" \
-              CURRENT_PROJECT_VERSION="$BUILD_NUM" \
-              clean archive \
-              -archivePath ./build/App.xcarchive
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            MARKETING_VERSION="$MARKETING_VER" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUM" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+            clean archive \
+            -archivePath ./build/App.xcarchive
 
+          if [ "${{ inputs.upload_to_appstore }}" != "false" ] && [ "$ASC_APP_EXISTS" = "true" ]; then
+            cat > ./exportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>upload</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+            echo "Uploading Cloud-Signed archive directly to App Store Connect..."
             xcodebuild \
               -exportArchive \
               -archivePath ./build/App.xcarchive \
               -exportPath ./build/export \
-              -exportOptionsPlist ./exportOptions.plist
-
-            IPA_FILE=$(find ./build/export -name "*.ipa" -type f | head -n 1)
-            cp "$IPA_FILE" ./build/App.ipa
-            ls -lh ./build/App.ipa
+              -exportOptionsPlist ./exportOptions.plist \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$ASC_KEY_PATH" \
+              -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+              -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            echo "UPLOAD_DONE=true" >> "$GITHUB_ENV"
           else
-            xcodebuild \
-              -project App.xcodeproj \
-              -scheme App \
-              -destination 'generic/platform=iOS' \
-              -configuration Release \
-              MARKETING_VERSION="$MARKETING_VER" \
-              CURRENT_PROJECT_VERSION="$BUILD_NUM" \
-              CODE_SIGNING_ALLOWED=NO \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGN_IDENTITY="" \
-              clean archive \
-              -archivePath ./build/App.xcarchive
+            echo "NEED_APP_RECORD_IN_ASC: Bundle ID com.tahafirat.sonkurus is registered, create App once in App Store Connect then re-run!"
+            echo "UPLOAD_DONE=false" >> "$GITHUB_ENV"
           fi
 
-      - name: 8. Upload Signed IPA to App Store Connect (xcrun altool)
-        if: ${{ inputs.register_bundle_only != 'true' && inputs.upload_to_appstore != 'false' && env.HAS_SIGNING == 'true' }}
-        run: |
-          mkdir -p ~/.appstoreconnect/private_keys
-          python3 - << 'PYEOF'
-          import os, re, pathlib
-          raw = os.environ["APP_STORE_CONNECT_API_KEY"].strip()
-          b64 = re.sub(r"-----BEGIN [^-]+-----|-----END [^-]+-----|\s+", "", raw)
-          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(b64[i:i+64] for i in range(0, len(b64), 64)) + "\n-----END PRIVATE KEY-----\n"
-          p = pathlib.Path.home() / ".appstoreconnect" / "private_keys" / f"AuthKey_{os.environ['APP_STORE_CONNECT_KEY_ID'].strip()}.p8"
-          p.write_text(pem, encoding="utf-8")
-          os.chmod(p, 0o600)
-          PYEOF
-
-          xcrun altool \
-            --upload-app \
-            --type ios \
-            --file ./ios/App/build/App.ipa \
-            --apiKey "$APP_STORE_CONNECT_KEY_ID" \
-            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
-            --verbose
-
-      - name: 9. Save iOS Artifact
-        if: ${{ always() && inputs.register_bundle_only != 'true' }}
+      - name: 7. Save Archive Artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: son-kurus-ios-${{ github.run_number }}
-          path: |
-            ios/App/build/App.ipa
-            ios/App/build/App.xcarchive
+          path: ios/App/build/App.xcarchive
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: 10. Cleanup temporary signing files
+      - name: 8. Cleanup API Key
         if: always()
-        run: |
-          security delete-keychain "$KEYCHAIN_NAME" || true
-          rm -rf ~/.appstoreconnect/private_keys || true
-          rm -f ios/App/exportOptions.plist || true
+        run: rm -rf ~/.appstoreconnect/private_keys ios/App/exportOptions.plist || true

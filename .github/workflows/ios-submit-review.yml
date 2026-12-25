@@ -149,17 +149,38 @@ jobs:
           if target_build["attributes"].get("usesNonExemptEncryption") is None:
               api("PATCH", f"/builds/{build_id}", body={"data": {"type": "builds", "id": build_id, "attributes": {"usesNonExemptEncryption": False}}})
 
-          # 4. Find or Create Editable App Store Version
-          _, vr = api("GET", f"/apps/{app_id}/appStoreVersions", params={"filter[platform]": "IOS", "limit": 10})
+          # 4. Find or Create Editable App Store Version (cancel pending WAITING_FOR_REVIEW to swap in newer build!)
+          def fetch_versions():
+              return api("GET", f"/apps/{app_id}/appStoreVersions", params={"filter[platform]": "IOS", "limit": 10})[1].get("data", [])
+
+          vr_list = fetch_versions()
           editable = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
           version_obj = None
-          for v in vr.get("data", []):
+          waiting_obj = None
+          for v in vr_list:
               va = v["attributes"]
-              if va.get("versionString") == TARGET_VER and va.get("appStoreState") in {"IN_REVIEW", "WAITING_FOR_REVIEW"}:
-                  print(f"Version {TARGET_VER} is already {va.get('appStoreState')}!")
+              if va.get("versionString") == TARGET_VER and va.get("appStoreState") == "IN_REVIEW":
+                  print(f"Version {TARGET_VER} is already IN_REVIEW!")
                   sys.exit(0)
+              if va.get("versionString") == TARGET_VER and va.get("appStoreState") == "WAITING_FOR_REVIEW":
+                  waiting_obj = v
               if va.get("appStoreState") in editable and version_obj is None:
                   version_obj = v
+
+          if waiting_obj and not version_obj:
+              print(f"Version {TARGET_VER} is WAITING_FOR_REVIEW -> Canceling old submission to swap in newer Build #{target_build['attributes'].get('version')}...")
+              _, rs_cur = api("GET", f"/apps/{app_id}/reviewSubmissions", params={"filter[platform]": "IOS", "limit": 10})
+              for sub in rs_cur.get("data", []):
+                  if sub["attributes"].get("state") in {"WAITING_FOR_REVIEW", "READY_FOR_REVIEW", "UNRESOLVED_ISSUES"}:
+                      api("PATCH", f"/reviewSubmissions/{sub['id']}", body={"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"canceled": True}}}, ok=(200, 204, 409))
+              for _ in range(10):
+                  time.sleep(3)
+                  for v in fetch_versions():
+                      if v["id"] == waiting_obj["id"] and v["attributes"].get("appStoreState") in editable:
+                          version_obj = v
+                          break
+                  if version_obj:
+                      break
 
           if version_obj:
               ver_id = version_obj["id"]

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-  appId: 'com.sonkurus.game',
+  appId: 'com.tahafirat.sonkurus',
   appName: 'Son Kuruş',
   webDir: 'dist',
   backgroundColor: '#140d11',

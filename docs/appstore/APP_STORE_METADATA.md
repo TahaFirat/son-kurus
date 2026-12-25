@@ -6,7 +6,7 @@ Bu belge, **Apple App Store Review** sürecinden ilk seferde ve en hızlı şeki
 
 ## 1. App Store Connect Genel Bilgiler
 
-- **Bundle ID:** `com.sonkurus.game` *(Xcode & App Store Connect'te aynı olmalı; istersen `capacitor.config.ts` ve `ios/App/App.xcodeproj` üzerinden kendi domain'inle değiştirebilirsin)*
+- **Bundle ID:** `com.tahafirat.sonkurus` *(Xcode & App Store Connect'te otomatik kayıtlı)*
 - **SKU:** `son-kurus-ios-001`
 - **Primary Language:** Turkish (`tr`) *(İsteğe bağlı olarak English (U.S.) eklenebilir)*
 - **Primary Category:** Games → **Simulation**
@@ -109,16 +109,17 @@ Thank you for your review!
 
 ## 6. App Store Review'a Gönderme (Mac Olmadan veya Mac İle)
 
-### Seçenek A — Mac Olmadan, Sertifika Uğraşmadan (GitHub Actions Cloud Signing!)
-`.github/workflows/ios-appstore.yml` **Xcode Otomatik Bulut İmzalama** kullanır — `.p12` veya `.mobileprovision` üretmene **hiç gerek yok**!
-1. App Store Connect → **Users and Access → Integrations → App Store Connect API** → **Generate API Key** (Role: **App Manager**) → `.p8` dosyasını indir, `Key ID` ve `Issuer ID`'yi kopyala.
-2. GitHub Repo → **Settings → Secrets and variables → Actions** altına yalnızca **4 bilgi** ekle:
-   - `APPLE_TEAM_ID` (Apple Developer → Membership → Team ID, 10 karakter)
-   - `APP_STORE_CONNECT_API_KEY_ID` (Key ID)
-   - `APP_STORE_CONNECT_ISSUER_ID` (Issuer ID)
-   - `APP_STORE_CONNECT_API_PRIVATE_KEY` (İndirdiğin `.p8` dosyasının metin içeriği)
-3. GitHub → **Actions → Build & Upload iOS to App Store Connect → Run workflow** butonuna tıkla.
-4. Yaklaşık 6–8 dakikada Xcode bulutta otomatik imzalayıp App Store Connect'e yükler; App Store Connect'te **Build'i seç → "Add for Review" → "Submit to App Review"** tıkla!
+### Seçenek A — Mac Olmadan Tam Otomatik Derle + İncelemeye Gönder (`liravo` / `tus-vaka` Pipeline'ı!)
+Projede iki GitHub Actions iş akışı hazır:
+1. `.github/workflows/ios-build.yml` — Bundle ID'yi (`com.tahafirat.sonkurus`) ve Provisioning Profile'ı App Store Connect API ile otomatik açar, imzalı `App.ipa` derler ve TestFlight / App Store Connect'e yükler.
+2. `.github/workflows/ios-submit-review.yml` — Tüm Türkçe/İngilizce mağaza metinlerini, gizlilik/destek URL'lerini, iPhone 6.7" + iPad 13" ekran görüntülerini ve Review Notlarını yükleyip **doğrudan Apple App Review'a gönderir**.
+
+Gereken 5 GitHub Secret (`liravo` / `tus-vaka-spot-akademi` ile birebir aynı isimler):
+- `APP_STORE_CONNECT_API_KEY`
+- `APP_STORE_CONNECT_KEY_ID`
+- `APP_STORE_CONNECT_ISSUER_ID`
+- `BUILD_CERTIFICATE_BASE64`
+- `P12_PASSWORD`
 
 ### Seçenek B — Mac / Xcode Üzerinden (2 Dakika)
 ```bash

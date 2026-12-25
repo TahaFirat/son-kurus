@@ -1,0 +1,305 @@
+name: App Store Connect Review Submission
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_string:
+        description: 'App Store marketing version (e.g. 1.0.0)'
+        required: true
+        default: '1.0.0'
+      submit_for_review:
+        description: 'Submit to Apple App Review immediately'
+        type: boolean
+        default: true
+      min_build_number:
+        description: 'Minimum iOS build number to wait for'
+        required: false
+        default: '0'
+      skip_screenshots:
+        description: 'Keep already-uploaded COMPLETE screenshots'
+        type: boolean
+        default: false
+
+jobs:
+  submit-app-store-review:
+    name: Upload Screenshots, Metadata & Submit to App Store Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BUNDLE_ID: com.tahafirat.sonkurus
+      PRIVACY_URL: https://tahafirat.github.io/son-kurus/privacy.html
+      SUPPORT_URL: https://tahafirat.github.io/son-kurus/support.html
+      APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      TARGET_VERSION: ${{ inputs.version_string || '1.0.0' }}
+      DO_SUBMIT: ${{ inputs.submit_for_review }}
+      MIN_BUILD_NUM: ${{ inputs.min_build_number || '0' }}
+      SKIP_SCREENSHOTS: ${{ inputs.skip_screenshots }}
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 3. Install API & Image Libraries
+        run: pip install --quiet pyjwt cryptography requests pillow
+
+      - name: 4. Upload Screenshots, Metadata, Build & Submit for Apple Review
+        run: |
+          python3 - << 'PYEOF'
+          import hashlib, io, os, pathlib, re, sys, time
+          import jwt, requests
+          from PIL import Image
+
+          API = "https://api.appstoreconnect.apple.com/v1"
+          BUNDLE_ID = os.environ["BUNDLE_ID"].strip()
+          PRIVACY_URL = os.environ["PRIVACY_URL"].strip()
+          SUPPORT_URL = os.environ["SUPPORT_URL"].strip()
+          TARGET_VER = os.environ.get("TARGET_VERSION", "1.0.0").strip()
+          DO_SUBMIT = os.environ.get("DO_SUBMIT", "true").lower() == "true"
+          MIN_BUILD_NUM = int(os.environ.get("MIN_BUILD_NUM", "0") or "0")
+          SKIP_SCREENSHOTS = os.environ.get("SKIP_SCREENSHOTS", "false").lower() == "true"
+
+          key_id = os.environ["APP_STORE_CONNECT_KEY_ID"].strip()
+          issuer_id = os.environ["APP_STORE_CONNECT_ISSUER_ID"].strip()
+          raw_key = os.environ["APP_STORE_CONNECT_API_KEY"].strip()
+          b64 = re.sub(r"-----BEGIN [^-]+-----|-----END [^-]+-----|\s+", "", raw_key)
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(b64[i:i+64] for i in range(0, len(b64), 64)) + "\n-----END PRIVATE KEY-----\n"
+
+          def auth_headers():
+              now = int(time.time()) - 20
+              token = jwt.encode(
+                  {"iss": issuer_id, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
+                  pem, algorithm="ES256", headers={"kid": key_id, "typ": "JWT"},
+              )
+              return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+          def api(method, path, params=None, body=None, ok=(200, 201, 204)):
+              url = path if path.startswith("http") else f"{API}{path}"
+              r = requests.request(method, url, headers=auth_headers(), params=params, json=body, timeout=45)
+              if r.status_code not in ok:
+                  print(f"[ASC ERROR] {method} {path} -> HTTP {r.status_code}")
+                  print(r.text[:2500])
+                  return r.status_code, (r.json() if r.text.strip().startswith("{") else {"raw": r.text})
+              return r.status_code, (r.json() if r.text.strip() else {})
+
+          # 1. Locate App
+          st, apps_res = api("GET", "/apps", params={"filter[bundleId]": BUNDLE_ID})
+          apps = apps_res.get("data", [])
+          if not apps:
+              sys.exit(f"App not found in App Store Connect for bundleId={BUNDLE_ID}. Create it once at https://appstoreconnect.apple.com/apps")
+          app_id = apps[0]["id"]
+          print(f"Found App: {apps[0]['attributes'].get('name')} (ID={app_id})")
+
+          # 2. Update App Info Localizations (Subtitle + Privacy Policy URL)
+          st_ai, ai_res = api("GET", f"/apps/{app_id}/appInfos")
+          for ai in ai_res.get("data", []):
+              ai_id = ai["id"]
+              _, ail_res = api("GET", f"/appInfos/{ai_id}/appInfoLocalizations")
+              for ail in ail_res.get("data", []):
+                  loc = ail["attributes"].get("locale", "")
+                  is_tr = loc.lower().startswith("tr")
+                  api(
+                      "PATCH",
+                      f"/appInfoLocalizations/{ail['id']}",
+                      body={
+                          "data": {
+                              "type": "appInfoLocalizations",
+                              "id": ail["id"],
+                              "attributes": {
+                                  "subtitle": "İstanbul Yaşam Simülasyonu" if is_tr else "Istanbul Pixel Life Simulator",
+                                  "privacyPolicyUrl": PRIVACY_URL,
+                              },
+                          }
+                      },
+                      ok=(200, 201, 409),
+                  )
+
+          # 3. Wait for latest VALID build
+          target_build = None
+          for attempt in range(40):
+              st, b_res = api("GET", "/builds", params={"filter[app]": app_id, "include": "preReleaseVersion", "sort": "-uploadedDate", "limit": 10})
+              included_prv = {x["id"]: x["attributes"].get("version") for x in b_res.get("included", []) if x.get("type") == "preReleaseVersions"}
+              for b in b_res.get("data", []):
+                  attrs = b["attributes"]
+                  prv_id = b.get("relationships", {}).get("preReleaseVersion", {}).get("data", {}).get("id")
+                  prv_ver = included_prv.get(prv_id, "")
+                  pstate = attrs.get("processingState")
+                  bver_int = int(re.sub(r"\D", "", str(attrs.get("version", "0"))) or "0")
+                  if prv_ver == TARGET_VER and bver_int >= MIN_BUILD_NUM:
+                      if pstate == "VALID":
+                          target_build = b
+                          break
+                      elif pstate == "PROCESSING":
+                          print(f"  [Poll {attempt+1}/40] Build {TARGET_VER} (#{bver_int}) PROCESSING...")
+              if target_build:
+                  break
+              time.sleep(15)
+
+          if not target_build:
+              sys.exit(f"No VALID build found for version {TARGET_VER}!")
+          build_id = target_build["id"]
+          print(f"Using VALID Build id={build_id} (#{target_build['attributes'].get('version')})")
+
+          if target_build["attributes"].get("usesNonExemptEncryption") is None:
+              api("PATCH", f"/builds/{build_id}", body={"data": {"type": "builds", "id": build_id, "attributes": {"usesNonExemptEncryption": False}}})
+
+          # 4. Find or Create Editable App Store Version
+          _, vr = api("GET", f"/apps/{app_id}/appStoreVersions", params={"filter[platform]": "IOS", "limit": 10})
+          editable = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+          version_obj = None
+          for v in vr.get("data", []):
+              va = v["attributes"]
+              if va.get("versionString") == TARGET_VER and va.get("appStoreState") in {"IN_REVIEW", "WAITING_FOR_REVIEW"}:
+                  print(f"Version {TARGET_VER} is already {va.get('appStoreState')}!")
+                  sys.exit(0)
+              if va.get("appStoreState") in editable and version_obj is None:
+                  version_obj = v
+
+          if version_obj:
+              ver_id = version_obj["id"]
+              api("PATCH", f"/appStoreVersions/{ver_id}", body={"data": {"type": "appStoreVersions", "id": ver_id, "attributes": {"versionString": TARGET_VER, "releaseType": "AFTER_APPROVAL"}}})
+          else:
+              st, created = api("POST", "/appStoreVersions", body={"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": TARGET_VER, "releaseType": "AFTER_APPROVAL"}, "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})
+              if st not in (200, 201):
+                  sys.exit("Failed to create App Store Version!")
+              ver_id = created["data"]["id"]
+
+          st, _ = api("PATCH", f"/appStoreVersions/{ver_id}/relationships/build", body={"data": {"type": "builds", "id": build_id}})
+          if st not in (200, 204):
+              sys.exit("Failed to attach build!")
+
+          # 5. Update Turkish & English Metadata + Upload Screenshots
+          DESC_TR = (
+              "Yağmurlu bir İstanbul gecesinde, cebinde yalnızca birkaç kuruşla yeni bir başlangıç yap.\n\n"
+              "Son Kuruş; gerçekçi hayatta kalma mekaniklerini sıcak bir piksel-art İstanbul atmosferiyle birleştiren, tamamen çevrimdışı tek oyunculu bir yaşam simülasyonudur.\n\n"
+              "ÖNE ÇIKAN ÖZELLİKLER\n"
+              "• Yaşayan 6 İstanbul Semti: İskele, Çarşı, Park, Hanlar, Sahil ve Zirve.\n"
+              "• Gerçekçi Hayatta Kalma: Tokluk, hijyen, umut, vücut sıcaklığı ve dayanıklılık dengesini koru.\n"
+              "• Sıfırdan Zirveye Kariyer: Günlük işler, fırın ve seyyar tezgâh vardiyaları, balıkçılık, hurda toplama, kendi odanı kiralama, dükkân açma ve Boğaz rezidansı.\n"
+              "• Dört Mevsim & 24 Gece Hikâyesi: Sonbahar, kış, ilkbahar, yaz döngüsü ve dinamik şehir gündemleri.\n"
+              "• Reklamsız ve Çevrimdışı: İnternet bağlantısı gerekmez, hesap gerektirmez, veri toplamaz."
+          )
+          DESC_EN = (
+              "Begin with just a few coins on a rainy Istanbul night.\n\n"
+              "Son Kurus is a fully offline, single-player pixel-art life and survival simulation set across six living Istanbul districts.\n\n"
+              "KEY FEATURES\n"
+              "• Six Living Istanbul Districts: Explore the Pier, Bazaar, Park, Inns, Coast, and Summit.\n"
+              "• Deep Survival Mechanics: Balance hunger, hygiene, hope, warmth, and stamina across four seasons.\n"
+              "• Climb from Street to Summit: Work shifts, fish at the pier, rent your own room, open a shop, and reach the Bosphorus summit.\n"
+              "• Offline & Private: No accounts, no ads, no tracking, and no internet required."
+          )
+          PROMO_TR = "Cebinde birkaç kuruşla yağmurlu bir İstanbul akşamında başla. Barınak bul, çalış, dostlar edin ve kendi odanın anahtarından zirveye yürü."
+          PROMO_EN = "Start on a rainy Istanbul evening with almost nothing. Survive the cold, work shifts, earn your own room key, and climb to the summit."
+          KW_TR = "istanbul,hayatta kalma,yaşam simülasyonu,piksel,pixel art,offline,rpg,ekonomi,sokak,kariyer"
+          KW_EN = "istanbul,survival,life sim,pixel art,offline,rpg,tycoon,homeless,indie,retro"
+
+          def upload_screenshot_set(loc_id, display_type, img_files):
+              _, sets_res = api("GET", f"/appStoreVersionLocalizations/{loc_id}/appScreenshotSets")
+              target_set = next((s for s in sets_res.get("data", []) if s["attributes"].get("screenshotDisplayType") == display_type), None)
+              if not target_set:
+                  st_c, created_set = api("POST", "/appScreenshotSets", body={"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": display_type}, "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}})
+                  if st_c not in (200, 201):
+                      return False
+                  target_set = created_set["data"]
+              set_id = target_set["id"]
+              _, old_res = api("GET", f"/appScreenshotSets/{set_id}/appScreenshots")
+              for old_sc in old_res.get("data", []):
+                  api("DELETE", f"/appScreenshots/{old_sc['id']}", ok=(200, 204))
+              uploaded = []
+              for img_path in img_files:
+                  im = Image.open(img_path).convert("RGB")
+                  buf = io.BytesIO()
+                  im.save(buf, "PNG", optimize=True)
+                  raw_bytes = buf.getvalue()
+                  md5_hex = hashlib.md5(raw_bytes).hexdigest()
+                  st_r, res_obj = api("POST", "/appScreenshots", body={"data": {"type": "appScreenshots", "attributes": {"fileName": img_path.name, "fileSize": len(raw_bytes)}, "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}}}})
+                  if st_r not in (200, 201):
+                      return False
+                  sc_id = res_obj["data"]["id"]
+                  for op in res_obj["data"]["attributes"].get("uploadOperations", []):
+                      hdrs = {h["name"]: h["value"] for h in op.get("requestHeaders", [])}
+                      chunk = raw_bytes[op["offset"]:op["offset"] + op["length"]]
+                      pr = requests.request(op["method"], op["url"], headers=hdrs, data=chunk, timeout=60)
+                      if pr.status_code not in (200, 201, 204):
+                          return False
+                  api("PATCH", f"/appScreenshots/{sc_id}", body={"data": {"type": "appScreenshots", "id": sc_id, "attributes": {"uploaded": True, "sourceFileChecksum": md5_hex}}})
+                  uploaded.append(sc_id)
+              for _ in range(18):
+                  states = [api("GET", f"/appScreenshots/{sid}")[1].get("data", {}).get("attributes", {}).get("assetDeliveryState", {}).get("state") for sid in uploaded]
+                  if all(s == "COMPLETE" for s in states):
+                      print(f"All {len(uploaded)} screenshots COMPLETE in {display_type}!")
+                      return True
+                  if any(s == "FAILED" for s in states):
+                      return False
+                  time.sleep(5)
+              return True
+
+          iphone_shots = sorted(pathlib.Path("docs/appstore/screenshots").glob("iphone-6.7-*.png"))
+          ipad_shots = sorted(pathlib.Path("docs/appstore/screenshots").glob("ipad-13-*.png"))
+
+          _, loc_res = api("GET", f"/appStoreVersions/{ver_id}/appStoreVersionLocalizations")
+          for loc in loc_res.get("data", []):
+              loc_id = loc["id"]
+              is_tr = loc["attributes"].get("locale", "").lower().startswith("tr")
+              api("PATCH", f"/appStoreVersionLocalizations/{loc_id}", body={"data": {"type": "appStoreVersionLocalizations", "id": loc_id, "attributes": {
+                  "description": DESC_TR if is_tr else DESC_EN,
+                  "promotionalText": PROMO_TR if is_tr else PROMO_EN,
+                  "keywords": KW_TR if is_tr else KW_EN,
+                  "supportUrl": SUPPORT_URL,
+              }}})
+              if not SKIP_SCREENSHOTS:
+                  if iphone_shots:
+                      upload_screenshot_set(loc_id, "APP_IPHONE_67", iphone_shots)
+                  if ipad_shots:
+                      upload_screenshot_set(loc_id, "APP_IPAD_PRO_3GEN_129", ipad_shots)
+
+          # 6. Update App Review Notes
+          REVIEW_NOTES = (
+              "Hello Apple App Review Team,\n\n"
+              "Son Kurus is a fully offline, single-player 2D pixel-art life simulation game bundled completely inside the app "
+              "(no external web loading, no login required, no ads, no IAPs, and no data collection).\n\n"
+              "Quick Testing Guide:\n"
+              "1. Launch the app and tap 'Yeni Oyun' (New Game) -> choose any of the 4 character origins.\n"
+              "2. Use the on-screen touch joystick (bottom-left) to walk left/right, and tap the golden action button (bottom-right) "
+              "to enter buildings (such as BARINAK / Shelter or FIRIN / Bakery), talk to passersby, or interact with street objects.\n"
+              "3. Top-right buttons open Bag (Canta), Career (Kariyer), District Map (Harita), Journal (Gunluk), Audio toggle, and Pause Menu.\n"
+              "4. Supports both iPhone and iPad in portrait and landscape orientations.\n\n"
+              "Thank you!"
+          )
+          st_rd, rd_res = api("GET", f"/appStoreVersions/{ver_id}/appStoreReviewDetail", ok=(200, 404))
+          if st_rd == 200 and rd_res.get("data"):
+              rd_id = rd_res["data"]["id"]
+              api("PATCH", f"/appStoreReviewDetails/{rd_id}", body={"data": {"type": "appStoreReviewDetails", "id": rd_id, "attributes": {"demoAccountRequired": False, "notes": REVIEW_NOTES}}})
+
+          if not DO_SUBMIT:
+              print("DO_SUBMIT=false -> Metadata & screenshots synced without submitting.")
+              sys.exit(0)
+
+          # 7. Submit to Apple App Review
+          _, rs_list = api("GET", f"/apps/{app_id}/reviewSubmissions", params={"filter[platform]": "IOS", "limit": 10})
+          for sub in rs_list.get("data", []):
+              if sub["attributes"].get("state") in {"READY_FOR_REVIEW", "UNRESOLVED_ISSUES"}:
+                  api("PATCH", f"/reviewSubmissions/{sub['id']}", body={"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"canceled": True}}}, ok=(200, 204, 409))
+
+          st1, sub_created = api("POST", "/reviewSubmissions", body={"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"}, "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})
+          if st1 not in (200, 201):
+              sys.exit("Failed to create reviewSubmission!")
+          sub_id = sub_created["data"]["id"]
+
+          st2, _ = api("POST", "/reviewSubmissionItems", body={"data": {"type": "reviewSubmissionItems", "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub_id}}, "appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver_id}}}}})
+          if st2 not in (200, 201):
+              sys.exit("Failed to attach appStoreVersion to reviewSubmission!")
+
+          st3, _ = api("PATCH", f"/reviewSubmissions/{sub_id}", body={"data": {"type": "reviewSubmissions", "id": sub_id, "attributes": {"submitted": True}}})
+          if st3 not in (200, 201):
+              sys.exit("Apple rejected final review submission — see validation details above!")
+
+          _, ver_check = api("GET", f"/appStoreVersions/{ver_id}")
+          print(f"SUCCESS! App Store Version {TARGET_VER} state is now: {ver_check.get('data', {}).get('attributes', {}).get('appStoreState')}")
+          PYEOF

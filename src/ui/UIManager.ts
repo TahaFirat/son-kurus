@@ -423,7 +423,7 @@ export class UIManager {
     this.pad = press
     const down = (a: string, b: string) => +(this.keys.has(a) || this.keys.has(b))
     if (Math.abs(a) <= 0.16) this.neutral = false
-    g.running = g.state === 'PLAYING' && (!!down('ShiftLeft', 'ShiftRight') || Math.abs(this.stick) > 0.92 || !!cp?.buttons[1]?.pressed)
+    g.running = g.state === 'PLAYING' && (!!down('ShiftLeft', 'ShiftRight') || Math.abs(this.stick) > 0.62 || !!cp?.buttons[1]?.pressed)
     g.axis = g.state !== 'PLAYING' ? 0 : this.stick || down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') || (!this.neutral && Math.abs(a) > 0.16 ? a : 0)
   }
   private padBlocked = false
@@ -441,18 +441,61 @@ export class UIManager {
       if(cursor)cursor.style.left=a.cursor*100+'%'
       const t=reduced?0:a.pierTime
       const set=(selector:string,key:string,value:string)=>this.app.querySelector?.(selector)?.setAttribute(key,value)
-      set('.ferry','transform','translate('+Math.round((t*10+88)%290-122)+' 0)')
-      if(a.fishing==='idle')return
-      const cast=reduced?1:Math.min(1,(a.pierTime-a.castAt)/.45)
-      const pull=a.fishing==='reel'?(a.hits?46:22):0
-      const x=Math.round(90+68*cast-pull)
-      const wave=Math.round(Math.sin(t*6)*1.5)
-      const y=Math.round(21+cast*59-39*Math.sin(cast*Math.PI))+wave+(a.fishing==='bite'?12:0)
-      const tip=21+Math.round(7*Math.sin(cast*Math.PI))-(pull?7:0)
-      set('.rod','d','M53 58L90 '+tip)
-      set('.fishingLine','d','M90 '+tip+' Q'+Math.round((x+90)/2)+' '+(pull?48:tip+9)+' '+x+' '+y)
-      set('.bobber','transform','translate('+x+' '+y+')')
-      set('.ripple','transform','translate('+x+' '+(84+wave)+') scale('+(cast===1?1+wave*.12:0)+' 1)')
+      set('.ferry','transform','translate('+Math.round((t*10+88)%310-130)+' 0)')
+      set('.cloudA','transform','translate('+Math.round((t*3.2)%270-30)+' 0)')
+      set('.cloudB','transform','translate('+Math.round((t*2.1+60)%270-40)+' 0)')
+      set('.waveA','transform','translate('+Math.round((t*9)%26-13)+' 0)')
+      set('.waveB','transform','translate('+Math.round(-((t*6)%28))+' 0)')
+      const g1x=Math.round((t*18+20)%284-16), g1y=Math.round(11+Math.sin(t*3.4)*3)
+      const g2x=Math.round((t*13+150)%284-16), g2y=Math.round(20+Math.cos(t*2.8)*2.5)
+      set('.gull1','transform','translate('+g1x+' '+g1y+')')
+      set('.gull2','transform','translate('+g2x+' '+g2y+')')
+      const flap1=Math.sin(t*8)>0?'M0 2L3 0L6 2L9 0L12 2':'M0 0L3 3L6 1L9 3L12 0'
+      const flap2=Math.cos(t*7.2)>0?'M0 2L2 0L4 2L6 0L8 2':'M0 0L2 2L4 1L6 2L8 0'
+      set('.gull1 .wing','d',flap1)
+      set('.gull2 .wing','d',flap2)
+      if(a.fishing==='idle'){
+        const sway=Math.round(Math.sin(t*1.8)*1.5)
+        const d='M54 57 Q74 '+(36+sway)+' 96 '+(22+sway)
+        set('.rod','d',d);set('.rodHi','d',d)
+        return
+      }
+      const cast=reduced?1:Math.min(1,(a.pierTime-a.castAt)/.42)
+      const fighting=a.fishing==='reel'
+      const biting=a.fishing==='bite'
+      const fightJitter=fighting?Math.sin(t*26)*4.2:0
+      const pull=fighting?(a.hits?52:26)+Math.round(Math.sin(t*14)*6):0
+      const x=Math.round(96+74*cast-pull+fightJitter*.5)
+      const wave=Math.round(Math.sin(t*5.5)*1.6)
+      const plunge=biting?Math.round(7+Math.abs(Math.sin(t*18))*5):0
+      const y=Math.round(22+cast*59-40*Math.sin(cast*Math.PI))+wave+plunge+(fighting?Math.round(Math.sin(t*19)*3):0)
+      const bend=fighting?17+Math.round(Math.sin(t*22)*3):biting?13+Math.round(Math.sin(t*16)*2):Math.round(9*Math.sin(cast*Math.PI))
+      const tipX=96+Math.round(bend*.45), tipY=22+bend
+      const ctrlX=76+Math.round(bend*.2), ctrlY=34+Math.round(bend*.15)
+      const rodD='M54 57 Q'+ctrlX+' '+ctrlY+' '+tipX+' '+tipY
+      set('.rod','d',rodD);set('.rodHi','d',rodD)
+      const sagX=Math.round((tipX+x)/2), sagY=fighting||biting?Math.round((tipY+y)/2+2):Math.round((tipY+y)/2+11)
+      set('.fishingLine','d','M'+tipX+' '+tipY+' Q'+sagX+' '+sagY+' '+x+' '+y)
+      set('.bobber','transform','translate('+x+' '+y+') rotate('+(biting?18:fighting?-16:Math.round(Math.sin(t*4)*6))+')')
+      const ripScale=cast<0.95?0:biting?1.25+Math.abs(Math.sin(t*16))*.55:fighting?1.1+Math.abs(Math.sin(t*20))*.45:0.75+Math.abs(Math.sin(t*3.5))*.35
+      set('.ripple','transform','translate('+x+' '+(83+wave)+') scale('+ripScale.toFixed(2)+' 1)')
+      const splashActive=(cast>0.85&&cast<1)||biting||fighting
+      set('.splashSpray','opacity',splashActive?'0.95':'0')
+      const spY=Math.round(82-Math.abs(Math.sin(t*18))*(biting?5:fighting?7:4))
+      set('.splashSpray','transform','translate('+x+' '+spY+') scale('+(fighting?1.15:0.95)+')')
+      if(fighting){
+        const leapCycle=(t*2.1)%1
+        const leapH=6+Math.round(Math.abs(Math.sin(leapCycle*Math.PI))*18)
+        const tilt=Math.round((0.5-leapCycle)*68)
+        set('.fishJump','opacity','1')
+        set('.fishJump','transform','translate('+(x+8)+' '+(82-leapH)+') rotate('+tilt+')')
+      }else if(biting){
+        const bobTail=Math.round(Math.abs(Math.sin(t*14))*7)
+        set('.fishJump','opacity','0.92')
+        set('.fishJump','transform','translate('+(x+7)+' '+(81-bobTail)+') rotate(-32)')
+      }else{
+        set('.fishJump','opacity','0')
+      }
       return
     }
     if(!g.indoorsAtHome&&g.panel!=='store')return
@@ -652,6 +695,7 @@ export class UIManager {
   conversation() {
     const g = this.g, p = g.p
     const back = this.btn('Diğer konular', () => this.talk('door'), 'back')
+    let sideTalk = ''
     let answers = ''
     if (g.panel === 'cat') {
       answers += this.actions(g.choices())
@@ -671,15 +715,15 @@ export class UIManager {
       const adviceBtn = this.btn('Ne önerirsin?', () => this.talk('advice'), 'chat')
       const receiptHtml = g.shopReceipt ? '<p class="receipt shopReceipt" role="status">' + g.shopReceipt + '</p>' : ''
       if (receiptHtml) answers += receiptHtml
-      if (talkBtns) answers += '<div class="choiceTag">GÖREV &amp; SOHBET</div>' + talkBtns
+      if (talkBtns) sideTalk += '<div class="choiceTag">GÖREV &amp; SOHBET</div><div class="sideTalkBtns">' + talkBtns + adviceBtn + '</div>'
+      else sideTalk += '<div class="sideTalkBtns">' + adviceBtn + '</div>'
       const isStall = g.building === 2 || g.building === 3
       if (actionBtns) answers += '<div class="choiceTag">İŞLEM &amp; ALIŞVERİŞ</div>' + (isStall ? '<div class="shopGrid">' + actionBtns + '</div>' : actionBtns)
-      answers += adviceBtn
     } else {
       if (g.panel === 'delivery') answers += this.actions(g.choices())
       answers += back
     }
-    return dialogue(g) + '<div class="answers">' + answers + '</div>'
+    return '<div class="dialogSplit"><div class="dialogCol">' + dialogue(g) + sideTalk + '</div><div class="answers">' + answers + '</div></div>'
   }
 
   private careerBody() {
@@ -1075,16 +1119,28 @@ export class UIManager {
         if(g.panel==='fishing'){
           const a=g.activities,f=a.fishing
           const total=p.fish.reduce((n,v,i)=>n+v*prices[i],0)
-          const prompt=f==='wait'?'Şamandırayı izle…':f==='bite'?'Balık vurdu! Şimdi çek':f==='reel'?'İbre yeşildeyken sar · '+a.hits+'/2':'Oltayı at · 20 dk · 4 dayanıklılık'
+          const prompt=f==='wait'?'Şamandırayı izle…':f==='bite'?'Balık vurdu! Şimdi çek!':f==='reel'?'Yeşildeyken sar · '+a.hits+'/2':'Oltayı at · 20 dk · 4 day.'
           const castReason = f === 'idle' && (p.time >= 1300 || p.stats[4] < 4) ? '20 dk ve 4 dayanıklılık gerekli' : ''
-          html=panel('İskele · Balık tut','<div class="roomInfo"><span>'+clock(p.time)+' · ₺'+p.cash+'</span><span>Dayanıklılık '+Math.floor(p.stats[4])+'/100</span></div>'+pierArt(g)+
-            (f==='reel'?'<div class="lineTrack"><b style="left:'+((a.sweet-g.reelRadius)*100)+'%;width:'+(200*g.reelRadius)+'%"></b><i></i></div>':'')+
-            this.btn(prompt,()=>a.cast(g),undefined,'castLine '+(f==='bite'?'gold':''),castReason)+
-            '<div class="roomMessage" role="status">'+(a.note||(this.isTouch?'Şamandıra batınca düğmeye dokun, ardından yeşil aralıkta iki kez sar.':'Şamandıra batınca çek. Ardından yeşil aralıkta iki kez sar. Düğmeyi veya boşluk tuşunu kullan.'))+'</div>'+
-            '<p>'+fishNames.map((n,i)=>n+' × '+p.fish[i]).join(' · ')+'</p>'+
-            (total&&f==='idle'?this.btn('Tümünü sat · ₺'+total,()=>a.sellFish(g),'coin')+'<small>Balıkları saklayıp evde ocakta da pişirebilirsin.</small>':'')+
-            (g.hasHome&&f==='idle'?this.tripButton('home','Eve dön'):'')+
-            this.btn('Sokağa dön',nav('PLAYING'),'back','exit'))
+          const track = f === 'reel'
+            ? '<div class="lineTrack"><b style="left:'+((a.sweet-g.reelRadius)*100)+'%;width:'+(200*g.reelRadius)+'%"></b><i></i></div>'
+            : ''
+          const bagChips = '<div class="fishBag">' + fishNames.map((n,i)=>'<span>'+n+' <b>×'+p.fish[i]+'</b></span>').join('') + '</div>'
+          const actionRow = '<div class="fishingActions">' +
+            (total&&f==='idle'?this.btn('Sat · ₺'+total,()=>a.sellFish(g),'coin','gold'):'') +
+            (g.hasHome&&f==='idle'?this.tripButton('home','Eve dön'):'') +
+            this.btn('Sokağa dön',nav('PLAYING'),'back','exit') +
+            '</div>'
+          html=panel('İskele · Balık tut',
+            '<div class="fishingLayout">'+
+              '<div class="fishingStage">'+pierArt(g)+track+'</div>'+
+              '<div class="fishingSide">'+
+                '<div class="roomInfo"><span>'+clock(p.time)+' · ₺'+p.cash+'</span><span>Day. '+Math.floor(p.stats[4])+'/100</span></div>'+
+                this.btn(prompt,()=>a.cast(g),undefined,'castLine '+(f==='bite'||f==='reel'?'gold':''),castReason)+
+                '<div class="roomMessage" role="status">'+(a.note||(this.isTouch?'Şamandıra batınca çek, sonra yeşil aralıkta iki kez sar.':'Şamandıra batınca çek. Ardından yeşil aralıkta iki kez sar.'))+'</div>'+
+                bagChips+
+                actionRow+
+              '</div>'+
+            '</div>')
           break
         }
         if(g.indoorsAtHome){
@@ -1546,7 +1602,7 @@ export class UIManager {
       const di = this.el('dayIcon')
       if (di) di.innerHTML = icon(isNightNow ? 'moon' : 'sun')
     }
-    put('place', compactScreen ? this.book.name(g.zone) : this.book.name(g.zone) + ' · ' + (g.zone + 1) + '. blok' + (isStop(g.zone) ? ' · Durak' : ''))
+    put('place', compactScreen ? this.book.name(g.zone) + ' · ' + ((g.zone % 5) + 1) + '/5' : this.book.name(g.zone) + ' · ' + (g.zone + 1) + '. blok' + (isStop(g.zone) ? ' · Durak' : ''))
     put('tierBadge', tiers[g.tier][0])
     put('weather', weather[g.weather])
     if (this.lastWeather !== g.weather) {

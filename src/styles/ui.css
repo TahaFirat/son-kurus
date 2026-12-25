@@ -260,9 +260,7 @@ p { line-height: 1.54; margin: 10px 0; max-width: 68ch; text-shadow: 0 1px 0 rgb
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(207, 160, 85, 0.55) transparent;
-  animation: fadeRise 0.14s steps(4);
 }
-@keyframes fadeRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
 /* =========================================================
    ANA MENÜ (İSTANBUL DÜKKAN TABELASI & TENTE PİKSEL SUNUMU)
@@ -1412,6 +1410,9 @@ body > #notice { position: fixed; bottom: var(--b); left: 50%; transform: transl
   border-bottom: 2px solid #593e36;
   margin-bottom: 3px;
 }
+.dialogSplit { display: block; }
+.sideTalkBtns { display: grid; gap: 6px; margin-bottom: 8px; }
+.sideTalkBtns button { justify-content: start; text-align: left; padding: 5px 12px 7px; min-height: 44px; font-size: 17.5px; width: 100%; }
 .shopReceipt { width: 100%; box-sizing: border-box; margin: 2px 0 6px; font: 400 17px/1.2 var(--display); }
 .shopGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .shopGrid button { min-height: 44px; padding: 4px 10px 6px; font-size: 16.5px; }
@@ -1593,11 +1594,36 @@ h1, h2, h3, b, strong, button, summary, .tierPill, .eyebrow, .floatPop, .ledger,
 .roomPrompt { display: block; padding: 5px 0; }
 .venueLinks { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .venueLinks button, .visitShop { min-height: 42px; color: var(--mint); border-image: var(--px-btn-mint) 4 fill stretch; }
-.castLine { min-height: 52px; justify-content: center; }
-.lineTrack { height: 28px; position: relative; margin: 12px 6px; background: #261729; border: 2px solid #070910; box-shadow: 0 2px 0 #070910; }
+.fishingLayout { display: grid; gap: 10px; align-items: start; }
+.fishingStage { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fishingSide { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.fishingSide .roomInfo { margin: 0; }
+.fishBag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 5px 8px;
+  background: var(--card);
+  border: 2px solid #6b4b3d;
+  font: 400 15.5px/1.1 var(--display);
+  color: var(--muted);
+}
+.fishBag b { color: var(--gold-hi); }
+.fishingActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fishingActions button { flex: 1 1 110px; margin-top: 0; }
+.biteBadge { animation: bitePulse 0.45s steps(2) infinite; }
+@keyframes bitePulse { 50% { opacity: 0.72; } }
+.castLine { min-height: 52px; justify-content: center; width: 100%; }
+.lineTrack { height: 28px; position: relative; margin: 6px 0 0; background: #261729; border: 2px solid #070910; box-shadow: 0 2px 0 #070910; }
 .lineTrack b, .lineTrack i { position: absolute; height: 100%; width: 32%; background: #3d986f; }
 .lineTrack i { height: 130%; top: -15%; width: 6px; margin-left: -3px; background: #ffe8b2; box-shadow: 0 0 0 2px #070910; }
-.apartment { width: 100%; display: block; margin: auto; max-height: 34vh; background: #141926; border: 2px solid var(--line-gold); box-shadow: 0 0 0 2px #070910; image-rendering: pixelated; }
+.apartment { width: 100%; display: block; margin: auto; max-height: 36vh; background: #141926; border: 2px solid var(--line-gold); box-shadow: 0 0 0 2px #070910; image-rendering: pixelated; }
+@media (min-width: 560px) and (max-height: 540px), (min-width: 720px) {
+  .fishingLayout { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  .fishingStage .apartment { max-height: 58vh; }
+  .fishingSide { justify-content: space-between; }
+}
 .roomInfo, .roomGoal, .roomMessage { font: 400 17px/1.25 var(--display); }
 .roomInfo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin: 6px 0; color: var(--mint); }
 .roomGoal {
@@ -1912,4 +1938,286 @@ body.perf-low .apartment .tenant { animation: none !important; }
 @media (max-width: 560px) {
   .gigCard { flex-direction: column; align-items: stretch; }
   .gigCard button { width: 100%; max-width: none; }
+}
+
+/* =========================================================
+   TEK EKRAN SIFIR KAYDIRMA MOBİL ETKİLEŞİMLİ MENÜ DÜZENİ
+   ========================================================= */
+@media (max-height: 540px) {
+  #app.building_modal,
+  #app.origin_select,
+  #app.paused,
+  #app.settings,
+  #app.day_summary {
+    padding: max(4px, env(safe-area-inset-top, 0px)) max(6px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+  }
+  .building_modal .panel,
+  .origin_select .panel,
+  .paused .panel,
+  .settings .panel,
+  .day_summary .panel {
+    width: min(98vw, 760px);
+    max-height: calc(100dvh - 8px);
+    align-self: center;
+    padding: 5px 10px 7px;
+    border-width: 7px;
+  }
+  .building_modal .panel header,
+  .origin_select .panel header,
+  .paused .panel header,
+  .settings .panel header,
+  .day_summary .panel header {
+    top: -5px;
+    margin: -5px -10px 5px;
+    padding: 4px 10px 4px;
+  }
+  .panel header h2 { font-size: 17px; line-height: 1.1; }
+  .panel header .square { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+  .panel header .square svg.uiIcon { width: 14px; height: 14px; }
+
+  /* Etkileşimli bina / sokak / çöp / balık / sohbet modalları: tek ekranda 2 sütunlu RPG düzeni */
+  .building_modal .dialogSplit {
+    display: grid;
+    grid-template-columns: minmax(175px, 35%) minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+  .building_modal .dialogCol { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .building_modal .sideTalkBtns { gap: 3px; margin-bottom: 0; }
+  .building_modal .sideTalkBtns button {
+    min-height: 27px;
+    padding: 2px 6px;
+    font-size: 12px;
+    line-height: 1.1;
+    border-width: 4px;
+    gap: 4px;
+  }
+  .building_modal .sideTalkBtns button svg.uiIcon { width: 14px; height: 14px; }
+  .building_modal .ledger {
+    padding: 2px 7px;
+    margin-bottom: 3px;
+    font-size: 12px;
+    line-height: 1.12;
+  }
+  .building_modal .panel > small {
+    display: block;
+    margin: 1px 0 2px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .building_modal .speech {
+    margin-top: 0;
+    gap: 6px;
+  }
+  .building_modal .portrait {
+    width: 34px;
+    height: 34px;
+    border-width: 2px;
+    box-shadow: 0 0 0 1px #0c0910, 0 2px 0 #0c0910;
+  }
+  .building_modal .speech strong { font-size: 14.5px; }
+  .building_modal .speakerRole { font-size: 10.5px; padding: 0 4px; border-width: 1px; }
+  .building_modal .reply {
+    font-size: 11.5px;
+    line-height: 1.2;
+    padding: 4px 6px;
+    margin: 2px 0;
+    border-width: 4px;
+  }
+  .building_modal .answers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 0;
+    min-width: 0;
+  }
+  .building_modal .answers > .choiceTag,
+  .building_modal .answers > .shopReceipt,
+  .building_modal .answers > .shopGrid,
+  .building_modal .answers > .homeAction {
+    grid-column: 1 / -1;
+  }
+  .building_modal .answers > button:only-child { grid-column: 1 / -1; }
+  .building_modal .choiceTag {
+    font-size: 11px;
+    padding: 1px 2px;
+    margin: 0;
+    border-bottom-width: 1px;
+  }
+  .building_modal .shopReceipt {
+    padding: 3px 7px;
+    margin: 0;
+    font-size: 12px;
+    border-width: 4px;
+  }
+  .building_modal .shopGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .building_modal .answers button,
+  .building_modal .shopGrid button {
+    min-height: 27px;
+    padding: 1px 5px 2px;
+    font-size: 11.5px;
+    line-height: 1.08;
+    border-width: 4px;
+    gap: 4px;
+  }
+  .building_modal .answers button small,
+  .building_modal .shopGrid button small {
+    font-size: 10px;
+    line-height: 1.04;
+    margin-top: 0;
+  }
+  .building_modal .answers button svg.uiIcon,
+  .building_modal .answers button img.itemSprite,
+  .building_modal .shopGrid button svg.itemSprite,
+  .building_modal .shopGrid button img.itemSprite {
+    width: 14px;
+    height: 14px;
+  }
+  .building_modal .modalFooter,
+  .paused .pauseFooter,
+  .day_summary .pauseFooter {
+    bottom: -7px;
+    margin: 5px -10px -7px;
+    padding: 4px 10px 5px;
+    gap: 4px;
+  }
+  .building_modal .modalFooter button,
+  .building_modal .exit,
+  .paused .pauseFooter button,
+  .day_summary .pauseFooter button {
+    min-height: 30px;
+    padding: 2px 8px;
+    font-size: 13.5px;
+    border-width: 5px;
+    margin-top: 0;
+  }
+  .paused .pauseFooter {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* Balık tutma modalı: tek ekranda yan yana 0px kaydırma */
+  .fishingLayout {
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+  }
+  .fishingStage .apartment { max-height: 60vh; }
+  .fishingSide { gap: 4px; }
+  .fishingSide .roomInfo { font-size: 12.5px; }
+  .fishingSide .castLine { min-height: 38px; font-size: 15px; padding: 2px 8px; border-width: 6px; }
+  .fishingSide .roomMessage { font-size: 12px; line-height: 1.18; padding: 4px 7px; border-width: 5px; }
+  .fishBag { padding: 3px 6px; font-size: 12.5px; }
+  .fishingActions button { min-height: 30px; font-size: 13px; border-width: 5px; padding: 2px 6px; }
+  .lineTrack { height: 20px; margin: 4px 0 0; }
+
+  /* Karakter seçimi: 2x2 tek ekranda sıfır kaydırma */
+  .origin_select .homeHero { display: none; }
+  .origin_select .originGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 2px;
+  }
+  .origin_select .origin {
+    padding: 5px 7px;
+    border-width: 6px;
+    gap: 4px;
+  }
+  .origin_select .origin span { gap: 8px; }
+  .origin_select .originArt { width: 44px; height: 44px; }
+  .origin_select .origin b { font-size: 15.5px; margin-bottom: 1px; }
+  .origin_select .origin small { font-size: 11px; line-height: 1.16; margin-top: 1px; }
+  .origin_select .originTags { margin-top: 3px; gap: 3px; }
+  .origin_select .originTags span { font-size: 10.5px; padding: 0 4px; }
+  .origin_select .loadoutBox { margin: 5px 0 0; padding: 5px 7px; }
+  .origin_select .loadoutHead { margin-bottom: 4px; }
+  .origin_select .loadoutHead b { font-size: 14px; }
+  .origin_select .perkChip { min-height: 32px; padding: 2px 6px; font-size: 12px; }
+
+  /* Mola (PAUSED) tek ekran düzeni */
+  .paused .tabBar { margin-bottom: 5px; gap: 4px; }
+  .paused .tabBar button { min-height: 30px; font-size: 13.5px; border-width: 5px; padding: 1px 4px; }
+  .paused .tabBody { min-height: 0; }
+  .paused .saveLine { padding: 4px 8px; margin-bottom: 5px; font-size: 13.5px; }
+  .paused .wealthGrid { gap: 5px; margin-bottom: 5px; }
+  .paused .wealthGrid article { padding: 4px 7px; border-width: 5px; }
+  .paused .wealthGrid strong { font-size: 16.5px; }
+  .paused .wealthGrid small { font-size: 11.5px; }
+  .paused .pauseGrid { gap: 5px; }
+  .paused .tileBtn { min-height: 50px; padding: 4px; gap: 2px; font-size: 14px; border-width: 6px; }
+  .paused .tileBtn svg.uiIcon { width: 17px; height: 17px; }
+
+  /* Ayarlar (SETTINGS) ve Mola Ses & Kontrol: 2 sütunlu kompakt kartlar (0px kaydırma) */
+  .settings .panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 6px;
+    row-gap: 4px;
+    align-content: start;
+  }
+  .settings .panel header,
+  .settings .panel > small,
+  .settings .panel > .receipt { grid-column: 1 / -1; }
+  .settings .panel > small { margin-top: 0; font-size: 11px; line-height: 1.1; }
+  .paused .tabBody:has(.settingsGroup) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    align-items: stretch;
+  }
+  .settingsGroup {
+    margin-top: 0;
+    padding: 4px 7px 5px;
+  }
+  .settingsGroup h3 { font-size: 13px; margin: 0 0 3px; }
+  .settingsGroup > button { min-height: 26px; font-size: 12.5px; margin-bottom: 3px; border-width: 4px; padding: 1px 6px; }
+  .settingsGroup .row button { min-height: 26px; font-size: 12px; border-width: 4px; padding: 1px 6px; }
+  .joySizeGroup { gap: 2px; margin-bottom: 3px; }
+  .joySizeGroup small { font-size: 11px; }
+  .joySizeRow, .zoomSettingRow { gap: 4px; }
+  .joySizeRow button, .zoomSettingRow button { min-height: 25px; font-size: 12px; border-width: 4px; padding: 1px 3px; }
+  .audioSwitch { gap: 4px; margin-bottom: 2px; }
+  .audioSwitch button { min-width: 0; min-height: 25px; font-size: 12px; border-width: 4px; padding: 1px 4px; }
+  .panel .mix { min-height: 20px; margin-top: 0; grid-template-columns: 56px 1fr 32px; gap: 4px; font-size: 11.5px; }
+  .mix input { min-height: 18px; height: 18px; }
+  .mix span { font-size: 12px; }
+
+  /* Gün Özeti (DAY_SUMMARY) tek ekran */
+  .day_summary .summaryBanner { padding: 4px 8px; margin-bottom: 4px; font-size: 13px; line-height: 1.2; }
+  .day_summary .tomorrowPost { padding: 4px 8px; margin-bottom: 4px; }
+  .day_summary .tomorrowPost small { font-size: 11px; margin-bottom: 1px; }
+  .day_summary .tomorrowPost b { font-size: 13.5px; }
+  .day_summary .homeHero { display: none; }
+  .day_summary .summaryKpi { gap: 5px; margin-bottom: 4px; }
+  .day_summary .summaryKpi article { padding: 3px 6px; border-width: 5px; }
+  .day_summary .summaryKpi strong { font-size: 16px; margin-top: 1px; }
+  .day_summary .summaryKpi small { font-size: 11px; }
+  .day_summary h3 { font-size: 13.5px; margin: 4px 0 3px; }
+  .day_summary .summaryStats { gap: 4px; }
+  .day_summary .sumStat { padding: 3px 5px; border-width: 5px; }
+  .day_summary .sumStatHead { font-size: 11.5px; margin-bottom: 2px; gap: 3px; }
+  .day_summary .sumStatHead b { font-size: 13px; }
+  .day_summary .xpPill { padding: 2px 6px; font-size: 12px; }
+  .day_summary .summaryLog { padding: 4px 8px; gap: 2px; font-size: 12px; }
+  .day_summary .summaryLog li:nth-child(n+3) { display: none; }
+}
+
+/* Dikey telefonda etkileşimli bina modalları da temiz ve kompakt dursun */
+@media (max-width: 569px) and (min-height: 541px) {
+  .building_modal .panel {
+    width: 98vw;
+    max-height: calc(100dvh - 16px);
+    align-self: center;
+    padding: 8px 10px 10px;
+  }
+  .building_modal .panel header { top: -8px; margin: -8px -10px 6px; padding: 6px 10px; }
+  .building_modal .portrait { width: 52px; height: 52px; }
+  .building_modal .reply { font-size: 15px; padding: 7px 10px; margin: 5px 0 7px; }
+  .building_modal .answers { gap: 5px; padding: 0 0 8px; }
+  .building_modal .answers button { min-height: 38px; padding: 3px 9px; font-size: 15px; }
+  .building_modal .shopGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .building_modal .shopGrid button { min-height: 36px; font-size: 14px; padding: 2px 6px; }
+  .building_modal .modalFooter { margin: 8px -10px -10px; padding: 6px 10px 8px; bottom: -10px; }
 }

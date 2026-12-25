@@ -1899,12 +1899,14 @@ export class PixelStreet {
       }
     } else if (!menu && Math.abs(g.speed) > 0.12) {
       pose = 'walk'
+      const fast = Math.abs(g.speed) > 5.2
       if (!menu && (p.wardrobe ?? 0) >= 1 && sp.work_upgraded.ready) {
         strip = sp.work_upgraded
-        frame = 3 + Math.floor(g.steps * 4.2) % 3
+        frame = 3 + Math.floor(g.steps * (fast ? 2.1 : 2.5)) % 3
       } else {
         strip = sp.walk
-        frame = Math.floor(g.steps * 4.5) % strip.frames
+        // 1 tam yürüyüş döngüsü (6 kare) = 2 adım: normal yürüyüşte 1:1 ayak senkronu, koşuda net atletik tempo!
+        frame = Math.floor(g.steps * (fast ? 2.4 : 3.0)) % strip.frames
       }
     } else if (!menu && p.wardrobe>=1 && sp.work_upgraded.ready) {
       if (p.stats[3] < 28 && sp.idle_shiver.ready) {
@@ -1938,26 +1940,31 @@ export class PixelStreet {
     }
 
     const speed = Math.abs(g.speed)
-    const lean = !menu && !this.still && pose === 'walk' ? this.strideLean : 0
-    // Adım ritmine kilitli keskin 1px sekme, dururken canlı nefes alma (ayaklar yere kilitli!), ısınmada el ovuşturma, çöpte sarsıntı!
-    const strideBob = !menu && !this.still && pose === 'walk' ? -round(Math.sin(this.phase) ** 2 * (speed > 5 ? 1.4 : 0.9)) : 0
+    const sprinting = !menu && !this.still && pose === 'walk' && speed > 5.2
+    // Ayak adımına kilitli keskin 1px dikey ritim (koşuda hafif dinamik adım sekmesi, piksel bozucu yamultma yok!)
+    const strideBob = !menu && !this.still && pose === 'walk'
+      ? (sprinting ? (frame % 3 === 1 ? -2 : frame % 3 === 2 ? -1 : 0) : (frame % 3 === 1 ? -1 : 0))
+      : 0
     const idleBreath = !this.still && (pose === 'idle' || pose === 'beg' || pose === 'warm')
       ? (Math.sin(this.time * (pose === 'warm' ? 4.4 : 2.5)) > 0.42 ? -1 : 0)
       : 0
     const warmMotion = !menu && !this.still && pose === 'warm' ? round(Math.sin(this.time * 6.5) * 1.2) : 0
     const rummageShake = !menu && !this.still && pose === 'rummage' && (frame === 1 || frame === 2)
       ? round(Math.sin(this.time * 26) * 0.65) : 0
-    const lift = round(Math.abs(lean) * 1.9 * Math.sin(this.phase) ** 2)
-    if (Math.abs(lean) > 0.2 && p.wardrobe === 0) {
-      for (let k = 0; k < 11; k++) {
-        const a = x - dir * (4 + k), z = y - 28 - lift + strideBob + round(Math.sin(this.time * 9 - k * 0.52) * k * 0.18)
-        b(a, z, 2, 3, '#973f2d'); b(a, z, 2, 1, '#eda657')
+    if (sprinting) {
+      // Hızlı koşuda piksel hizalı hız çizgileri ve topuk tozu (pikselleri bozmayan net silüet)
+      const pulse = Math.floor(this.time * 14) % 3
+      const tailX = x - drawDir * 10
+      b(tailX - drawDir * (pulse * 2), y - 28, 5, 1, '#fff2c766')
+      b(tailX - drawDir * (2 + ((pulse + 1) % 3) * 2), y - 18, 7, 1, '#dbe6f555')
+      b(tailX - drawDir * (1 + ((pulse + 2) % 3) * 2), y - 9, 4, 1, '#f0d8b055')
+      if (frame === 1 || frame === 4) {
+        b(x - drawDir * 8, y - 2, 2, 2, '#d8ccb888')
+        b(x - drawDir * 11, y - 4, 2, 1, '#d8ccb855')
       }
     }
     this.c.save()
-    this.c.translate(x + rummageShake, y + strideBob)
-    // Yalnız hızlı koşuda hafif öne eğim (normal yürüyüşte keskin dikey piksel hatlarını korur)
-    if (speed > 5.2 && Math.abs(lean) > 0.4) this.c.transform(1, 0, -lean * 0.055, 1, 0, 0)
+    this.c.translate(x + rummageShake + (sprinting && strideBob === -2 ? drawDir : 0), y + strideBob)
     let drawn = false
     if (idleBreath !== 0 && strip.ready && strip.img && typeof this.c.drawImage === 'function') {
       // İki parçalı nefes animasyonu: ayaklar/alt taban 100% yere sabit kalır, yalnız gövde/omuz 1px nefes alır!
@@ -3354,6 +3361,83 @@ export class PixelStreet {
     }
   }
 
+  private drawDistrictLandmark(x: number, y: number, i: number, night: boolean) {
+    const b = this.b, c = this.c
+    const dist = Math.floor(i / 5)
+    const sx = x - 82
+    // Semt sınırı giriş tabelası (her 5 blokta bir semt değişimi net olarak hissedilir!)
+    if (i % 5 === 0) {
+      const names = ['İSKELE', 'ÇARŞI', 'HANLAR', 'ATÖLYELER', 'PARKLAR', 'SAHİL']
+      const tones = ['#195a66', '#8a342c', '#5b4338', '#424c5c', '#295e42', '#1e5b78']
+      const trims = ['#6dd4c9', '#f2b857', '#d9a468', '#eb9c44', '#86d99c', '#82d8f0']
+      const title = names[dist] ?? 'SEMT'
+      const plateW = Math.max(38, title.length * 4 + 12)
+      const px = round(sx - plateW / 2)
+      // Dökme demir direk + pirinç tepe topuzu
+      b(sx - 2, y - 60, 4, 62, ink)
+      b(sx - 1, y - 59, 2, 60, '#5a505c')
+      b(sx - 1, y - 59, 1, 60, '#8d808f')
+      b(sx - 2, y - 62, 4, 2, gold)
+      // Semt tabelası
+      b(px - 1, y - 57, plateW + 2, 13, ink)
+      b(px, y - 56, plateW, 11, tones[dist] ?? '#2b3248')
+      b(px, y - 56, plateW, 1, trims[dist] ?? gold)
+      b(px, y - 46, plateW, 1, ink)
+      microPixelText(c, title, sx, y - 53, cream)
+      // Tabela altı sıcak fener (gece parlar!)
+      b(sx - 3, y - 43, 6, 5, ink)
+      b(sx - 2, y - 42, 4, 3, night ? '#ffe388' : '#d1bf99')
+      if (night) this.glow(sx, y - 40, 26, '#ffb95c', 0.24)
+    }
+    // Semte özgü sokak atmosferi & mimari dokular (sonsuz tekrar hissini kırar!)
+    if (dist === 0) {
+      // İskele: rıhtım palamar babası ve halat
+      b(sx - 5, y - 9, 10, 10, ink)
+      b(sx - 4, y - 8, 8, 8, '#384659')
+      b(sx - 6, y - 10, 12, 3, '#d99e3e')
+      b(sx - 4, y - 5, 8, 2, '#c29963')
+    } else if (dist === 1) {
+      // Çarşı: cadde üstü sıcak renkli pazar fenerleri
+      const swing = this.still ? 0 : round(Math.sin(this.time * 2.4 + i) * 0.8)
+      for (let k = 0; k < 4; k++) {
+        const lx = x - 62 + k * 40
+        const ly = y - 86 + (k === 1 || k === 2 ? 3 : 0) + swing
+        b(lx, ly - 2, 1, 2, ink)
+        b(lx - 2, ly, 5, 5, ink)
+        b(lx - 1, ly + 1, 3, 3, k % 2 ? '#e35542' : '#f2b857')
+        if (night) this.glow(lx, ly + 2, 14, k % 2 ? '#ff7c52' : '#ffd26b', 0.16)
+      }
+    } else if (dist === 2) {
+      // Hanlar: taş sütun kaidesi ve kemer feneri
+      b(sx - 4, y - 22, 8, 23, ink)
+      b(sx - 3, y - 21, 6, 21, '#7a685c')
+      b(sx - 3, y - 21, 2, 21, '#a69182')
+      b(sx - 5, y - 24, 10, 3, '#54463e')
+    } else if (dist === 3) {
+      // Atölyeler: sanayi ahşap kasa yığını ve sarı ikaz şeridi
+      b(sx - 7, y - 13, 14, 14, ink)
+      b(sx - 6, y - 12, 12, 12, '#8c5d3b')
+      b(sx - 5, y - 11, 10, 2, '#ba8456')
+      b(sx - 6, y - 6, 12, 1, '#543522')
+      b(sx - 3, y - 19, 8, 6, ink)
+      b(sx - 2, y - 18, 6, 5, '#4c5969')
+      b(sx - 1, y - 17, 4, 1, '#eb9c44')
+    } else if (dist === 4) {
+      // Parklar: katmanlı servi ağacı & dökme demir park feneri
+      b(sx - 2, y - 16, 4, 17, '#4f3328')
+      b(sx - 7, y - 34, 14, 20, '#1e4a35')
+      b(sx - 5, y - 42, 10, 12, '#2d6b4a')
+      b(sx - 3, y - 46, 6, 6, '#4d9464')
+      b(sx - 4, y - 32, 3, 6, '#3e8058')
+    } else {
+      // Sahil: Boğaz kenarı turkuaz ferforje korkuluk & deniz feneri direği
+      b(sx - 10, y - 12, 20, 2, '#2b6b78')
+      b(sx - 10, y - 11, 20, 1, '#68b8c2')
+      for (let k = -8; k <= 8; k += 4) b(sx + k, y - 10, 1, 10, '#224a59')
+      b(sx - 10, y - 2, 20, 3, '#6b6570')
+    }
+  }
+
   update(dt: number, g: GameEngine) {
     if (this.zoom !== g.zoom) { this.zoom = g.zoom; this.resize() }
     const paused = PAUSED_STATES.has(g.state)
@@ -3613,6 +3697,7 @@ export class PixelStreet {
           disturbed,
           menu
         )
+        if (!menu) this.drawDistrictLandmark(center + i * 168, y, i, night)
       }
     }
 

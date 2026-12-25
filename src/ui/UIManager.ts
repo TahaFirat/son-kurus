@@ -76,12 +76,16 @@ export class UIManager {
   mix = [...read('mix', [65, 75, 70]), read('musicLevel', 55)].map(v => Math.max(0, Math.min(100, v)))
   joySize = Math.max(0, Math.min(3, Math.round(Number(read('joySize', 1)) || 1)))
   private applyJoyScale() {
-    if (typeof document === 'undefined' || !document.documentElement?.style) return
+    if (typeof document === 'undefined' || !document.documentElement?.style?.setProperty) return
     const scale = [0.85, 1.08, 1.32, 1.6][this.joySize] ?? 1.08
     document.documentElement.style.setProperty('--joy-scale', String(scale))
   }
+  private get isTouch() {
+    return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  }
   private controlSettings() {
     const labels = ['Küçük', 'Orta', 'Büyük', 'Dev']
+    const zooms = ['Uzak', 'Orta', 'Yakın']
     return '<div class="joySizeGroup"><small>Dokunmatik Joystick Boyutu</small><div class="row joySizeRow">' +
       labels.map((lbl, idx) =>
         this.btn(lbl, () => {
@@ -90,6 +94,15 @@ export class UIManager {
           this.applyJoyScale()
           this.g.revision++
         }, undefined, this.joySize === idx ? 'selected' : '')
+      ).join('') + '</div></div>' +
+      '<div class="joySizeGroup"><small>Kamera Mesafesi</small><div class="row zoomSettingRow">' +
+      zooms.map((lbl, idx) =>
+        this.btn(lbl, () => {
+          this.g.zoom = idx
+          write('streetZoom', idx)
+          this.updateZoom()
+          this.g.revision++
+        }, undefined, this.g.zoom === idx ? 'selected' : '')
       ).join('') + '</div></div>'
   }
   resetControls() {
@@ -382,7 +395,7 @@ export class UIManager {
     this.pointer = -1
     this.stick = 0
     if ($('thumb')) $('thumb').style.transform = ''
-    $('stick')?.classList.remove('left', 'right', 'dragging')
+    $('stick')?.classList?.remove?.('left', 'right', 'dragging')
   }
   drag(e: PointerEvent) {
     const stickEl = $('stick')
@@ -390,9 +403,9 @@ export class UIManager {
     const r = stickEl.getBoundingClientRect()
     this.stick = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 0.34)))
     if ($('thumb')) $('thumb').style.transform = 'translateX(' + this.stick * r.width * 0.3 + 'px)'
-    stickEl.classList.add('dragging')
-    stickEl.classList.toggle('left', this.stick < -0.18)
-    stickEl.classList.toggle('right', this.stick > 0.18)
+    stickEl.classList?.add?.('dragging')
+    stickEl.classList?.toggle?.('left', this.stick < -0.18)
+    stickEl.classList?.toggle?.('right', this.stick > 0.18)
   }
   input() {
     const g = this.g
@@ -620,7 +633,7 @@ export class UIManager {
       else if(g.ownedBusinesses>=2)body+=spend(g.project.name+' · '+p.orders+'/'+g.project.orders+' sipariş',g.project.cost,()=>g.fundProject(),p.orders<g.project.orders?'Siparişleri tamamla':'')
     }
     return '<div class="roomInfo"><span>Gün '+p.day+' · '+clock(p.time)+'</span><span>Nakit + banka '+cash(g.spendable)+'</span><span>Gelir '+cash(g.dailyPassiveIncome)+'/gün</span></div>'+
-      '<div class="interactive">'+apartment(g)+'</div><small class="roomPrompt">Zemine dokun veya WASD ile yürü. Eşyayı sürükle, kullanmak için dokun ya da yanında E’ye bas.</small><div class="roomGoal"><b>Hedef '+j.chapter+' · '+j.title+'</b><small>'+j.detail+'</small></div>'+
+      '<div class="interactive">'+apartment(g)+'</div><small class="roomPrompt">'+(this.isTouch?'Yürümek için zemine dokun. Eşyayı sürükle veya kullanmak için üzerine dokun.':'Zemine dokun veya WASD ile yürü. Eşyayı sürükle, kullanmak için dokun ya da yanında E’ye bas.')+'</small><div class="roomGoal"><b>Hedef '+j.chapter+' · '+j.title+'</b><small>'+j.detail+'</small></div>'+
       (g.homeMessage?'<div class="roomMessage" role="status">'+g.homeMessage+'</div>':'')+
       '<nav class="tabBar roomTabs">'+tabs+'</nav>'+body+
       '<div class="row">'+this.btn('Emlak ofisi',()=>this.talk('door'),'home')+this.btn('Sokağa çık',()=>g.go('PLAYING'),'back','exit')+'</div>'
@@ -922,7 +935,7 @@ export class UIManager {
           'coin',
           p.begging ? 'begActive' : 'begIdle'
         )
-        const postureBtn = hasAltPosture ? this.btn('Duruş <kbd class="kbdHint">C</kbd>', () => g.cyclePosture(), 'settings', 'postureBtn') : ''
+        const postureBtn = hasAltPosture && p.begging ? this.btn('Duruş <kbd class="kbdHint">C</kbd>', () => g.cyclePosture(), 'settings', 'postureBtn') : ''
         const sleepBtn = this.btn(
           p.streetSleep ? 'Kalk <kbd class="kbdHint">G</kbd>' : (g.onBench ? 'Bankta Yat <kbd class="kbdHint">G</kbd>' : p.bag[24] > 0 ? 'Tulumla Yat <kbd class="kbdHint">G</kbd>' : p.bag[19] > 0 || p.blanket ? 'Kartonla Yat <kbd class="kbdHint">G</kbd>' : 'Köşede Yat <kbd class="kbdHint">G</kbd>'),
           () => g.toggleStreetSleep(),
@@ -939,11 +952,11 @@ export class UIManager {
           <div class="row topNav">
             <div class="glass money">${icon('coin')}<b id="cash"></b><small id="bankSmall"></small></div>
             ${this.btn('Çanta', nav('BAG'), 'bag', 'navPill')}
-            ${this.btn('Kariyer', nav('CAREER'), 'career', 'navPill')}
+            ${this.btn('Kariyer', nav('CAREER'), 'career', 'navPill mobHide')}
             ${this.btn('Harita', () => this.openPage('map'), 'map', 'navPill')}
-            ${this.btn('Günlük', () => this.openPage('journal'), 'book', 'navPill')}
+            ${this.btn('Günlük', () => this.openPage('journal'), 'book', 'navPill mobHide')}
             ${g.hasHome?this.btn('Evim',()=>g.returnHome(),'home','navPill homeAccess'):''}
-            ${this.sound()}
+            <span class="mobHide">${this.sound()}</span>
             ${this.btn('Menü', nav('PAUSED'), 'pause', 'navPill menuPill')}
           </div>
         </aside>
@@ -1013,17 +1026,24 @@ export class UIManager {
             (p.completed ? '' : this.btn(p.endless ? 'Hikâye moduna dön' : 'Sonsuz moda geç', () => g.toggleEndless(), 'arrow'))
         } else {
           tabBody = '<div class="helpBox"><p>Gerçek bir İstanbul sokağındasın: yağmurda araçlar su sıçratabilir, karda ayak izin kalır, gece yankesiciler ve zabıta devriyeleri sokakta gezer.</p>' +
-            '<div class="keyGrid">' +
-            '<div><kbd>A</kbd><kbd>D</kbd> Yürü / <kbd>Shift</kbd> Koş</div>' +
-            '<div><kbd>E</kbd> Kapı & Etkileşim</div>' +
-            '<div><kbd>B</kbd> Dilen / Sat · <kbd>C</kbd> Duruş</div>' +
-            '<div><kbd>G</kbd> Köşede Kartonla Yat</div>' +
-            '<div><kbd>F</kbd> Çöp Kutusu Karıştır</div>' +
-            '<div><kbd>T</kbd> Varil Ateşinde Isın / Besle</div>' +
-            '<div><kbd>H</kbd> Yayayla Konuş</div>' +
-            '<div><kbd>K</kbd> Kariyer · <kbd>I</kbd> Çanta · <kbd>M</kbd> Harita · <kbd>J</kbd> Günlük</div>' +
-            '<div><kbd>Q</kbd> Ana Hikâye · <kbd>P</kbd> İskele</div>' +
-            '</div></div>'
+            (this.isTouch
+              ? '<div class="keyGrid">' +
+                '<div><b>Joystick / Dokun:</b> Sol alttaki joystick ile veya doğrudan sokağa dokunarak yürü</div>' +
+                '<div><b>Sarı Düğme:</b> Kapıdan gir, çöp karıştır, varilde ısın veya konuş</div>' +
+                '<div><b>Dilen &amp; Yat:</b> Sokakta bahşiş topla veya karton/bankta dinlen</div>' +
+                '<div><b>Ayarlar:</b> Ses &amp; Kontrol sekmesinden joystick boyutunu ve kamerayı ayarla</div>' +
+                '</div></div>'
+              : '<div class="keyGrid">' +
+                '<div><kbd>A</kbd><kbd>D</kbd> Yürü / <kbd>Shift</kbd> Koş</div>' +
+                '<div><kbd>E</kbd> Kapı & Etkileşim</div>' +
+                '<div><kbd>B</kbd> Dilen / Sat · <kbd>C</kbd> Duruş</div>' +
+                '<div><kbd>G</kbd> Köşede Kartonla Yat</div>' +
+                '<div><kbd>F</kbd> Çöp Kutusu Karıştır</div>' +
+                '<div><kbd>T</kbd> Varil Ateşinde Isın / Besle</div>' +
+                '<div><kbd>H</kbd> Yayayla Konuş</div>' +
+                '<div><kbd>K</kbd> Kariyer · <kbd>I</kbd> Çanta · <kbd>M</kbd> Harita · <kbd>J</kbd> Günlük</div>' +
+                '<div><kbd>Q</kbd> Ana Hikâye · <kbd>P</kbd> İskele</div>' +
+                '</div></div>')
         }
         html = panel('Mola',
           tabBar + '<div class="tabBody">' + tabBody + '</div>' +
@@ -1043,7 +1063,7 @@ export class UIManager {
           const open=c.remaining>0&&p.time+c.duration<1320
           const instruction=!open?'Bugünlük kapattık.':a.carried>=0?'Hazır · '+products[id][a.carried]+' → '+c.name:a.inService?c.name+' → '+products[id][a.pending]:c.name+' bekliyor · Müşteriye dokun'
           html=panel(businesses[id].name,'<div class="roomInfo"><span>'+clock(p.time)+' · ₺'+p.cash+'</span><span>'+c.remaining+' müşteri · ₺'+c.pay+' / '+c.duration+' dk</span></div>'+
-            '<div class="interactive">'+storeArt(g)+'</div><div class="roomGoal"><b>'+instruction+'</b><small>Tezgâha veya kişiye dokun. Klavyede WASD ile yürü, E ile etkileşime gir.</small></div>'+
+            '<div class="interactive">'+storeArt(g)+'</div><div class="roomGoal"><b>'+instruction+'</b><small>'+(this.isTouch?'Hizmet vermek için tezgâha veya müşteriye dokun.':'Tezgâha veya kişiye dokun. Klavyede WASD ile yürü, E ile etkileşime gir.')+'</small></div>'+
             '<div class="roomMessage" role="status">'+(a.note||'Solda müşteriler, ortada ürünler, sağda çalışan noktası.')+'</div>'+
             '<small>'+(p.staff[id]?'Görevi değiştirmek için çalışana dokun. Üretim günlük kâra %22 ekler, servis süreyi 10 dakikaya indirir, satış müşteri başına ₺40 ekler.':'Sağdaki işe alım noktasından ₺120 karşılığında çalışan alabilirsin.')+'</small>'+
             (g.hasHome&&!a.inService?this.tripButton('home','Eve dön'):'')+
@@ -1058,7 +1078,7 @@ export class UIManager {
           html=panel('İskele · Balık tut','<div class="roomInfo"><span>'+clock(p.time)+' · ₺'+p.cash+'</span><span>Dayanıklılık '+Math.floor(p.stats[4])+'/100</span></div>'+pierArt(g)+
             (f==='reel'?'<div class="lineTrack"><b style="left:'+((a.sweet-g.reelRadius)*100)+'%;width:'+(200*g.reelRadius)+'%"></b><i></i></div>':'')+
             this.btn(prompt,()=>a.cast(g),undefined,'castLine '+(f==='bite'?'gold':''),castReason)+
-            '<div class="roomMessage" role="status">'+(a.note||'Şamandıra batınca çek. Ardından yeşil aralıkta iki kez sar. Düğmeyi veya boşluk tuşunu kullan.')+'</div>'+
+            '<div class="roomMessage" role="status">'+(a.note||(this.isTouch?'Şamandıra batınca düğmeye dokun, ardından yeşil aralıkta iki kez sar.':'Şamandıra batınca çek. Ardından yeşil aralıkta iki kez sar. Düğmeyi veya boşluk tuşunu kullan.'))+'</div>'+
             '<p>'+fishNames.map((n,i)=>n+' × '+p.fish[i]).join(' · ')+'</p>'+
             (total&&f==='idle'?this.btn('Tümünü sat · ₺'+total,()=>a.sellFish(g),'coin')+'<small>Balıkları saklayıp evde ocakta da pişirebilirsin.</small>':'')+
             (g.hasHome&&f==='idle'?this.tripButton('home','Eve dön'):'')+
@@ -1146,7 +1166,7 @@ export class UIManager {
               (order.round ? '<p class="receipt">' + p.journal.at(-1) + '</p>' : '') +
               '<p>“' + order.food + ' ' + cart.food.toLocaleLowerCase('tr-TR') + ', ' + order.drink + ' ' + cart.drink.toLocaleLowerCase('tr-TR') + ' lütfen. Buyur, ₺' + order.paid + '.”</p>' +
               '<b>Ne kadar para üstü vereceksin?</b><div class="answers changeDue">' +
-              order.options.map((amount,i) => this.btn('<kbd>' + (i + 1) + '</kbd> ₺' + amount, () => g.serve(order.round,amount))).join('') +
+              order.options.map((amount,i) => this.btn((this.isTouch ? '' : '<kbd>' + (i + 1) + '</kbd> ') + '₺' + amount, () => g.serve(order.round,amount))).join('') +
               '</div><small>Şimdi ayrılırsan bu mahalledeki vardiyan biter.</small>'
             : '<p>' + (p.time < 900 ? '“Simitler biraz önce fırından çıktı. Çay da demli.”' : '“Kestane kebap! Salebi de sıcak tutuyorum.”') +
               '</p><small>Üç müşteriye para üstü ver. Müşteri başına ₺4, doğru hesapla ₺4 daha kazan. Üçü de doğruysa +1 itibar. Her mahallede günde bir vardiya.</small>' +
@@ -1256,7 +1276,7 @@ export class UIManager {
           const dogBtn = i < 3 && (p.met || p.dog) ? this.btn('Köpeğe ver', () => g.use(i, true)) : ''
           const hintText = i === 21 ? 'Yağmurda karton ve giysileri %75 korur'
             : i === 22 ? 'Derin çöpte sıfır kesik & soğuk koruması'
-            : i === 23 ? 'Varil ateşinde [T] ile 2× uzun yanar'
+            : i === 23 ? 'Varil ateşinde 2× uzun yanar'
             : i === 25 ? '+20 kg hurda taşıma kapasitesi aktif'
             : 'Zanaat / satış malzemesi'
           const actionsHtml = actBtn || dogBtn ? `<div class="row">${actBtn}${dogBtn}</div>` : `<small class="itemHint">${hintText}</small>`
@@ -1269,7 +1289,7 @@ export class UIManager {
         break
       }
       case 'MINIGAME':
-        html = `<section class="glass mini" id="miniStage"><h2>${g.mini.type ? items[g.mini.type] + ' · 3 isabet gerekiyor' : 'Sokak Müziği'}</h2><div class="miniMeta"><span id="miniCombo" class="perkPill">SERİ ×0</span><span id="miniDots" class="miniDots"></span></div><p id="result"></p><button id="tap" aria-label="Ritmi yakala"><i style="width:${g.width * 200}%"></i><b id="cursor">♪</b></button><small>Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.</small></section>`
+        html = `<section class="glass mini" id="miniStage"><h2>${g.mini.type ? items[g.mini.type] + ' · 3 isabet gerekiyor' : 'Sokak Müziği'}</h2><div class="miniMeta"><span id="miniCombo" class="perkPill">SERİ ×0</span><span id="miniDots" class="miniDots"></span></div><p id="result"></p><button id="tap" aria-label="Ritmi yakala"><i style="width:${g.width * 200}%"></i><b id="cursor">♪</b></button><small>${this.isTouch ? 'İbre altın bölgeye girdiğinde düğmeye dokun.' : 'Halka altın bölgeye girdiğinde dokun veya Boşluk tuşuna bas.'}</small></section>`
         break
       case 'NIGHT_EVENT':
         html = panel('GECE KARARI', `<div class="nightArt">${icon(p.card ? 'moon' : 'heart')}<small>${p.housing >= 1 ? housingTiers[p.housing].name.toUpperCase() + ' · 22.00' : 'KÖPRÜ ALTI KAMPI · 22.00'}</small></div><h3>${nights[p.card][0]}</h3><p>${nights[p.card][1]}</p>${g.winter && !p.housing ? `<p class="frostNote">Don uyarısı · ${g.winterNote}</p>` : ''}<small>♥ Umut &nbsp; ♨ Sıcaklık &nbsp; ▤ Evrak &nbsp; ₺${sign(p.cash)}</small>` + this.actions(g.choices()) + '<small>' + (p.housing >= 1 ? 'Sıcak evine dönüp güvenle uyuyabilir ya da gece hikâyesine katılabilirsin.' : p.dog ? 'Dostun eşyalarını koruyor.' : 'Yalnız uyursan %35 olasılıkla en fazla ₺35 kaybedersin.') + '</small>', true, false)
@@ -1497,7 +1517,9 @@ export class UIManager {
         const sl = this.el('begStreakLbl')
         if (sl) sl.textContent = '★ Seri ' + (g.beggingStreak % 3) + '/3 (+₺6)'
         const ol = this.el('begOppLbl')
-        if (ol) ol.textContent = g.begOpportunity ? '✦ Yaya yakında — [E] ile tam zamanında seslen!' : 'Yayalar yaklaşınca [E] ile seslen'
+        if (ol) ol.textContent = g.begOpportunity
+          ? (this.isTouch ? '✦ Yaya yakında — şimdi Seslen düğmesine dokun!' : '✦ Yaya yakında — [E] ile tam zamanında seslen!')
+          : (this.isTouch ? 'Yayalar yaklaşınca Seslen düğmesine dokun' : 'Yayalar yaklaşınca [E] ile seslen')
         begMon.classList?.toggle?.('danger', heat >= 65)
         begMon.classList?.toggle?.('opp', g.begOpportunity)
       }
@@ -1514,14 +1536,15 @@ export class UIManager {
         row.classList.toggle('danger', danger)
       }
     })
-    put('clock', 'Gün ' + p.day + ' · ' + g.weekdayLabel + ' (' + g.seasonLabel + ') · ' + clock(p.time) + ' · ' + g.temp + '°C')
+    const compactScreen = typeof innerWidth === 'number' && (innerWidth < 700 || (typeof innerHeight === 'number' && innerHeight <= 540))
+    put('clock', compactScreen ? 'G' + p.day + ' · ' + clock(p.time) + ' · ' + g.temp + '°C' : 'Gün ' + p.day + ' · ' + g.weekdayLabel + ' (' + g.seasonLabel + ') · ' + clock(p.time) + ' · ' + g.temp + '°C')
     const isNightNow = Number(p.time >= 1140 || p.time < 360)
     if (this.lastNight !== isNightNow) {
       this.lastNight = isNightNow
       const di = this.el('dayIcon')
       if (di) di.innerHTML = icon(isNightNow ? 'moon' : 'sun')
     }
-    put('place', this.book.name(g.zone) + ' · ' + (g.zone + 1) + '. blok' + (isStop(g.zone) ? ' · Durak' : ''))
+    put('place', compactScreen ? this.book.name(g.zone) : this.book.name(g.zone) + ' · ' + (g.zone + 1) + '. blok' + (isStop(g.zone) ? ' · Durak' : ''))
     put('tierBadge', tiers[g.tier][0])
     put('weather', weather[g.weather])
     if (this.lastWeather !== g.weather) {
@@ -1557,15 +1580,15 @@ export class UIManager {
     const route = [g.route, g.deliveryRoute].filter((v, i, a) => v && a.indexOf(v) === i).join(' • ')
     const officerInspecting = g.ecosystem.officers.some(o => o.state === 'inspect')
     const smartGuide = p.health === 'hypothermia'
-      ? 'Hipotermi riski! Hemen varil ateşine [T], sıcak çorbaya veya kapalı mekâna gir.'
+      ? 'Hipotermi riski! Hemen varil ateşine, sıcak çorbaya veya kapalı mekâna gir.'
       : officerInspecting
         ? 'Zabıta yaklaşıyor! Kalkıp uzaklaşırsan ceza yemezsin.'
         : g.ecosystem.thief.active && g.ecosystem.thief.state === 'stalk'
           ? 'Yakında yankesici var! Hareket et veya ışıklı alana geç.'
           : p.streetSleep && p.cardboardWet >= 60
-            ? 'Karton yağmurdan ıslandı! Saçak altına veya yanan varile geç [G]'
+            ? 'Karton yağmurdan ıslandı! Kalkıp saçak altına veya yanan varile geç.'
             : p.streetSleep
-              ? (g.onBench ? 'Park bankında uyuyorsun (zemin soğuğundan korur)' : p.bag[24] > 0 ? 'Uyku tulumundasın' : p.cardboardCover ? 'Kartonda uyuyorsun' : 'Çıplak betondasın') + ' · ' + (g.isLitSpot ? 'Işıklı alan' : 'Karanlık köşe') + ' · [E] Kestir · [G] Kalk'
+              ? (g.onBench ? 'Park bankında uyuyorsun' : p.bag[24] > 0 ? 'Uyku tulumundasın' : p.cardboardCover ? 'Kartonda uyuyorsun' : 'Çıplak betondasın') + ' · ' + (g.isLitSpot ? 'Işıklı alan' : 'Karanlık köşe')
               : p.health === 'poisoned'
                 ? 'Gıda zehirlenmesi · Su içerek rahatla veya Halk Kliniği’ne git'
                 : p.health === 'flu'
@@ -1573,21 +1596,21 @@ export class UIManager {
                   : g.nearLitFire && p.bag[20] > 0
                     ? 'Varil ateşi yanıyor · Çantadaki bayat yemeği güvenle ısıtıp yiyebilirsin'
                     : p.firstNight && p.time < 1260
-                      ? (g.site === 'door' && g.building === 0 ? 'Barınak kapısındasın · [E] ile girip geceyi güvenle geçir' : 'Hedef: Sağa yürüyüp Barınağa gir (21:00’den önce)')
+                      ? (g.site === 'door' && g.building === 0 ? 'Barınak kapısındasın · İçeri girip geceyi güvenle geçir' : 'Sağa yürüyüp 21:00’den önce Barınağa gir')
                       : p.stats[0] > 70
-                        ? 'Açlık sancısı · Yemek ye, Fırın’dan simit/veresiye al'
+                        ? 'Açlık sancısı · Yemek ye veya Fırın’dan simit al'
                         : p.stats[3] < 32
-                          ? 'Üşüyorsun · Varil ateşinde ısın [T] veya kapalı bir mekâna gir'
+                          ? 'Üşüyorsun · Varil ateşinde ısın veya kapalı mekâna gir'
                           : p.stats[4] < 24
-                            ? 'Yoruldun · [G] ile güvenli ve kuru bir yerde dinlen'
+                            ? 'Yoruldun · Güvenli ve kuru bir yerde dinlen'
                             : g.winter && !p.housing && p.time >= 1020 && p.time < 1260
-                              ? 'Don uyarısı · 19:30’dan önce Barınağa yetiş veya Gece Çorbacısı/Klinik bul'
+                              ? 'Don uyarısı · 19:30’dan önce Barınağa yetiş veya Gece Çorbacısı bul'
                               : p.time >= 1080 && p.housing === 0
                                 ? 'Akşam oldu · Barınak, Gece Çorbacısı (₺18) veya Pansiyon bul'
                                 : p.cash < 25 && p.time < 1140
-                                  ? 'Para kazan · [B] dilen/sat, [F] çöp karıştır (Shift+F derin) veya Fırın’da çalış'
+                                  ? 'Para kazan · Dilen, çöp karıştır veya Fırın’da çalış'
                                   : p.day === 2 && p.time >= 1020
-                                    ? 'Kış yaklaşıyor · Battaniye, uyku tulumu veya rüzgârlık hazırlığı yap'
+                                    ? 'Kış yaklaşıyor · Battaniye, uyku tulumu veya rüzgârlık hazırla'
                                     : ''
     const urgent = p.health === 'hypothermia' || officerInspecting || (g.ecosystem.thief.active && g.ecosystem.thief.state === 'stalk')
     if(!p.endless){

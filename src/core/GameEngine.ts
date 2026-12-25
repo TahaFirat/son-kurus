@@ -1424,7 +1424,7 @@ export class GameEngine{
    this.begStreak=0
    this.begCallCooldown=0
    const label=postures.find(item=>item.id===p.posture)!.name
-   this.tell(label+' başladı. [E] ile seslenebilir veya geçen yayaları bekleyebilirsin.',true)
+   this.tell(label+' başladı. Seslenerek veya geçen yayaları bekleyerek kazanabilirsin.',true)
    this.revision++
    this.save()
    return true
@@ -2152,13 +2152,13 @@ export class GameEngine{
    onOfficerApproach:(ox,wasSleeping)=>{
      this.sound('whistle')
      this.pushPopup('Zabıta yaklaşıyor!',false,ox)
-     this.tell(wasSleeping?'⚠ Zabıta fenerle yaklaşıyor! [G] ile kalkıp uzaklaşırsan ceza yemezsin!':'⚠ Zabıta devriyesi yaklaştı! [B] ile toplanıp uzaklaşırsan kurtulursun!')
+     this.tell(wasSleeping?'⚠ Zabıta fenerle yaklaşıyor! Kalkıp uzaklaşırsan ceza yemezsin!':'⚠ Zabıta devriyesi yaklaştı! Toplanıp uzaklaşırsan kurtulursun!')
      this.revision++
    },
    onThiefNear:(tx)=>{
      this.sound('alert')
      this.pushPopup('⚠ Şüpheli ayak sesi!',false,tx)
-     this.tell(this.p.streetSleep?'⚠ Karanlıkta biri yaklaşıyor! Hemen [G] ile kalkıp hareket et!':'⚠ Yakında yankesici dolaşıyor! Hareket et veya ışıklı alana geç!')
+     this.tell(this.p.streetSleep?'⚠ Karanlıkta biri yaklaşıyor! Hemen kalkıp hareket et!':'⚠ Yakında yankesici dolaşıyor! Hareket et veya ışıklı alana geç!')
      this.revision++
    },
    onOfficerWarn:(ox,wasSleeping)=>{

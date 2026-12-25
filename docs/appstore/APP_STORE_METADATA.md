@@ -109,19 +109,16 @@ Thank you for your review!
 
 ## 6. App Store Review'a Gönderme (Mac Olmadan veya Mac İle)
 
-### Seçenek A — Mac Olmadan (GitHub Actions `macos-latest` — Hazır Workflow!)
-`.github/workflows/ios-appstore.yml` dosyası projeye eklendi. Sadece şu adımları yap:
-1. Projeyi kendi GitHub repona pushla.
-2. GitHub Repo → **Settings → Secrets and variables → Actions** altına Apple Developer bilgilerini ekle:
-   - `APPLE_TEAM_ID` (10 karakterlik Team ID)
-   - `APP_STORE_CONNECT_API_KEY_ID` (App Store Connect → Users & Access → Integrations → App Store Connect API)
-   - `APP_STORE_CONNECT_ISSUER_ID`
-   - `APP_STORE_CONNECT_API_PRIVATE_KEY` (`.p8` dosyasının içeriği)
-   - `IOS_DIST_CERT_BASE64` (Distribution `.p12` sertifikasının Base64 hali)
-   - `IOS_DIST_CERT_PASSWORD` (`.p12` şifresi)
-   - `IOS_PROVISION_PROFILE_BASE64` (App Store Distribution `.mobileprovision` dosyasının Base64 hali)
+### Seçenek A — Mac Olmadan, Sertifika Uğraşmadan (GitHub Actions Cloud Signing!)
+`.github/workflows/ios-appstore.yml` **Xcode Otomatik Bulut İmzalama** kullanır — `.p12` veya `.mobileprovision` üretmene **hiç gerek yok**!
+1. App Store Connect → **Users and Access → Integrations → App Store Connect API** → **Generate API Key** (Role: **App Manager**) → `.p8` dosyasını indir, `Key ID` ve `Issuer ID`'yi kopyala.
+2. GitHub Repo → **Settings → Secrets and variables → Actions** altına yalnızca **4 bilgi** ekle:
+   - `APPLE_TEAM_ID` (Apple Developer → Membership → Team ID, 10 karakter)
+   - `APP_STORE_CONNECT_API_KEY_ID` (Key ID)
+   - `APP_STORE_CONNECT_ISSUER_ID` (Issuer ID)
+   - `APP_STORE_CONNECT_API_PRIVATE_KEY` (İndirdiğin `.p8` dosyasının metin içeriği)
 3. GitHub → **Actions → Build & Upload iOS to App Store Connect → Run workflow** butonuna tıkla.
-4. Yaklaşık 6–8 dakikada `.ipa` otomatik derlenip App Store Connect'e yüklenir; App Store Connect'te **Build'i seç → "Add for Review" → "Submit to App Review"** tıkla!
+4. Yaklaşık 6–8 dakikada Xcode bulutta otomatik imzalayıp App Store Connect'e yükler; App Store Connect'te **Build'i seç → "Add for Review" → "Submit to App Review"** tıkla!
 
 ### Seçenek B — Mac / Xcode Üzerinden (2 Dakika)
 ```bash

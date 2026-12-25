@@ -3257,17 +3257,18 @@ export class PixelStreet {
       let prompt = ''
       let px = 0
       let by = y - (g.p.umbrella && g.weather ? 58 : 44) + bob
-      if ((g.site === 'bin' || (g.site === 'bus' && isStop(g.zone))) && !g.p.searched[g.zone]) { prompt = 'E / F · ÇÖP'; px = center + round(g.binPosition * 14) }
-      else if (g.site === 'pier' || g.site === 'store') { prompt = g.site === 'pier' ? 'E · BALIK' : 'E · DÜKKÂN'; px = center + g.zone * 168 + 82; by = y - 76 + bob }
-      else if (g.site === 'fire' && !g.warmTimer) { prompt = g.ecosystem.getFuel(g.zone) < 65 && (g.p.bag[23] || g.p.bag[6] || g.p.bag[19] || g.p.bag[4]) ? 'T · BESLE' : 'T · ISIN'; px = center + round((g.zone * 12 + 2.6) * 14) }
-      else if (g.site === 'bench') { prompt = 'E · BANK / G · YAT'; px = center + g.zone * 168 + 42 }
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+      if ((g.site === 'bin' || (g.site === 'bus' && isStop(g.zone))) && !g.p.searched[g.zone]) { prompt = touch ? 'ÇÖP' : 'E / F · ÇÖP'; px = center + round(g.binPosition * 14) }
+      else if (g.site === 'pier' || g.site === 'store') { prompt = g.site === 'pier' ? (touch ? 'BALIK' : 'E · BALIK') : (touch ? 'DÜKKÂN' : 'E · DÜKKÂN'); px = center + g.zone * 168 + 82; by = y - 76 + bob }
+      else if (g.site === 'fire' && !g.warmTimer) { prompt = g.ecosystem.getFuel(g.zone) < 65 && (g.p.bag[23] || g.p.bag[6] || g.p.bag[19] || g.p.bag[4]) ? (touch ? 'BESLE' : 'T · BESLE') : (touch ? 'ISIN' : 'T · ISIN'); px = center + round((g.zone * 12 + 2.6) * 14) }
+      else if (g.site === 'bench') { prompt = touch ? 'BANK' : 'E · BANK / G · YAT'; px = center + g.zone * 168 + 42 }
       else if (g.site === 'door') {
         const laleMeeting = g.floristHere && (!g.p.catDecision || g.breakfastReady) && g.destination !== g.building
-        prompt = g.p.homeZone === g.zone && g.destination !== g.building ? 'E · EVİM' : laleMeeting ? 'E · LALE / GİR' : 'E · GİR'
+        prompt = g.p.homeZone === g.zone && g.destination !== g.building ? (touch ? 'EVİM' : 'E · EVİM') : laleMeeting ? (touch ? 'LALE / GİR' : 'E · LALE / GİR') : (touch ? 'GİR' : 'E · GİR')
         px = center + round((g.zone * 12) * 14)
         by = y - (g.p.umbrella && g.weather ? 78 : 44) + bob
       }
-      else if (g.site === 'cart') { prompt = 'E · TEZGÂH'; px = center + g.zone * 168 - 26 }
+      else if (g.site === 'cart') { prompt = touch ? 'TEZGÂH' : 'E · TEZGÂH'; px = center + g.zone * 168 - 26 }
       if (prompt) {
         const bw = measureMicroText(prompt) + 10
         const left = px - round(bw / 2)

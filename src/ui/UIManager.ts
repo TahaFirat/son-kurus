@@ -74,6 +74,24 @@ export class UIManager {
   }
   private neutral = false
   mix = [...read('mix', [65, 75, 70]), read('musicLevel', 55)].map(v => Math.max(0, Math.min(100, v)))
+  joySize = Math.max(0, Math.min(3, Math.round(Number(read('joySize', 1)) || 1)))
+  private applyJoyScale() {
+    if (typeof document === 'undefined' || !document.documentElement?.style) return
+    const scale = [0.85, 1.08, 1.32, 1.6][this.joySize] ?? 1.08
+    document.documentElement.style.setProperty('--joy-scale', String(scale))
+  }
+  private controlSettings() {
+    const labels = ['Küçük', 'Orta', 'Büyük', 'Dev']
+    return '<div class="joySizeGroup"><small>Dokunmatik Joystick Boyutu</small><div class="row joySizeRow">' +
+      labels.map((lbl, idx) =>
+        this.btn(lbl, () => {
+          this.joySize = idx
+          write('joySize', idx)
+          this.applyJoyScale()
+          this.g.revision++
+        }, undefined, this.joySize === idx ? 'selected' : '')
+      ).join('') + '</div></div>'
+  }
   resetControls() {
     this.g.activities.dx=this.g.activities.dy=0
     this.grab=undefined
@@ -116,6 +134,7 @@ export class UIManager {
     this.audio = audio
     this.noticeEl = notice
     this.app.tabIndex = -1
+    this.applyJoyScale()
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('gamepadconnected', () => { this.hasGamepad = true })
       window.addEventListener('gamepaddisconnected', () => {
@@ -359,12 +378,21 @@ export class UIManager {
     if (out) out.disabled = this.g.zoom === 0
     if (into) into.disabled = this.g.zoom === 2
   }
-  release() { this.pointer = -1; this.stick = 0; if ($('thumb')) $('thumb').style.transform = '' }
+  release() {
+    this.pointer = -1
+    this.stick = 0
+    if ($('thumb')) $('thumb').style.transform = ''
+    $('stick')?.classList.remove('left', 'right', 'dragging')
+  }
   drag(e: PointerEvent) {
-    if (e.pointerId !== this.pointer || !$('stick')) return
-    const r = $('stick').getBoundingClientRect()
-    this.stick = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 0.35)))
-    $('thumb').style.transform = 'translateX(' + this.stick * r.width * 0.3 + 'px)'
+    const stickEl = $('stick')
+    if (e.pointerId !== this.pointer || !stickEl) return
+    const r = stickEl.getBoundingClientRect()
+    this.stick = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 0.34)))
+    if ($('thumb')) $('thumb').style.transform = 'translateX(' + this.stick * r.width * 0.3 + 'px)'
+    stickEl.classList.add('dragging')
+    stickEl.classList.toggle('left', this.stick < -0.18)
+    stickEl.classList.toggle('right', this.stick > 0.18)
   }
   input() {
     const g = this.g
@@ -873,6 +901,7 @@ export class UIManager {
           input.click()
         }
         html = panel('Ayarlar',
+          '<div class="settingsGroup"><h3>Kontroller</h3>' + this.controlSettings() + '</div>' +
           '<div class="settingsGroup"><h3>Ses Ayarları</h3>' + this.audioControls() + '</div>' +
           '<div class="settingsGroup"><h3>Diyalog</h3>' +
           this.btn('Diyalog · ' + (this.reveal ? 'Harf harf' : 'Anında'), () => { this.reveal = !this.reveal; write('reveal', this.reveal); g.revision++ }, 'eye', this.reveal ? 'toggleOn' : '') + '</div>' +
@@ -958,7 +987,7 @@ export class UIManager {
         }
         if (!p) { html = panel('Mola', primary('Devam et', nav('PLAYING')) + this.btn('Ana menü', nav('MENU'), 'home')); break }
         const tabs: ['main' | 'audio' | 'goals' | 'help', string][] = [
-          ['main', 'Özet'], ['audio', 'Ses'], ['goals', 'Hedefler'], ['help', 'Yardım']
+          ['main', 'Özet'], ['audio', 'Ses & Kontrol'], ['goals', 'Hedefler'], ['help', 'Yardım']
         ]
         const tabBar = '<nav class="tabBar" aria-label="Mola sekmeleri">' +
           tabs.map(([id, label]) => this.btn(label, () => { this.pauseTab = id; g.revision++ }, undefined, this.pauseTab === id ? 'selected' : '')).join('') +
@@ -977,7 +1006,8 @@ export class UIManager {
             this.btn('Günlük', () => this.openPage('journal'), 'book', 'tileBtn') +
             '</div>'
         } else if (this.pauseTab === 'audio') {
-          tabBody = '<div class="settingsGroup"><h3>Ses Ayarları</h3>' + this.audioControls() + '</div>'
+          tabBody = '<div class="settingsGroup"><h3>Kontroller</h3>' + this.controlSettings() + '</div>' +
+            '<div class="settingsGroup"><h3>Ses Ayarları</h3>' + this.audioControls() + '</div>'
         } else if (this.pauseTab === 'goals') {
           tabBody = '<div class="goalsList">' + goal() + '</div>' +
             (p.completed ? '' : this.btn(p.endless ? 'Hikâye moduna dön' : 'Sonsuz moda geç', () => g.toggleEndless(), 'arrow'))

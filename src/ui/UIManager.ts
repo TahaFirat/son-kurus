@@ -930,7 +930,7 @@ export class UIManager {
         const activePosture = postures.find(item => item.id === p.posture) ?? postures[0]
         const hasAltPosture = postures.some(item => item.item !== undefined && p.bag[item.item] > 0)
         const begBtn = this.btn(
-          p.begging ? 'Durdur · ' + activePosture.name : (activePosture.id === 'sit' ? 'Dilen <kbd class="kbdHint">B</kbd>' : activePosture.name + ' <kbd class="kbdHint">B</kbd>'),
+          p.begging ? 'Durdur' : (activePosture.id === 'sit' ? 'Dilen <kbd class="kbdHint">B</kbd>' : activePosture.name + ' <kbd class="kbdHint">B</kbd>'),
           () => g.toggleBegging(),
           'coin',
           p.begging ? 'begActive' : 'begIdle'
@@ -974,10 +974,12 @@ export class UIManager {
         <div id="controls"><span><kbd>A</kbd><kbd>D</kbd> Yürü</span><span><kbd>E</kbd> Etkileşim</span><span><kbd>B</kbd> Dilen</span><span><kbd>G</kbd> Yat</span><span><kbd>F</kbd> Çöp</span><span><kbd>T</kbd> Ateş</span></div>
         ${g.waking ? this.btn('<small>KENDİ ODAMIN ANAHTARI · 1/6</small>Barınağa yürü · 12 m<small>İlk gece · 21.00’den önce içeri gir</small>', () => g.followJourney(), 'moon', 'nightGoal') : ''}
         <div id="begMonitor" hidden><div class="begMonRow"><span id="begStreakLbl">★ Seri 0/3 (+₺6)</span><span id="begHeatLbl">Zabıta %0</span></div><meter id="begHeatBar" max="100" value="0"></meter><small id="begOppLbl"></small></div>
-        <div id="streetTools">${begBtn}${postureBtn}${sleepBtn}</div>
-        <div id="ask" hidden>${this.btn('Konuş', () => g.requestHelp(), 'chat')}</div>
-        <div id="walk" hidden>${this.btn('Dur', () => g.stopWalking(), 'pause')}</div>
-        <div id="actions" aria-live="polite"></div>`
+        <div id="actionDock">
+          <div id="walk" hidden>${this.btn('Dur', () => g.stopWalking(), 'pause')}</div>
+          <div id="ask" hidden>${this.btn('Konuş', () => g.requestHelp(), 'chat')}</div>
+          <div id="streetTools">${begBtn}${postureBtn}${sleepBtn}</div>
+          <div id="actions" aria-live="polite"></div>
+        </div>`
         this.actionKey = ''
         this.lastWeather = -1
         this.lastNight = -1
@@ -1494,7 +1496,7 @@ export class UIManager {
       }
       if (box) {
         const primary = actions.slice(0, 1).map(([name, act, reason]): Action => {
-          const label = p.begging && g.begOpportunity ? '★ Şimdi seslen! (2× şans)' : name
+          const label = p.begging && g.begOpportunity ? '★ Şimdi seslen! (2×)' : name
           return [label + ' <kbd class="kbdHint">E</kbd>', act, reason]
         })
         const secondary = actions.slice(1, 2)
@@ -1518,8 +1520,8 @@ export class UIManager {
         if (sl) sl.textContent = '★ Seri ' + (g.beggingStreak % 3) + '/3 (+₺6)'
         const ol = this.el('begOppLbl')
         if (ol) ol.textContent = g.begOpportunity
-          ? (this.isTouch ? '✦ Yaya yakında — şimdi Seslen düğmesine dokun!' : '✦ Yaya yakında — [E] ile tam zamanında seslen!')
-          : (this.isTouch ? 'Yayalar yaklaşınca Seslen düğmesine dokun' : 'Yayalar yaklaşınca [E] ile seslen')
+          ? (this.isTouch ? '✦ Yaya yakında — Seslen!' : '✦ Yaya yakında — [E] ile seslen!')
+          : (this.isTouch ? 'Yayalar yaklaşınca Seslen' : 'Yayalar yaklaşınca [E] ile seslen')
         begMon.classList?.toggle?.('danger', heat >= 65)
         begMon.classList?.toggle?.('opp', g.begOpportunity)
       }

@@ -370,9 +370,24 @@ em {
 @media (min-width: 700px) and (pointer: fine) { .shortcut { display: inline-flex; } }
 @media (max-height: 600px) {
   .shortcut { display: none; }
-  .titleArt { margin: 0 0 12px; }
-  .titlePlaque { padding: 16px 14px 10px; }
-  .brand nav button, .brand nav button.gold { min-height: 46px; padding-block: 3px; }
+  .brand { max-height: 100%; overflow-y: auto; justify-content: center; padding: 4px 2px; }
+  .titleArt { margin: 0 0 10px; }
+  .titlePlaque { padding: 14px 14px 10px; }
+  .brand nav { margin-top: 0; gap: 7px; }
+  .brand nav button, .brand nav button.gold { min-height: 44px; padding-block: 3px; }
+}
+@media (max-height: 500px) {
+  .brand { width: clamp(320px, 46vw, 410px); gap: 6px; }
+  .titleArt { margin: 0 0 6px; }
+  .titlePlaque { padding: 12px 12px 7px; }
+  .eyebrow { font-size: 11.5px; padding: 2px 7px; margin-bottom: 4px; }
+  h1 { font-size: clamp(30px, 8.2vh, 42px); }
+  .titleCrest { display: none; }
+  .subtitle { font-size: 13px; letter-spacing: 0.08em; }
+  .brand nav { gap: 5px; }
+  .brand nav button:not(.gold) { min-height: 36px; font-size: 16.5px; padding: 2px 10px; }
+  .brand nav button.gold { min-height: 40px; font-size: 18.5px; padding: 2px 12px; }
+  .brand nav .gold small { font-size: 13.5px; padding-left: 8px; }
 }
 
 /* =========================================================
@@ -405,7 +420,7 @@ em {
   gap: 6px;
   grid-template: "tools" auto "stats" auto "messages" auto / minmax(0, 1fr);
 }
-#actions, #stick, #controls, #walk, #ask, #streetTools, #traffic, #saveError, #zoomControls { position: absolute; }
+#actionDock, #stick, #controls, #traffic, #saveError, #zoomControls { position: absolute; }
 .playing .corner, .stats { align-self: start; width: 100%; min-width: 0; }
 .playing .corner { position: relative; inset: auto; grid-area: tools; }
 
@@ -547,8 +562,20 @@ meter::-moz-meter-bar {
 #zoomControls button:disabled { color: rgba(184, 191, 212, 0.32); background: transparent; border-color: transparent; box-shadow: none; border-image: none; }
 #zoomLabel { min-width: 48px; text-align: center; font: 400 16px var(--display); color: var(--paper); letter-spacing: 0.04em; }
 
-#actions, #stick { bottom: var(--b); }
-#actions { right: var(--r); width: min(52vw, 276px); padding: 0; display: flex; flex-direction: column-reverse; gap: 5px; }
+#actionDock, #stick { bottom: var(--b); }
+#actionDock {
+  right: var(--r);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: min(56vw, 310px);
+  z-index: 2;
+  pointer-events: none;
+}
+#actionDock > * { pointer-events: auto; position: static; }
+#actionDock > [hidden], #actions:empty { display: none !important; }
+#actions { width: min(52vw, 276px); max-width: 100%; padding: 0; display: flex; flex-direction: column-reverse; gap: 5px; }
 #actions button { width: 100%; min-height: 52px; font-size: 20px; text-wrap: balance; }
 #actions button.subAction {
   min-height: 40px;
@@ -586,14 +613,14 @@ kbd {
 .mobHide { display: contents; }
 @media (pointer: coarse), (hover: none), (max-width: 650px), (max-height: 540px) { .kbdHint { display: none !important; } }
 
-/* Birleşik Sokak Hızlı Eylem Çubuğu */
+/* Birleşik Sokak Hızlı Eylem Çubuğu (#actionDock içinde otomatik akış — çakışma imkânsız!) */
 #streetTools {
-  right: var(--r);
-  bottom: calc(var(--b) + 60px);
   display: flex;
   gap: 6px;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: nowrap;
+  max-width: 100%;
 }
 #streetTools button {
   min-height: 42px;
@@ -610,9 +637,7 @@ kbd {
 }
 #streetTools .postureBtn { padding: 2px 9px; font-size: 15.5px; color: var(--muted); }
 
-#walk, #ask { right: var(--r); bottom: calc(var(--b) + 108px); }
-#app:has(#actions .subAction) #streetTools { bottom: calc(var(--b) + 102px); }
-#app:has(#actions .subAction) #walk, #app:has(#actions .subAction) #ask { bottom: calc(var(--b) + 150px); }
+#walk, #ask { display: flex; justify-content: flex-end; }
 #ask button {
   min-height: 42px;
   padding: 2px 10px 4px;
@@ -725,11 +750,15 @@ body > #notice { position: fixed; bottom: var(--b); left: 50%; transform: transl
   #zoomControls { left: var(--l); bottom: calc(var(--b) + 118px); padding: 0 1px; }
   #zoomControls button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; font-size: 19px; }
   #zoomLabel { min-width: 38px; font-size: 14px; }
-  #streetTools { right: var(--r); bottom: calc(var(--b) + 60px); gap: 4px; max-width: calc(100vw - 20px); }
-  #streetTools button { min-height: 40px; padding: 2px 8px; font-size: 14.5px; gap: 4px; }
-  #streetTools button svg.uiIcon { width: 15px; height: 15px; }
-  #walk, #ask { right: var(--r); bottom: calc(var(--b) + 110px); }
-  #ask button { min-height: 40px; padding: 2px 10px; font-size: 15px; }
+  #streetTools { gap: 4px; }
+  #streetTools button { min-height: 36px; padding: 2px 7px; font-size: 13.5px; gap: 4px; }
+  #streetTools button svg.uiIcon { width: 14px; height: 14px; }
+  #ask button { min-height: 36px; padding: 2px 9px; font-size: 14px; }
+  #actionDock { max-width: 54vw; gap: 4px; }
+  #actions { width: 100%; }
+  #actions button { min-height: 44px; font-size: 17px; padding: 2px 8px; }
+  #stick { width: min(40vw, calc(136px * var(--joy-scale, 1.08))); }
+  #begMonitor { left: var(--l); right: var(--r); width: auto; bottom: calc(var(--b) + max(112px, calc(58px * var(--joy-scale, 1.08)) + 16px)); }
 }
 @media (min-width: 570px) {
   #app.playing { grid-template: "stats tools" auto "messages messages" auto / minmax(0, 1fr) auto; }
@@ -781,15 +810,16 @@ body > #notice { position: fixed; bottom: var(--b); left: 50%; transform: transl
   .homeHud .homeKey { width: 18px; height: 18px; }
   .homeHud b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #notice:not(:empty), #route:not(:empty) { padding: 2px 10px; font-size: 13px; max-width: min(56vw, 320px); }
-  #actions { width: min(36vw, 200px); gap: 3px; }
-  #actions button { min-height: 38px; padding: 2px 8px; font-size: 16.5px; }
-  #actions button.subAction { min-height: 30px; font-size: 14px; }
-  #streetTools { bottom: calc(var(--b) + 42px); gap: 4px; }
+  #actionDock { max-width: min(44vw, 236px); gap: 4px; }
+  #actions { width: min(38vw, 210px); gap: 3px; }
+  #actions button { min-height: 38px; padding: 2px 8px; font-size: 16px; }
+  #actions button.subAction { min-height: 30px; font-size: 13.5px; }
+  #streetTools { gap: 4px; }
   #streetTools button { min-height: 32px; padding: 1px 7px; font-size: 13.5px; }
-  #walk, #ask { bottom: calc(var(--b) + 78px); }
   #ask button { min-height: 32px; padding: 1px 8px; font-size: 13.5px; }
-  #app:has(#actions .subAction) #streetTools { bottom: calc(var(--b) + 74px); }
-  #app:has(#actions .subAction) #walk, #app:has(#actions .subAction) #ask { bottom: calc(var(--b) + 110px); }
+  #begMonitor { width: min(42vw, 212px); padding: 4px 8px; }
+  .begMonRow { font-size: 13px; }
+  #begOppLbl { font-size: 12px; }
   .panel, .mini { padding: 8px 14px 12px; }
   .panel header { top: -8px; margin: -8px -14px 8px; padding: 7px 14px 6px; }
   .panel header h2 { font-size: 20px; }
@@ -1824,18 +1854,21 @@ body.perf-low .apartment .tenant { animation: none !important; }
   border: 2px solid var(--line-gold);
   box-shadow: inset 0 0 0 2px #0c0910;
 }
-/* Aktif Dilencilik Zabıta Dikkat Radarı (sol altta zoom üstünde, sıfır çakışma!), Vardiya Olayı & Mini Oyun Juice */
+/* Aktif Dilencilik Zabıta Dikkat Radarı (sol altta joystick üstünde, sıfır çakışma!), Vardiya Olayı & Mini Oyun Juice */
 #begMonitor {
   position: absolute;
   left: var(--l);
   bottom: calc(var(--b) + 64px);
-  width: min(56vw, 272px);
+  width: min(46vw, 250px);
   padding: 5px 10px;
   border: 8px solid transparent;
   border-image: var(--px-hud-frame) 4 fill stretch;
 }
-@media (max-width: 899px) {
-  #begMonitor { bottom: calc(var(--b) + 122px); }
+@media (pointer: coarse), (max-width: 899px), (max-height: 540px) {
+  #begMonitor { bottom: calc(var(--b) + calc(58px * var(--joy-scale, 1.08)) + 8px); }
+}
+@media (max-width: 569px) {
+  #begMonitor { left: var(--l); right: var(--r); width: auto; bottom: calc(var(--b) + max(116px, calc(58px * var(--joy-scale, 1.08)) + 16px)); }
 }
 #begMonitor.opp { border-image: var(--px-ribbon-frame) 4 fill stretch; }
 #begMonitor.danger meter { --bar: #f06e5d; }

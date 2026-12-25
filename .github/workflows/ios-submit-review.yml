@@ -282,23 +282,45 @@ jobs:
                   if ipad_shots:
                       upload_screenshot_set(loc_id, "APP_IPAD_PRO_3GEN_129", ipad_shots, resize_to=(2732, 2048))
 
-          # 6. Update App Review Notes
+          # 6. Update App Review Notes + inherit developer contact info from team's existing app if blank
           REVIEW_NOTES = (
               "Hello Apple App Review Team,\n\n"
               "Son Kurus is a fully offline, single-player 2D pixel-art life simulation game bundled completely inside the app "
               "(no external web loading, no login required, no ads, no IAPs, and no data collection).\n\n"
               "Quick Testing Guide:\n"
               "1. Launch the app and tap 'Yeni Oyun' (New Game) -> choose any of the 4 character origins.\n"
-              "2. Use the on-screen touch joystick (bottom-left) to walk left/right, and tap the golden action button (bottom-right) "
+              "2. Use the on-screen touch joystick (bottom-left; resizable in Settings -> Kontroller) to walk left/right, and tap the golden action button (bottom-right) "
               "to enter buildings (such as BARINAK / Shelter or FIRIN / Bakery), talk to passersby, or interact with street objects.\n"
               "3. Top-right buttons open Bag (Canta), Career (Kariyer), District Map (Harita), Journal (Gunluk), Audio toggle, and Pause Menu.\n"
               "4. Supports both iPhone and iPad in portrait and landscape orientations.\n\n"
               "Thank you!"
           )
           st_rd, rd_res = api("GET", f"/appStoreVersions/{ver_id}/appStoreReviewDetail", ok=(200, 404))
-          if st_rd == 200 and rd_res.get("data"):
-              rd_id = rd_res["data"]["id"]
-              api("PATCH", f"/appStoreReviewDetails/{rd_id}", body={"data": {"type": "appStoreReviewDetails", "id": rd_id, "attributes": {"demoAccountRequired": False, "notes": REVIEW_NOTES}}})
+          rd_data = rd_res.get("data") if st_rd == 200 else None
+          rd_attrs = (rd_data or {}).get("attributes", {})
+          contact = {k: rd_attrs.get(k) for k in ("contactFirstName", "contactLastName", "contactEmail", "contactPhone") if rd_attrs.get(k)}
+
+          if len(contact) < 4:
+              _, all_apps = api("GET", "/apps", params={"limit": 20})
+              for other in all_apps.get("data", []):
+                  if other["id"] == app_id:
+                      continue
+                  _, o_vers = api("GET", f"/apps/{other['id']}/appStoreVersions", params={"filter[platform]": "IOS", "limit": 5}, ok=(200, 404))
+                  for ov in o_vers.get("data", []):
+                      st_o, o_rd = api("GET", f"/appStoreVersions/{ov['id']}/appStoreReviewDetail", ok=(200, 404))
+                      oa = (o_rd.get("data") or {}).get("attributes", {}) if st_o == 200 else {}
+                      if all(oa.get(k) for k in ("contactFirstName", "contactLastName", "contactEmail", "contactPhone")):
+                          contact = {k: oa[k] for k in ("contactFirstName", "contactLastName", "contactEmail", "contactPhone")}
+                          print("Inherited developer App Review contact info from existing team app.")
+                          break
+                  if len(contact) == 4:
+                      break
+
+          review_attrs = {"demoAccountRequired": False, "notes": REVIEW_NOTES, **contact}
+          if rd_data:
+              api("PATCH", f"/appStoreReviewDetails/{rd_data['id']}", body={"data": {"type": "appStoreReviewDetails", "id": rd_data["id"], "attributes": review_attrs}})
+          else:
+              api("POST", "/appStoreReviewDetails", body={"data": {"type": "appStoreReviewDetails", "attributes": review_attrs, "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver_id}}}}})
 
           if not DO_SUBMIT:
               print("DO_SUBMIT=false -> Metadata & screenshots synced without submitting.")

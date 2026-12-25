@@ -152,10 +152,9 @@ jobs:
             -configuration Release \
             MARKETING_VERSION="$MARKETING_VER" \
             CURRENT_PROJECT_VERSION="$BUILD_NUM" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             clean archive \
             -archivePath ./build/App.xcarchive
 
@@ -179,7 +178,7 @@ jobs:
           </plist>
           EOF
 
-            echo "Uploading Cloud-Signed archive directly to App Store Connect..."
+            echo "Signing with Apple Cloud Distribution & uploading directly to App Store Connect..."
             xcodebuild \
               -exportArchive \
               -archivePath ./build/App.xcarchive \

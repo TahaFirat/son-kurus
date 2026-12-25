@@ -163,9 +163,9 @@ jobs:
 
           if version_obj:
               ver_id = version_obj["id"]
-              api("PATCH", f"/appStoreVersions/{ver_id}", body={"data": {"type": "appStoreVersions", "id": ver_id, "attributes": {"versionString": TARGET_VER, "releaseType": "AFTER_APPROVAL"}}})
+              api("PATCH", f"/appStoreVersions/{ver_id}", body={"data": {"type": "appStoreVersions", "id": ver_id, "attributes": {"versionString": TARGET_VER, "releaseType": "AFTER_APPROVAL", "copyright": "2026 Taha Firat"}}})
           else:
-              st, created = api("POST", "/appStoreVersions", body={"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": TARGET_VER, "releaseType": "AFTER_APPROVAL"}, "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})
+              st, created = api("POST", "/appStoreVersions", body={"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": TARGET_VER, "releaseType": "AFTER_APPROVAL", "copyright": "2026 Taha Firat"}, "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})
               if st not in (200, 201):
                   sys.exit("Failed to create App Store Version!")
               ver_id = created["data"]["id"]
@@ -199,7 +199,7 @@ jobs:
           KW_TR = "istanbul,hayatta kalma,yaşam simülasyonu,piksel,pixel art,offline,rpg,ekonomi,sokak,kariyer"
           KW_EN = "istanbul,survival,life sim,pixel art,offline,rpg,tycoon,homeless,indie,retro"
 
-          def upload_screenshot_set(loc_id, display_type, img_files):
+          def upload_screenshot_set(loc_id, display_type, img_files, resize_to=None):
               _, sets_res = api("GET", f"/appStoreVersionLocalizations/{loc_id}/appScreenshotSets")
               target_set = next((s for s in sets_res.get("data", []) if s["attributes"].get("screenshotDisplayType") == display_type), None)
               if not target_set:
@@ -214,6 +214,8 @@ jobs:
               uploaded = []
               for img_path in img_files:
                   im = Image.open(img_path).convert("RGB")
+                  if resize_to:
+                      im = im.resize(resize_to, Image.Resampling.LANCZOS)
                   buf = io.BytesIO()
                   im.save(buf, "PNG", optimize=True)
                   raw_bytes = buf.getvalue()
@@ -255,9 +257,9 @@ jobs:
               }}})
               if not SKIP_SCREENSHOTS:
                   if iphone_shots:
-                      upload_screenshot_set(loc_id, "APP_IPHONE_67", iphone_shots)
+                      upload_screenshot_set(loc_id, "APP_IPHONE_67", iphone_shots, resize_to=(2796, 1290))
                   if ipad_shots:
-                      upload_screenshot_set(loc_id, "APP_IPAD_PRO_3GEN_129", ipad_shots)
+                      upload_screenshot_set(loc_id, "APP_IPAD_PRO_3GEN_129", ipad_shots, resize_to=(2732, 2048))
 
           # 6. Update App Review Notes
           REVIEW_NOTES = (

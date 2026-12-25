@@ -1,0 +1,19 @@
+{
+  "name": "Son Kuruş · Yeni Bir Başlangıç",
+  "short_name": "Son Kuruş",
+  "description": "İstanbul sokaklarından kendi odana ve zirveye uzanan piksel-art yaşam ve hayatta kalma simülasyonu.",
+  "start_url": "../index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#140d11",
+  "theme_color": "#140d11",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

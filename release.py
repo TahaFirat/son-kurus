@@ -14,7 +14,7 @@ DIST = ROOT / "dist"
 ARCHIVE = ROOT / "son-kurus-web.zip"
 REPORT = ROOT / "release-report.json"
 MANIFEST = "assets/release.json"
-PAGES = {"index.html": ["pixel", "scene25d"], "sokakta-hayatta-kalma.html": ["street3d"]}
+PAGES = {"index.html": ["pixel"]}
 TARGETS = [
     dict(width=w, height=h, dpr=2 if w == 390 else 1, touch=w == 390)
     for w, h in [(390, 844), (1366, 768), (1440, 900), (1920, 1080)]

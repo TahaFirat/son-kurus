@@ -74,7 +74,7 @@ def rehearse():
                 runtime=subprocess.check_output(["node", "-v"], timeout=5, text=True).strip(),
                 scope="Önceki paket → aday → önceki paket" if sha != PIN else "İlk sürüm yeniden kuruldu.",
                 expected="Temiz başlangıç ve kayıtlı devam çalışır. İlerleme yeniden kaydedilebilir.",
-                observed="İki Tekir seçimi ve hedef, 3B mahalle durumu ve bozuk ana kayıttan yedeğe dönüş doğrulandı.",
+                observed="İki Tekir seçimi ve hedef ile bozuk ana kayıttan yedeğe dönüş doğrulandı.",
                 evidence="tests/rollback.mjs", engine="passed",
                 recovery=["Dağıtımı durdur ve kayıtları koru.",
                           "npm run rollback:stage ile ayrı dizine kur. Paket özeti uyuşmazsa dur.",

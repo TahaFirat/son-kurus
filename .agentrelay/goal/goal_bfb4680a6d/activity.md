@@ -1,3 +1,0 @@
-- [2026-12-12T21:43:55.814Z] Goal başlatıldı (goal, 1 öğe, max 8 tur)
-- [2026-12-12T21:49:11.830Z] Tur 1 (G-01, codex) GEÇTİ — 22 dosya
-- [2026-12-12T21:49:11.838Z] TÜM PRD öğeleri doğrulandı — GOAL COMPLETE!

@@ -1,9 +1,0 @@
-{
-  "evidenceId": "ev_39ce1239a8",
-  "kind": "goal_verify_fail",
-  "summary": "G-01 Tur 2: src/entities/ActorRig.ts:2 TS2305: Module '\"../graphics/ProceduralTextures.js\"' has no exported member 'ball'. | src/entities/ActorRig.ts:2 TS2305: Module '\"../graphics/ProceduralTextures.js\"' has no exported member 'tube'. | src/entities/ActorRig.ts:2 TS2305:",
-  "lineCount": 23,
-  "byteSize": 1749,
-  "path": ".agentrelay/evidence/cht_0f3341054227/ev_39ce1239a8.txt",
-  "createdAt": "2026-12-12T20:58:05.021Z"
-}

@@ -64,23 +64,22 @@ class StaticTests(ServerCase):
         for chunk in (dist / "assets").glob("*.js"):
             self.asset("/assets/" + chunk.name, "application/javascript")
 
-    def test_studio_assets(self):
-        models = """
-            stove sink counter counter_corner fridge service_bar range_hood
-            dining_table table_cloth dining_chair trashcan cutting_board knife
-            frying_pan pot_stew plate tomato tomato_slice salad meat_raw
-            meat_cooked cheese bread burger pizza soup fries chef_a chef_b
-            customer_a customer_b
-        """.split()
+    def test_pixel_assets(self):
+        sprites = [
+            "sprites/player/walk.png", "sprites/player/begging.png",
+            "sprites/player/rummage_trash.png", "sprites/player/sleep_cardboard.png",
+            "sprites/player/warm_fire.png", "sprites/player/work_upgraded.png",
+            "sprites/props/bus_shelter.png", "sprites/props/fire_barrel.png",
+            "sprites/props/dumpster_closed.png", "sprites/items/ekmek.png",
+        ]
         for prefix in ("/assets", "/public/assets"):
-            for model in models:
-                path = f"{prefix}/models/{model}.glb"
+            for sprite in sprites:
+                path = f"{prefix}/{sprite}"
                 with self.subTest(path=path):
-                    data = self.asset(path, "model/gltf-binary")
-                    self.assertEqual(data[:4], b"glTF")
-                    self.assertEqual(int.from_bytes(data[8:12], "little"), len(data))
-            hdr = self.asset(prefix + "/env/studio_small_08_1k.hdr", "image/vnd.radiance")
-            self.assertTrue(hdr.startswith((b"#?RADIANCE", b"#?RGBE")))
+                    data = self.asset(path, "image/png")
+                    self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            font = self.asset(prefix + "/fonts/PixelifySans.ttf", "font/ttf")
+            self.assertTrue(len(font) > 1000)
 
     def test_cache_and_ranges(self):
         path = "/assets/game.js"
@@ -94,7 +93,7 @@ class StaticTests(ServerCase):
     def test_invalid_paths(self):
         for path in (
             "/assets/missing.css", "/app.py", "/public/%2e%2e/app.py",
-            "/assets/models/../models/stove.glb", "/assets/%5c..%5capp.py",
+            "/assets/sprites/../sprites/items/ekmek.png", "/assets/%5c..%5capp.py",
             "/assets/game.js%00", "/assets/game.js%3Astream",
         ):
             with self.subTest(path=path):

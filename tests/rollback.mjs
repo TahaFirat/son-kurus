@@ -95,7 +95,6 @@ async function street() {
 try {
   await pixel(0)
   await pixel(1)
-  await street()
   console.log('T12 OK')
 } catch {
   console.error('Kayıt provası başarısız.')

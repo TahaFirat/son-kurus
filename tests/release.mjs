@@ -53,22 +53,15 @@ async function run() {
         assert.equal(await page.locator('meta[name="game-release"]').getAttribute('content'), manifest.id)
         for (const view of views) {
           console.log(width + 'x' + height, view)
-          if (view === 'pixel') {
-            await activate(page.getByRole('button', { name: 'Ayarlar' }))
-            await page.getByText('Sürüm · ' + manifest.id, { exact: true }).waitFor()
-          } else if (view === 'scene25d') {
-            await activate(page.getByRole('button', { name: /Görünüm · Piksel sanatı/ }))
-          } else assert.equal(view, 'street3d')
+          assert.equal(view, 'pixel')
+          await activate(page.getByRole('button', { name: 'Ayarlar' }))
+          await page.getByText('Sürüm · ' + manifest.id, { exact: true }).waitFor()
 
-          await page.waitForFunction(expected => {
-            if (expected === 'street3d') return document.querySelector('#pixel-canvas-container')?.dataset.view === expected
-            const debug = window.__GAME_DEBUG__
-            return debug?.view === expected && (expected === 'pixel' || debug.drawCalls > 0)
-          }, view)
-          const canvas = page.locator(view === 'street3d' ? '#pixel-canvas-container canvas:visible' : '#stage canvas:visible')
+          await page.waitForFunction(expected => window.__GAME_DEBUG__?.view === expected, view)
+          const canvas = page.locator('#stage canvas:visible')
           await canvas.waitFor()
           const observed = await canvas.evaluate(node => {
-            const view = node.parentElement.dataset.view || window.__GAME_DEBUG__?.view
+            const view = window.__GAME_DEBUG__?.view
             const gl = node.getContext('webgl2')
             return {
               width: innerWidth, height: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints > 0,

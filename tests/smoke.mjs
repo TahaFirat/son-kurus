@@ -9,9 +9,6 @@ registerHooks({
   }
 })
 const { GameEngine,BLOCK_COUNT } = await import('../src/core/GameEngine.ts')
-const { GameEngine: StreetGame } = await import('../src/sokak/core/GameEngine.ts')
-const { SaveManager } = await import('../src/sokak/core/SaveManager.ts')
-const { buildSpotDialogue } = await import('../src/sokak/data/GameContent.ts')
 const { UIManager } = await import('../src/ui/UIManager.ts')
 const elements = new Map()
 globalThis.window = new EventTarget()
@@ -56,23 +53,6 @@ assert.match(html, /id="stage".*<\/div>\s*<main id="app"/)
 assert.match(html, /<main[^>]*>[\s\S]*YENİ BİR BAŞLANGIÇ/)
 assert.match(html, /<link\b(?=[^>]*\brel=["']stylesheet["'])(?=[^>]*\bhref=["'][^"']+["'])/i)
 assert.match(html, /<script\b[^>]*\bsrc=["'][^"']+["']/i)
-const { StreetView } = await import('../src/graphics/StreetView.ts')
-globalThis.ResizeObserver = class { observe() {} disconnect() {} }
-globalThis.devicePixelRatio = 2
-for (const [clientWidth,clientHeight] of [[390,844],[1440,900]]) {
-  const labels = []
-  const context = {
-    setTransform(){},createLinearGradient:()=>({addColorStop(){}}),
-    fillRect(){},beginPath(){},arc(){},fill(){},save(){},restore(){},
-    translate(){},scale(){},fillText(text){labels.push(text)}
-  }
-  document.createElement = () => ({clientWidth,clientHeight,getContext:()=>context,remove(){}})
-  const view = new StreetView({append(){}})
-  view.update(0,game)
-  assert.equal(view.canvas.width,clientWidth*2)
-  assert.ok(labels.length && labels.every(Boolean))
-  view.dispose()
-}
 
 // Keep offline engine checks independent of the running FastAPI preview.
 if (process.env.PREVIEW_URL) {
@@ -105,140 +85,16 @@ if (process.env.PREVIEW_URL) {
   }
 }
 
-const { District } = await import('../src/graphics/District.ts')
 const { place } = await import('../src/core/GameEngine.ts')
 const { buildings } = await import('../src/data/GameContent.ts')
-const THREE = await import('three')
-const gradient = {addColorStop(){}}
-document.createElement = () => {
-  const canvas = {getContext:()=>context}
-  const context = {
-    fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},
-    save(){},restore(){},translate(){},scale(){},quadraticCurveTo(){},ellipse(){},arc(){},fill(){},
-    createRadialGradient:()=>gradient,createLinearGradient:()=>gradient,
-    getImageData:()=>({data:new Uint8ClampedArray(4)}),putImageData(){},
-    fillText(text){canvas.label=text}
-  }
-  return canvas
-}
-const district = new District(new THREE.Texture())
-{
-  const { StreetScene } = await import('../src/sokak/graphics/StreetScene.ts')
-  const { NEIGHBORHOODS } = await import('../src/sokak/data/WorldData.ts')
-  const scene = new THREE.Scene()
-  const street = new StreetScene(scene)
-  const engine = new StreetGame()
-  assert.equal(Object.keys(NEIGHBORHOODS).length, 4)
-  for (const area of Object.values(NEIGHBORHOODS)) {
-    engine.travelToNeighborhood(area.id)
-    street.buildNeighborhood(area, false)
-    street.updateNightLighting(22)
-    for (const spot of area.spots) {
-      Object.assign(engine.getState(), {playerX:spot.x, playerZ:spot.z})
-      assert.equal(engine.findNearestSpot(), spot)
-      assert.ok(buildSpotDialogue(engine, spot).choices.length)
-      if (spot.shelteredRoof) assert.ok(street.sampleMicroclimate(spot.x,spot.z).sheltered)
-      street.updateTargetHighlight(spot, 1)
-    }
-    scene.updateMatrixWorld()
-    scene.traverse(obj => assert.ok(obj.matrixWorld.elements.every(Number.isFinite)))
-  }
-}
-for(const seed of [1,2]){
-  for(let i=0;i<BLOCK_COUNT;i++){
-    const block = district.block(i,seed)
-    assert.equal(block.position.x,i*12)
-    const sign = block.children.find(o=>o.material?.map?.image?.label)
-    assert.equal(sign.material.map.image.label,buildings[place(i,seed)])
-    const batches = block.children.filter(o=>o.isInstancedMesh)
-    assert.equal(batches.length,5)
-    const panes=batches.find(o=>o.material.uniforms?.interior)
-    assert.equal(panes.count,2)
-    assert.equal(panes.material.uniforms.interior.value.image.width,768)
-    assert.ok(batches.reduce((n,b)=>n+b.count,0)>200)
-    for(const batch of batches) {
-      batch.computeBoundingSphere()
-      assert.ok(Number.isFinite(batch.boundingSphere.radius))
-    }
-    district.release(block)
-  }
-}
-district.dispose()
+globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+globalThis.devicePixelRatio = 2
 
 const memory = new Map()
 globalThis.localStorage = {
   getItem:key=>memory.get(key)??null,
   setItem:(key,value)=>memory.set(key,value),
   removeItem:key=>memory.delete(key)
-}
-{
-  const street = new StreetGame()
-  const state = street.getState()
-  const p = state.physiology
-  state.weather = 'rain'
-  const wet = p.wetnessPct
-  street.stepSimulation(0.75, false)
-  assert.ok(p.wetnessPct > wet)
-  state.isShelteredUnderRoof = true
-  const soaked = p.wetnessPct
-  street.stepSimulation(0.25, false)
-  assert.ok(p.wetnessPct < soaked)
-  p.coreTempC = 35
-  street.stepSimulation(0.01, false)
-  assert.ok(state.isShivering)
-  p.caloriesKcal = 240
-  street.stepSimulation(0.01, false)
-  assert.ok(!state.isShivering)
-  state.inventory.hasEmptyBottle = true
-  const cash = street.getSpendableCash()
-  street.useFountain('refill')
-  street.useFountain('wash')
-  assert.equal(state.inventory.filledWaterBottles, 1)
-  assert.equal(street.getSpendableCash(), cash)
-  assert.ok(p.hygienePct <= 55)
-  state.economy.cardboardKg = 7.8
-  street.scavengeSpot('spot_meydan_cop')
-  assert.ok(street.getCurrentCarryKg() <= 8)
-  assert.match(street.scavengeSpot('spot_meydan_cop'), /kapasiten dolu/)
-  street.travelToNeighborhood('altgecit_barinak')
-  const shelter = street.getCurrentNeighborhood().spots.find(s => s.kind === 'shelter')
-  for (const hour of [18,19,20.99,21,21.25]) {
-    state.hourFloat = hour
-    assert.equal(buildSpotDialogue(street, shelter).choices[0].disabled, hour < 19 || hour >= 21)
-  }
-  assert.ok(SaveManager.write(state).ok)
-  assert.deepEqual(SaveManager.read().state, state)
-  const key = 'sokakta_hayatta_kalma_save_v2'
-  street.sleepInMunicipalShelter()
-  assert.equal(state.day, 2)
-  assert.ok(SaveManager.write(state).ok)
-  memory.set(key, '{')
-  assert.ok(SaveManager.read().usedBackup)
-  assert.equal(SaveManager.read().state.day, 1)
-  state.hourFloat = 21.5
-  state.social.artisanTrust = 34
-  street.workDishwasherShift()
-  assert.equal(state.hourFloat,21.5)
-  state.social.artisanTrust = 35
-  street.workDishwasherShift()
-  assert.equal(state.day, 3)
-  assert.equal(state.hourFloat, 0.5)
-  assert.equal(state.flags.workedShiftToday, false)
-  state.economy.pocketCashTL = 90
-  state.economy.hiddenCashTL = 50
-  state.isBegging = true
-  const random = Math.random
-  try {
-    Math.random = () => 0
-    street.stepSimulation(0.15, false)
-  } finally {
-    Math.random = random
-  }
-  assert.equal(state.economy.pocketCashTL, 0)
-  assert.equal(state.economy.hiddenCashTL, 50)
-  assert.ok(SaveManager.write(state).ok)
-  memory.set(key, '{')
-  assert.equal(SaveManager.read().state.day, 1)
 }
 for(let start=0;start<7;start++){
   memory.clear()
@@ -436,116 +292,16 @@ for(const branch of [0,1]){
   assert.match(ui.app.innerHTML,branch?/Burada beklememi/:/durağı tarif ettin/)
 }
 
-for(const kind of ['bakery','construction']){
-  const street=new StreetGame()
-  const s=street.getState()
-  s.hourFloat=8
-  s.social.artisanTrust=70
-  s.physiology.hygienePct=75
-  s.physiology.caloriesKcal=2000
-  s.inventory.hasWinterCoat=true
-  s.neighborhoodId=kind==='bakery'?'esnaf_carsisi':'sanayi_hurda'
-  const spot=street.getCurrentNeighborhood().spots.find(x=>x.kind===(kind==='bakery'?'bakery':'hardware'))
-  const choice=buildSpotDialogue(street,spot).choices.find(x=>x.id===kind+'_shift')
-  assert.equal(choice.disabled,false)
-  const {wage,hours}=street.dayJob(kind)
-  const cash=s.economy.pocketCashTL
-  choice.onSelect(street)
-  choice.onSelect(street)
-  assert.equal(s.economy.pocketCashTL,cash+wage)
-  assert.equal(s.hourFloat,8+hours)
-  assert.ok(SaveManager.isValidState(s))
-  assert.ok(!SaveManager.isValidState({...s,notebook:null}))
-}
-
+// Verify pure Pixel Art mode: zero 3B/3D toggles in Settings or Pause Audio tab
 {
-  const street=new StreetGame()
-  const s=street.getState()
-  s.hourFloat=12
-  s.day=4
-  const regular=street.getExpectedPedestriansPerHour()
-  s.day=5
-  assert.ok(street.getExpectedPedestriansPerHour()>regular)
-  s.infection=true
-  assert.match(street.visitClinic(),/tamamlandı/)
-  assert.equal(s.infection,false)
-  s.beggingPosture='sell_water'
-  s.inventory.filledWaterBottles=1
-  s.isBegging=true
-  const random=Math.random
-  try{
-    Math.random=()=>0
-    assert.equal(street.evaluatePasserbyInteraction('working_adult').amountTL,10)
-    assert.equal(s.inventory.filledWaterBottles,0)
-    assert.equal(s.isBegging,false)
-  }finally{Math.random=random}
-}
-
-// Exercise the same route under seeded weather and theft rolls, without editing
-// money, trust, physiology or the clock. Walking within each block is omitted.
-function escapeRoute(){
-  const g=new StreetGame()
-  const s=g.getState()
-  function visit(neighborhood,kind){
-    if(neighborhood!==s.neighborhoodId){
-      s.isShelteredUnderRoof=false
-      s.localHeatBonusC=0
-      g.travelToNeighborhood(neighborhood)
-    }
-    const spot=g.getCurrentNeighborhood().spots.find(p=>p.kind===kind)
-    s.isShelteredUnderRoof=spot.shelteredRoof
-    s.localHeatBonusC=spot.heatAuraC
-    return id=>{
-      const choice=buildSpotDialogue(g,spot).choices.find(c=>c.id===id)
-      if(choice&&!choice.disabled)choice.onSelect(g)
-    }
-  }
-  for(let turn=0;turn<18&&s.day<=18;turn++){
-    const day=s.day
-    const fountain=visit('meydan_cami','fountain')
-    fountain('drink_water')
-    fountain('wash_face')
-    // One visible passer-by represents 3.8 pedestrians in the economy model.
-    if(g.getSpendableCash()<80){
-      g.toggleBegging()
-      for(let i=0;i<16&&s.isBegging&&s.day===day;i++){
-        const encounters=Math.round(g.getExpectedPedestriansPerHour()/3.8/8)
-        for(let j=0;j<encounters;j++){
-          const r=Math.random()
-          g.evaluatePasserbyInteraction(r<.25?'youth':r<.80?'working_adult':'elder')
-        }
-        g.stepSimulation(.125,false)
-        if(s.economy.pocketCashTL>=40)g.stashPocketCash()
-      }
-      if(s.isBegging)g.toggleBegging()
-    }
-    const bread=visit('meydan_cami','halk_ekmek')
-    for(let i=0;i<4&&s.physiology.caloriesKcal<2200;i++)bread('buy_he')
-    visit('esnaf_carsisi','tea_stall')('help_clean_street')
-    visit('esnaf_carsisi','bakery')('bakery_shift')
-    const shop=visit('sanayi_hurda','hardware')
-    shop('rent_room_win')
-    if(s.escapedStreets)return s.day
-    shop('buy_coat')
-    shop('buy_sweater')
-    const shelter=visit('altgecit_barinak','shelter')
-    while(s.day===day&&s.hourFloat<19)g.stepSimulation(.125,false)
-    shelter('enter_shelter')
-    g.drainEvents()
-  }
-  return 0
-}
-
-{
-  const original=Math.random
-  let wins=0
-  try{
-    for(let seed=1;seed<=100;seed++){
-      let state=seed
-      Math.random=()=>((state=state*16807%2147483647)/2147483647)
-      if(escapeRoute())wins++
-    }
-  }finally{Math.random=original}
-  console.log('18 günlük motor simülasyonu · '+wins+'/100')
-  assert.ok(wins>=70)
+  const g = new GameEngine()
+  g.start(0, 'morning')
+  const view = new UIManager(g)
+  g.go('SETTINGS')
+  view.sync()
+  assert.doesNotMatch(view.app.innerHTML, /3B Sokak|3B Kamera/)
+  g.go('PAUSED')
+  view.sync()
+  assert.doesNotMatch(view.app.innerHTML, /3B Sokak|3B Kamera/)
+  console.log('Saf piksel mod + motor duman testi OK')
 }

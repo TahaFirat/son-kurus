@@ -23,11 +23,10 @@ MEDIA_TYPES = {
     ".js": "application/javascript",
     ".mjs": "application/javascript",
     ".css": "text/css; charset=utf-8",
-    ".glb": "model/gltf-binary",
-    ".gltf": "model/gltf+json",
-    ".hdr": "image/vnd.radiance",
+    ".svg": "image/svg+xml",
     ".wasm": "application/wasm",
     ".ttf": "font/ttf",
+    ".png": "image/png",
 }
 
 
@@ -68,11 +67,9 @@ index_files = GameFiles(dist)
 
 @app.api_route("/", methods=["GET", "HEAD"])
 @app.api_route("/index.html", methods=["GET", "HEAD"])
-@app.api_route("/sokakta-hayatta-kalma.html", methods=["GET", "HEAD"])
 async def read_index(request: Request):
     try:
-        page = request.url.path.lstrip("/") or "index.html"
-        return await index_files.get_response(page, request.scope)
+        return await index_files.get_response("index.html", request.scope)
     except HTTPException as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503) from exc

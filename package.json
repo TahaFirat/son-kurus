@@ -17,17 +17,20 @@
     "rollback:stage": "python -B rollback.py --stage",
     "release": "npm run build && npm test && python -B -m unittest test_api_smoke test_static_assets test_package test_qa && npm run test:rollback && npm run preview:recovery && npm run preview:release && npm run test:release && python -B qa.py --release",
     "preview": "vite preview --host 127.0.0.1 --configLoader native",
+    "ios:copy": "npx cap copy ios",
+    "ios:sync": "npx cap sync ios",
     "test": "node tests/core/engine.test.mjs && node tests/content/world_data.spec.mjs && node tests/smoke.mjs && node tests/roadmap.mjs",
     "test:integration": "npm run build && python -B -m unittest test_api_smoke test_static_assets"
   },
-  "dependencies": {
-    "three": "0.175.0"
-  },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^26.6.12",
-    "@types/three": "0.175.0",
     "playwright-core": "1.65.2",
     "typescript": "5.9.3",
     "vite": "6.4.6"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
   }
 }

@@ -21,9 +21,6 @@ function configurePreviewRoutes({ middlewares }: ViteDevServer | PreviewServer) 
       }
       return
     }
-    if (/^\/assets\/env\/[\w.-]+\.hdr$/i.test(path)) {
-      res.setHeader('Content-Type', 'image/vnd.radiance')
-    }
     next()
   })
 }
@@ -41,7 +38,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      input: { game: 'index.html', sokak: 'sokakta-hayatta-kalma.html' },
+      input: { game: 'index.html' },
       output: { entryFileNames: 'assets/[name].js' },
     },
     minify: false,

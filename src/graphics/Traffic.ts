@@ -95,6 +95,12 @@ export class Traffic {
         // Ön plandaki araçların ekrandaki genişliğini de takip mesafesine kat.
         if(ahead>0)gap=Math.min(gap,ahead-(vehicleHalfWidth(vehicle.length)+vehicleHalfWidth(other.length))/14)
       }
+      // Aynı yönde giden durak otobüsüyle görsel çakışmayı önle.
+      const svc=this.cars[SERVICE]
+      if(svc.active&&dir===svc.direction&&vehicle.type==='bus'){
+        const ahead=(svc.x-vehicle.x)*dir
+        if(ahead>0&&ahead<vehicle.length+svc.length)gap=Math.min(gap,ahead-(vehicleHalfWidth(vehicle.length)+vehicleHalfWidth(svc.length))/14-1.5)
+      }
       if(walkers)for(const w of walkers){
         if(w.crossing<=0)continue
         const ahead=(w.x-vehicle.x)*dir
@@ -169,7 +175,8 @@ export class StreetLife {
   readonly walkers=Array.from({length:WALKER_COUNT},(_,id)=>{
     const dir=id%2||id===0?1:-1,x=id===0?-2:id*10
     return {id,x,dir,lane:laneFor(dir),crossing:0,depth:0,pace:1+id%5*.14,phase:id,
-      pause:id===0?4:0,target:x,stop:-1,moving:false,waited:0}
+      pause:id===0?4:0,target:x,stop:-1,moving:false,waited:0,
+      holdUntil:0,socialAfter:0,look:0,carrying:'',wallet:14+id%5*4}
   })
   time=0
 
@@ -209,6 +216,8 @@ export class StreetLife {
 
   private stepWalker(w:Walker,dt:number,player:number,weather:number,cars:Vehicle[]){
     w.moving=false
+    if(this.time<w.holdUntil)return
+    w.look=0
     if(w.crossing>0){
       w.crossing=Math.max(0,w.crossing-dt)
       w.depth=1-Math.abs(w.crossing/3-1)

@@ -21,7 +21,7 @@ CASES = {
     "T04": ("Kayıt", "Sekme kapatılıp açılınca konum, saat, karar, defter ve çanta korunur. Sonraki etkileşim çalışır."),
     "T05": ("Kayıt", "Eksik ve okunamayan kayıt uygulanmaz. Sağlam kopyayla yeniden denenebilir."),
     "T06": ("Giriş", "Sekme değişimi ve dokunma iptalinden sonra hareket durur. Yeni komut tek tepki üretir."),
-    "T07": ("Grafik", "Piksel, 2.5B ve 3B görünümlerde kontroller çalışır. Sunulan geçişte konum ve karar korunur."),
+    "T07": ("Grafik", "Piksel görünümde kontroller ve kamera yakınlaştırması çalışır. Konum ve karar korunur."),
     "T08": ("Arayüz", "390×844, 1366×768 ve 1920×1080 ölçülerinde en uzun diyalog ve defter okunur. Son seçenek ve kapatma erişilebilirdir."),
     "T09": ("Ses", "Üç etkileşim ve sekmeye dönüş turunda ortam sesi katlanmaz, sessiz tercih korunur."),
     "T10": ("Performans", "15 sn ısınma ve 3 × 60 sn rotada p95 ortancası en çok 33,3 ms olur. Bellek eğilimi kaydedilir ve sürekli artış araştırılır."),

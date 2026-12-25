@@ -16,7 +16,7 @@ class PackageTests(ServerCase):
         types = {".html": "text/html", ".json": "application/json", ".css": "text/css",
                  ".js": "application/javascript", ".mjs": "application/javascript",
                  ".glb": "model/gltf-binary", ".hdr": "image/vnd.radiance",
-                 ".ttf": "font/ttf", ".txt": "text/plain"}
+                 ".ttf": "font/ttf", ".png": "image/png", ".txt": "text/plain"}
         for name, data in {**files, "": files["index.html"]}.items():
             path = "/" + quote(name)
             with self.subTest(path=path):
@@ -40,7 +40,7 @@ class PackageTests(ServerCase):
                 release.PageResources({"empty.css": b" ", "main.ts": b"x"}).feed(tag)
 
     def test_target_drift_rejected(self):
-        for field, changed in (("TARGETS", release.TARGETS[:-1]), ("PAGES", {"index.html": ["pixel"]})):
+        for field, changed in (("TARGETS", release.TARGETS[:-1]), ("PAGES", {"index.html": ["pixel", "other"]})):
             with self.subTest(field=field), patch.object(release, field, changed):
                 with self.assertRaises(ValueError):
                     release.verify_archive(release.package())
@@ -60,7 +60,7 @@ class ReportTests(unittest.TestCase):
                      for view in views]
 
     def test_exact_matrix(self):
-        self.assertEqual(len(self.rows), 12)
+        self.assertEqual(len(self.rows), 4)
         self.assertTrue(release.evaluate(self.files, "a", self.rows)["verified"])
         for change in ({"ready": False}, {"reloaded": False}, {"fits": False}, {"touch": False}, {"dpr": 1}):
             rows = [dict(self.rows[0], **change), *self.rows[1:]]

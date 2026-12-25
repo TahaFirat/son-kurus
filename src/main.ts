@@ -2,85 +2,53 @@ import { storageOK } from './core/SaveManager.js'
 import { PixelStreet } from './graphics/PixelStreet.js'
 import { block, GameEngine } from './core/GameEngine.js'
 import { ProceduralAudio } from './audio/ProceduralAudio.js'
-import type { Scene25D } from './graphics/Scene25D.js'
 import { UIManager } from './ui/UIManager.js'
-
 
 const app = document.getElementById('stage') as HTMLElement
 const notice = document.getElementById('notice') as HTMLElement
+const popups = document.getElementById('popups') as HTMLElement | null
 
 const engine = new GameEngine()
 const audio = new ProceduralAudio()
-const ui = new UIManager(engine, undefined, audio, notice)
-let scene: Scene25D | PixelStreet = new PixelStreet(app,engine.pixel)
-ui.streetPoint=fraction=>scene.worldX(fraction)
-ui.walkerAt=(x,y)=>scene instanceof PixelStreet?scene.walkerAt(x,y,engine):undefined
-if(!engine.pixel) app.classList.add('warming')
+const ui = new UIManager(engine, audio, notice)
+const scene = new PixelStreet(app, false)
+ui.streetPoint = fraction => scene.worldX(fraction)
+ui.walkerAt = (x, y) => scene.walkerAt(x, y, engine)
 let closed = false
-let loading = false
-
-async function enable3D() {
-  if (loading || engine.pixel) return
-  loading = true
-  let candidate: Scene25D | undefined
-  try {
-    if (!window.WebGL2RenderingContext) throw new Error()
-    const { Scene25D } = await import('./graphics/Scene25D.js')
-    if (closed || engine.pixel) return
-    const view = candidate = new Scene25D(app)
-    view.quality = engine.meta.quality
-    view.resize()
-    view.renderer.domElement.addEventListener('webglcontextlost', () => {
-      if (closed || scene !== view) return
-      engine.pixel = true
-      engine.revision++
-      engine.tell('3B bağlantısı kesildi. Piksel görünümünde devam edebilirsin.')
-    }, {once:true})
-    view.still=motion.matches
-    view.update(0, engine)
-    scene.dispose()
-    scene = view
-    paceLow=paceHigh=0
-    frames=fpsClock=0
-    last=performance.now()
-    debug.engine = 'three_webgl'
-    debug.webglActive = true
-  } catch {
-    candidate?.dispose()
-    engine.pixel = true
-    engine.revision++
-    engine.tell("3B açılamadı. Piksel görünümü etkin.")
-    for (const canvas of app.querySelectorAll('canvas')) {
-      if (canvas !== scene.renderer?.domElement && (!(scene instanceof PixelStreet) || canvas !== scene.canvas)) canvas.remove()
-    }
-  } finally {
-    app.classList.remove('warming')
-    loading = false
-  }
-}
 
 engine.sound = (name: string) => {
-  if(name==='driveLeft'||name==='driveRight')ui.traffic(name)
+  if (name === 'driveLeft' || name === 'driveRight') ui.traffic(name)
   audio.play(name)
 }
 audio.music = engine.meta.music
 audio.muted = engine.meta.mute
-scene.quality = engine.meta.quality
+// Her cihazda birebir aynı, sade, akıcı ve sabit piksel görünümü (grafik kalitesi değişmez)
+scene.quality = 1
+scene.reduced = false
 
 const unlock = () => {
   if (closed || document.hidden) return
   if (!audio.unlock()) return
-  mixKey=''
-  rain=-1
+  lastMix0 = -1
+  rain = -1
   audio.setMusic(engine.meta.music)
 }
 window.addEventListener('pointerdown', unlock)
 window.addEventListener('keydown', unlock)
 
+const MENU_STATES = new Set(['MENU', 'ORIGIN_SELECT', 'SETTINGS', 'STORIES'])
+let viewW = innerWidth
+let viewH = innerHeight
+
 function resetInput() {
   ui.resetControls()
 }
-window.addEventListener('resize', resetInput)
+window.addEventListener('resize', () => {
+  viewW = innerWidth
+  viewH = innerHeight
+  modalPainted = false
+  resetInput()
+})
 window.addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
   audio.setHidden(document.hidden)
@@ -89,6 +57,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     resetInput()
     engine.checkpoint()
+    if (animation) {
+      cancelAnimationFrame(animation)
+      animation = 0
+    }
+  } else if (!closed && !animation) {
+    animation = requestAnimationFrame(frame)
   }
 })
 
@@ -114,130 +88,180 @@ const debug = {
   lives: 0,
   day: 1,
   fps: 60,
+  frameMs: 0,
+  effectiveQuality: 1,
   portrait: false,
   playerPos: { x: 0, y: 0, z: 0 }
 }
 ;(window as unknown as { __GAME_DEBUG__: typeof debug }).__GAME_DEBUG__ = debug
 
 let last = performance.now()
-
+let lastRender = 0
 let frames = 0
 let fpsClock = 0
-let paceLow=0, paceHigh=0
+let workSum = 0
+let modalPainted = false
 
-
-const motion=matchMedia('(prefers-reduced-motion: reduce)')
-let mixKey=''
+let lastMix0 = -1, lastMix1 = -1, lastMix2 = -1, lastMix3 = -1
+let lastSpeaking = false
 let rain = -1
-let distance = 0
 let previous = engine.state
+let lastRev = -1
+
+const popupNodes = new Map<number, HTMLElement>()
+const activePopupIds = new Set<number>()
+function syncPopups() {
+  if (!popups) return
+  if (engine.state !== 'PLAYING' || !engine.floatingPopups.length) {
+    if (popupNodes.size) {
+      popupNodes.clear()
+      popups.replaceChildren()
+    }
+    return
+  }
+  activePopupIds.clear()
+  for (const pop of engine.floatingPopups) activePopupIds.add(pop.id)
+  for (const [id, node] of popupNodes) {
+    if (!activePopupIds.has(id)) {
+      node.remove()
+      popupNodes.delete(id)
+    }
+  }
+  const baseTop = engine.warmTimer || engine.rummageTimer ? 41 : viewW < 680 ? 58 : 54
+  for (const pop of engine.floatingPopups) {
+    let el = popupNodes.get(pop.id)
+    if (!el) {
+      el = document.createElement('div')
+      el.className = 'floatPop' + (pop.positive ? '' : ' warn')
+      el.textContent = pop.text
+      el.style.left = '50%'
+      el.style.top = baseTop + '%'
+      el.style.willChange = 'transform, opacity'
+      popups.appendChild(el)
+      popupNodes.set(pop.id, el)
+    }
+    const progress = Math.min(1, pop.age / 2.1)
+    const offsetPx = Math.max(-180, Math.min(180, (pop.x - engine.p.x) * 38))
+    const liftPx = -progress * viewH * 0.09
+    el.style.transform = `translate3d(calc(-50% + ${offsetPx.toFixed(0)}px), ${liftPx.toFixed(1)}px, 0)`
+    el.style.opacity = (Math.max(0, 1 - Math.max(0, progress - 0.55) / 0.45)).toFixed(2)
+  }
+}
+
 function frame(now: number) {
+  if (closed || document.hidden) { animation = 0; return }
   animation = requestAnimationFrame(frame)
+  const workStart = performance.now()
   const raw = (now - last) / 1000
+  const st = engine.state
+  const inModal = st === 'PAUSED' || st === 'CAREER' || st === 'BAG' || st === 'SKILLS' || st === 'ORIGIN_SELECT' || st === 'SETTINGS' || st === 'STORIES' || st === 'NIGHT_EVENT' || st === 'DAY_SUMMARY' || st === 'VICTORY' || st === 'GAME_OVER' || (st === 'BUILDING_MODAL' && engine.panel !== 'fishing' && engine.panel !== 'store' && !engine.indoorsAtHome)
+  const stateChanged = st !== previous || engine.revision !== lastRev
+  // 60Hz telefon/tabletlerde tam 60 FPS, 120Hz/144Hz ekranlarda pil koruyan akıcı 60–72 FPS tavanı (13.5 ms)
+  if (!stateChanged) {
+    if (inModal && modalPainted && now - lastRender < 250) return
+    if (!inModal && now - lastRender < 13.5) return
+  }
+  lastRender = now
+  lastRev = engine.revision
   last = now
-  if(document.hidden)return
-  // Sekme geri geldiğinde dev sıçramayı engelle
   const dt = Math.min(Math.max(raw, 0), 0.05)
 
   ui.input()
-  if(audio.muted!==engine.meta.mute || audio.music!==engine.meta.music){
+  if (audio.muted !== engine.meta.mute || audio.music !== engine.meta.music) {
     audio.setMuted(engine.meta.mute)
     audio.setMusic(engine.meta.music)
-    rain=-1
+    rain = -1
   }
-  const speaking=engine.state==='BUILDING_MODAL'
-  const menu=['MENU','SETTINGS','STORIES','ORIGIN_SELECT'].includes(engine.state)
-  audio.soundscape=menu?'day':engine.weather?'rain':
-    engine.state==='NIGHT_EVENT'||engine.p.time>=1140||engine.p.time<360?'night':'day'
-  const mix=ui.mix.join(',')+speaking
-  if(mix!==mixKey){audio.setMix(ui.mix,speaking);mixKey=mix}
-  const level=menu?0:[0,1,.45,.15][engine.weather]
-  if(level!==rain){
+  const speaking = engine.state === 'BUILDING_MODAL'
+  const menu = MENU_STATES.has(engine.state)
+  audio.soundscape = menu ? 'rain' : engine.weather ? 'rain' :
+    engine.state === 'NIGHT_EVENT' || engine.p.time >= 1140 || engine.p.time < 360 ? 'night' : 'day'
+  const m = ui.mix
+  if (m[0] !== lastMix0 || m[1] !== lastMix1 || m[2] !== lastMix2 || m[3] !== lastMix3 || speaking !== lastSpeaking) {
+    audio.setMix(m, speaking)
+    lastMix0 = m[0]; lastMix1 = m[1]; lastMix2 = m[2]; lastMix3 = m[3]; lastSpeaking = speaking
+  }
+  const level = menu ? 0.35 : [0, 1, 0.45, 0.18][engine.weather]
+  if (level !== rain) {
     audio.setRain(level)
-    rain=level
+    rain = level
   }
-  if(engine.state!==previous){
-    if(engine.state==='NIGHT_EVENT')audio.play('ferry')
-    if(engine.state==='BUILDING_MODAL'&&engine.panel==='door')audio.play('door')
-    previous=engine.state
-  }
-  distance+=Math.abs(engine.speed)*dt
-  if(distance>=1.4){audio.play('step');distance%=1.4}
-  if (scene.quality !== engine.meta.quality) {
-    scene.quality = engine.meta.quality
-    scene.resize()
+  if (engine.state !== previous) {
+    if (engine.state === 'NIGHT_EVENT') audio.play('ferry')
+    if (engine.state === 'BUILDING_MODAL' && engine.panel === 'door') audio.play('door')
+    previous = engine.state
+    modalPainted = false
   }
 
   engine.tick(dt)
 
-  if(engine.pixel && !(scene instanceof PixelStreet)){
-    scene.dispose()
-    scene = new PixelStreet(app,!engine.notice.startsWith('3B'))
-    scene.quality = engine.meta.quality
-    scene.resize()
-    debug.engine='canvas2d'
-    debug.webglActive=false
-  }else if(!engine.pixel && scene instanceof PixelStreet && !loading){
-    void enable3D()
-  }
-  audio.updateTraffic(engine.traffic,engine.p.x,engine.speed,engine.state==='PLAYING'||speaking,speaking&&engine.panel==='door')
-  scene.still=motion.matches
-  if(!loading || engine.pixel || !(scene instanceof PixelStreet)) scene.update(dt, engine)
-  ui.update()
+  const indoors = speaking && engine.panel === 'door'
+  audio.updateTraffic(engine.traffic, engine.p.x, engine.speed, engine.state === 'PLAYING' || speaking, indoors)
+  audio.updateAmbience(dt, {
+    weather: menu ? 1 : engine.weather,
+    wind: engine.wind,
+    exposed: engine.exposed,
+    indoors,
+    sheltered: engine.sheltered,
+    nearFire: engine.nearLitFire,
+    tier: engine.tier,
+    wet: engine.traffic.wetness > 0.15,
+    menu
+  })
 
+  // Tam ekran pencere açıkken arkadaki sokak canvas'ını sürekli yeniden çizme (pil ve ısı %0 yük!)
+  scene.still = false
+  if (!inModal || !modalPainted || stateChanged) {
+    scene.update(dt, engine)
+    if (inModal) modalPainted = true
+  }
+  ui.update()
+  syncPopups()
+
+  workSum += performance.now() - workStart
   frames++
   fpsClock += raw
   if (fpsClock >= 0.5) {
     debug.fps = Math.round(frames / fpsClock)
-    // Tek yavaş karede aynayı kapatıp açmak görüntünün parlamasına yol açar.
-    paceLow=debug.fps<30 ? paceLow+1 : 0
-    paceHigh=debug.fps>48 ? paceHigh+1 : 0
-    if(motion.matches || paceLow>=3) scene.reduced=true
-    else if(paceHigh>=8) scene.reduced=false
+    const avgMs = workSum / Math.max(1, frames)
+    debug.frameMs = Math.round(avgMs * 10) / 10
     frames = 0
     fpsClock = 0
+    workSum = 0
   }
 
-  const info = scene.renderer?.info.render
-  // Piksel görünümü de WebGL ile ölçeklenebilir.
-  debug.view = scene instanceof PixelStreet ? 'pixel' : 'scene25d'
-  debug.projection = scene instanceof PixelStreet?'pixel':engine.sideView?'orthographic':'perspective'
-  debug.webglActive = !!info
-  debug.engine = info ? 'three_webgl' : 'canvas2d'
   const p = engine.p
   debug.state = engine.state
   debug.site = engine.site
-  debug.panel = engine.state==='BUILDING_MODAL'?engine.panel:''
+  debug.panel = engine.state === 'BUILDING_MODAL' ? engine.panel : ''
+  debug.webglActive = scene.webglActive
+  debug.engine = scene.webglActive ? 'webgl2' : 'canvas2d'
+  debug.effectiveQuality = 1
   const saved = engine.saved
   const checkpoint = debug.checkpoint
-  checkpoint.status = !storageOK?'pending':engine.unreadable?'invalid':saved.seed?'saved':'missing'
-  const persisted = checkpoint.status==='saved'
-  checkpoint.day = persisted?saved.day:0
-  checkpoint.minutes = persisted?Math.floor(saved.time):0
-  checkpoint.block = persisted?block(saved.x)+1:0
-  checkpoint.catDecision = persisted?saved.catDecision:0
-  debug.drawCalls = info?.calls ?? 0
-  debug.triangles = info?.triangles ?? 0
-  debug.modelStatus = scene instanceof PixelStreet ? 'inactive' : scene.modelStatus
-  debug.glbModelsLoaded = scene instanceof PixelStreet ? 0 : scene.glbModelsLoaded
+  checkpoint.status = !storageOK ? 'pending' : engine.unreadable ? 'invalid' : saved.seed ? 'saved' : 'missing'
+  const persisted = checkpoint.status === 'saved'
+  checkpoint.day = persisted ? saved.day : 0
+  checkpoint.minutes = persisted ? Math.floor(saved.time) : 0
+  checkpoint.block = persisted ? block(saved.x) + 1 : 0
+  checkpoint.catDecision = persisted ? saved.catDecision : 0
   debug.entities = scene.entityCount
   debug.customers = scene.pedestrianCount
-  debug.portrait = innerHeight > innerWidth
+  debug.portrait = viewH > viewW
   if (p) {
     debug.score = p.earned
     debug.coins = p.cash
     debug.lives = Math.round(p.stats[2])
     debug.day = p.day
-    debug.playerPos = { x: p.x, y: 0, z: 0 }
+    debug.playerPos.x = p.x
   }
 }
 
 let animation = requestAnimationFrame(frame)
-void enable3D()
 
 window.addEventListener('pagehide', event => {
   resetInput()
-  if(!document.hidden)engine.checkpoint()
+  if (!document.hidden) engine.checkpoint()
   if (event.persisted) return
   closed = true
   cancelAnimationFrame(animation)
